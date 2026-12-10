@@ -1,5 +1,6 @@
 package com.app.market.domain.repository
 
+import com.app.market.domain.model.github.GithubRepoSummary
 import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.github.GithubUpdate
 import kotlinx.coroutines.flow.StateFlow
