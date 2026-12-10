@@ -8,6 +8,7 @@ import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.repository.GithubUpdateRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CoroutineScope
