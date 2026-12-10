@@ -94,6 +94,8 @@ import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
 import com.app.market.ui.util.appSourceLabel
+import com.app.market.ui.screen.GithubTokenPreference
+import com.app.market.viewmodel.GithubForkViewModel
 import com.app.market.viewmodel.InstallerSettingsViewModel
 import com.app.market.viewmodel.UpdatesViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -109,6 +111,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 @Composable
 fun SettingsTab(
     updatesViewModel: UpdatesViewModel,
+    forkViewModel: GithubForkViewModel,
     installerSettingsViewModel: InstallerSettingsViewModel,
     bottomPadding: Dp,
     appManagementSupported: Boolean = true,
@@ -169,6 +172,12 @@ fun SettingsTab(
                         onSelect = updatesViewModel::setSearchSource,
                         onMove = { from, to -> updatesViewModel.moveSearchSource(from, to) },
                     )
+                }
+            }
+            item { SectionTitle(text = "Fork") }
+            item {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    GithubTokenPreference(forkViewModel)
                 }
             }
             if (appManagementSupported) {

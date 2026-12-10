@@ -84,6 +84,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -97,15 +99,16 @@ fun UpdatesTab(
     viewModel: UpdatesViewModel,
     bottomPadding: Dp,
     onOpenDetail: (MarketAppInfo) -> Unit,
+    /** true 时不建自己的 Scaffold，供「软件」页内嵌使用。 */
+    embedded: Boolean = false,
 ) {
     val uiPlatform = koinInject<UiPlatform>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val downloadStates = viewModel.downloadStates.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
 
-    MainTabScaffold(
-        title = stringResource(Res.string.nav_updates)
-    ) { topPadding, backdropModifier, scrollBehavior ->
+    val content: @Composable (Dp, Modifier, ScrollBehavior) -> Unit =
+        { topPadding, backdropModifier, scrollBehavior ->
         val listPadding = PaddingValues(
             start = 12.dp,
             end = 12.dp,
@@ -159,6 +162,14 @@ fun UpdatesTab(
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
                 )
             }
+        }
+    }
+
+    if (embedded) {
+        content(0.dp, Modifier, MiuixScrollBehavior())
+    } else {
+        MainTabScaffold(title = stringResource(Res.string.nav_updates)) { topPadding, backdropModifier, scrollBehavior ->
+            content(topPadding, backdropModifier, scrollBehavior)
         }
     }
 }

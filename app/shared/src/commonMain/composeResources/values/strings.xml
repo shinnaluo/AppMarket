@@ -4,7 +4,7 @@
     <!-- Navigation -->
     <string name="nav_today">Store</string>
     <string name="nav_updates">Updates</string>
-    <string name="nav_github">GitHub</string>
+    <string name="nav_software">Software</string>
     <string name="nav_search">Search</string>
     <string name="nav_settings">Settings</string>
 

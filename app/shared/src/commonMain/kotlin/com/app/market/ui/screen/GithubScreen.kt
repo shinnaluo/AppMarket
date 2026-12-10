@@ -28,11 +28,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.github.GithubFork
 import com.app.market.domain.model.github.GithubUpdate
+import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
 import com.app.market.viewmodel.GithubForkViewModel
 import com.app.market.viewmodel.GithubUpdatesViewModel
+import com.app.market.viewmodel.UpdatesViewModel
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
@@ -42,52 +44,87 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /**
- * GitHub 页，页内二级切换：软件更新（跟踪仓库 Release）/ Fork 跟进（与上游提交差，只读）。
+ * 「软件」页，页内三级切换：应用更新（本地已装应用）/ GitHub 软件更新 / Fork 跟进。
  */
 @Composable
-fun GithubTab(
-    viewModel: GithubUpdatesViewModel,
+fun SoftwareTab(
+    updatesViewModel: UpdatesViewModel,
+    githubViewModel: GithubUpdatesViewModel,
     forkViewModel: GithubForkViewModel,
     bottomPadding: Dp,
+    onOpenDetail: (MarketAppInfo) -> Unit,
 ) {
     var tab by remember { mutableIntStateOf(0) }
-    val updatesState by viewModel.uiState.collectAsStateWithLifecycle()
+    val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
+    val githubState by githubViewModel.uiState.collectAsStateWithLifecycle()
     val forkState by forkViewModel.uiState.collectAsStateWithLifecycle()
 
     MainTabScaffold(
-        title = "GitHub",
+        title = "软件",
         actions = {
-            val busy = if (tab == 0) updatesState.loading else forkState.loading
-            Text(
-                text = if (busy) "检查中…" else "刷新",
-                fontWeight = FontWeight.Bold,
-                color = MiuixTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clickable(interactionSource = null, indication = null) {
-                        if (tab == 0) viewModel.check() else forkViewModel.refresh()
-                    }
-                    .padding(horizontal = 12.dp),
-            )
+            when (tab) {
+                0 -> {
+                    val busy = updatesState.loading
+                    Text(
+                        text = if (busy) "检查中…" else "检查更新",
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clickable(interactionSource = null, indication = null) { updatesViewModel.runCheck() }
+                            .padding(horizontal = 12.dp),
+                    )
+                }
+                1 -> Text(
+                    text = if (githubState.loading) "检查中…" else "刷新",
+                    fontWeight = FontWeight.Bold,
+                    color = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clickable(interactionSource = null, indication = null) { githubViewModel.check() }
+                        .padding(horizontal = 12.dp),
+                )
+                else -> Text(
+                    text = if (forkState.loading) "检查中…" else "刷新",
+                    fontWeight = FontWeight.Bold,
+                    color = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clickable(interactionSource = null, indication = null) { forkViewModel.refresh() }
+                        .padding(horizontal = 12.dp),
+                )
+            }
         },
     ) { topPadding, backdropModifier, scrollBehavior ->
         Column(Modifier.fillMaxSize().then(backdropModifier)) {
             SubTabRow(
+                labels = listOf("应用更新", "GitHub 软件更新", "Fork 跟进"),
                 selected = tab,
                 onSelect = { tab = it },
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = topPadding + 8.dp, bottom = 4.dp),
             )
-            when (tab) {
-                0 -> GithubUpdatesPane(viewModel, bottomPadding, scrollBehavior)
-                else -> GithubForkPane(forkViewModel, bottomPadding, scrollBehavior)
+            Box(Modifier.weight(1f)) {
+                when (tab) {
+                    0 -> UpdatesTab(
+                        viewModel = updatesViewModel,
+                        bottomPadding = bottomPadding,
+                        onOpenDetail = onOpenDetail,
+                        embedded = true,
+                    )
+                    1 -> GithubUpdatesPane(githubViewModel, bottomPadding, scrollBehavior)
+                    else -> GithubForkPane(forkViewModel, bottomPadding, scrollBehavior)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SubTabRow(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun SubTabRow(
+    labels: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("软件更新", "Fork 跟进").forEachIndexed { index, label ->
+        labels.forEachIndexed { index, label ->
             val active = selected == index
             Box(
                 modifier = Modifier
@@ -214,43 +251,20 @@ private fun GithubForkPane(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val savedToken by viewModel.token.collectAsStateWithLifecycle()
-    var tokenInput by remember { mutableStateOf("") }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().scrollEndHaptic().overScrollVertical()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding + PageVerticalPadding),
     ) {
-        item {
-            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = if (savedToken.isBlank()) "填入 GitHub 令牌后才能列 fork" else "令牌已保存，可点右上角刷新",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    TextField(
-                        value = tokenInput,
-                        onValueChange = { tokenInput = it },
-                        label = "GitHub 令牌（repo 权限）",
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        text = "保存",
-                        fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clickable {
-                                viewModel.saveToken(tokenInput)
-                                tokenInput = ""
-                            }
-                            .padding(vertical = 6.dp),
-                    )
-                }
+        if (savedToken.isBlank()) {
+            item {
+                Text(
+                    text = "还没填 GitHub 令牌，去「设置 · Fork」里填一次即可。",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                )
             }
         }
 
@@ -395,5 +409,45 @@ private fun GithubForkCard(fork: GithubFork, onOpen: (String) -> Unit) {
                 modifier = Modifier.padding(top = 6.dp).clickable { onOpen(fork.compareUrl) },
             )
         }
+    }
+}
+
+/** 设置 · Fork 段：GitHub 令牌（Fork 跟进与后续 GitHub 搜索共用）。 */
+@Composable
+fun GithubTokenPreference(viewModel: GithubForkViewModel) {
+    val saved by viewModel.token.collectAsStateWithLifecycle()
+    var input by remember { mutableStateOf("") }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(text = "GitHub 令牌", style = MiuixTheme.textStyles.body1)
+        Text(
+            text = if (saved.isBlank()) {
+                "未设置。Fork 跟进需要一个至少有 repo 权限的令牌，只存在本机。"
+            } else {
+                "已保存（${saved.take(4)}…${saved.takeLast(4)}），需要更换可直接粘贴新的。"
+            },
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        TextField(
+            value = input,
+            onValueChange = { input = it },
+            label = "粘贴令牌",
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            text = "保存",
+            fontWeight = FontWeight.Bold,
+            color = MiuixTheme.colorScheme.primary,
+            modifier = Modifier
+                .clickable {
+                    viewModel.saveToken(input)
+                    input = ""
+                }
+                .padding(vertical = 6.dp),
+        )
     }
 }

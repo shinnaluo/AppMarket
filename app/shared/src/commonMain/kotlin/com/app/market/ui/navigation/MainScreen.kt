@@ -50,7 +50,7 @@ import com.app.market.domain.model.preference.HomePage
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
-import com.app.market.resources.nav_github
+import com.app.market.resources.nav_software
 import com.app.market.resources.nav_search
 import com.app.market.resources.nav_settings
 import com.app.market.resources.nav_today
@@ -59,11 +59,10 @@ import com.app.market.ui.component.FloatingBottomBar
 import com.app.market.ui.component.FloatingBottomBarItem
 import com.app.market.ui.component.blur.BlurredBar
 import com.app.market.ui.component.blur.rememberBlurBackdrop
-import com.app.market.ui.screen.GithubTab
+import com.app.market.ui.screen.SoftwareTab
 import com.app.market.ui.screen.SearchTab
 import com.app.market.ui.screen.SettingsTab
 import com.app.market.ui.screen.TodayTab
-import com.app.market.ui.screen.UpdatesTab
 import com.app.market.ui.theme.LocalEnableFloatingBottomBar
 import com.app.market.ui.theme.LocalEnableFloatingBottomBarBlur
 import com.app.market.ui.theme.LocalEnableNavigationBadge
@@ -103,7 +102,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 
 // 主页签集合按平台能力裁剪：桌面端（无法扫描已装应用 / 安装）不含「更新」。
-private enum class MainTab { Today, Updates, Github, Search, Settings }
+private enum class MainTab { Today, Software, Search, Settings }
 
 @Composable
 fun MainPage(
@@ -127,8 +126,7 @@ fun MainPage(
     val tabs = remember(appManagementSupported) {
         buildList {
             add(MainTab.Today)
-            if (appManagementSupported) add(MainTab.Updates)
-            add(MainTab.Github)
+            add(MainTab.Software)
             add(MainTab.Search)
             add(MainTab.Settings)
         }
@@ -214,16 +212,12 @@ fun MainPage(
                     },
                 )
 
-                MainTab.Updates -> UpdatesTab(
-                    viewModel = updatesViewModel,
-                    bottomPadding = bottomPadding,
-                    onOpenDetail = openDetail,
-                )
-
-                MainTab.Github -> GithubTab(
-                    viewModel = githubViewModel,
+                MainTab.Software -> SoftwareTab(
+                    updatesViewModel = updatesViewModel,
+                    githubViewModel = githubViewModel,
                     forkViewModel = githubForkViewModel,
                     bottomPadding = bottomPadding,
+                    onOpenDetail = openDetail,
                 )
 
                 MainTab.Search -> SearchTab(
@@ -236,6 +230,7 @@ fun MainPage(
 
                 MainTab.Settings -> SettingsTab(
                     updatesViewModel = updatesViewModel,
+                    forkViewModel = githubForkViewModel,
                     installerSettingsViewModel = installerSettingsViewModel,
                     bottomPadding = bottomPadding,
                     appManagementSupported = appManagementSupported,
@@ -397,15 +392,14 @@ fun MainPage(
 
 private fun HomePage.toTab(): MainTab = when (this) {
     HomePage.TODAY -> MainTab.Today
-    HomePage.UPDATES -> MainTab.Updates
+    HomePage.UPDATES -> MainTab.Software
     HomePage.SEARCH -> MainTab.Search
 }
 
 private val MainTab.icon
     get() = when (this) {
         MainTab.Today -> MiuixIcons.Create
-        MainTab.Updates -> MiuixIcons.Update
-        MainTab.Github -> MiuixIcons.More
+        MainTab.Software -> MiuixIcons.Update
         MainTab.Search -> MiuixIcons.Search
         MainTab.Settings -> MiuixIcons.Settings
     }
@@ -413,8 +407,7 @@ private val MainTab.icon
 private val MainTab.labelRes
     get() = when (this) {
         MainTab.Today -> Res.string.nav_today
-        MainTab.Updates -> Res.string.nav_updates
-        MainTab.Github -> Res.string.nav_github
+        MainTab.Software -> Res.string.nav_software
         MainTab.Search -> Res.string.nav_search
         MainTab.Settings -> Res.string.nav_settings
     }
@@ -424,7 +417,7 @@ private fun navigationBadge(
     tab: MainTab,
     updateCount: Int,
 ): (@Composable () -> Unit)? {
-    if (!LocalEnableNavigationBadge.current || tab != MainTab.Updates || updateCount <= 0) return null
+    if (!LocalEnableNavigationBadge.current || tab != MainTab.Software || updateCount <= 0) return null
     return {
         Badge {
             Text(updateCount.toString())

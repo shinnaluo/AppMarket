@@ -3,7 +3,7 @@
 
     <!-- Navigation -->
     <string name="nav_updates">更新</string>
-    <string name="nav_github">GitHub</string>
+    <string name="nav_software">软件</string>
     <string name="nav_search">搜索</string>
     <string name="nav_settings">设置</string>
     <string name="nav_today">商店</string>
