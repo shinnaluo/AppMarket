@@ -33,6 +33,9 @@ interface GithubUpdateRepository {
 
     suspend fun setCheckInterval(hours: Int)
 
+    /** 只查一个仓库（应用自更新用）。 */
+    suspend fun checkOne(app: GithubTrackedApp): GithubUpdate
+
     suspend fun markChecked()
 
     /** 从仓库 URL 里拆 owner/repo，容错 "https://github.com/a/b"、"a/b"、".git" 后缀。 */

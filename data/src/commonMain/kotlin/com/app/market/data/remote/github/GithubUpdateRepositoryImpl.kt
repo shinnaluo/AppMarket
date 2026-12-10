@@ -133,6 +133,9 @@ internal class GithubUpdateRepositoryImpl(
         preferences.put(GithubPreferenceKeys.CheckIntervalHours, hours.toString())
     }
 
+    override suspend fun checkOne(app: GithubTrackedApp): GithubUpdate =
+        runCatching { fetchLatest(app) }.getOrElse { GithubUpdate(app, error = describe(it)) }
+
     override suspend fun markChecked() {
         preferences.put(GithubPreferenceKeys.LastCheck, Clock.System.now().toEpochMilliseconds().toString())
     }

@@ -40,4 +40,10 @@ interface UiPlatform {
 
     /** 安排/取消后台定时检查；hours <= 0 表示取消 */
     fun scheduleBackgroundCheck(hours: Int) {}
+
+    /** 本应用自己的包名（应用自更新用） */
+    val appPackageName: String get() = ""
+
+    /** 本应用当前版本名 */
+    val appVersionName: String get() = ""
 }

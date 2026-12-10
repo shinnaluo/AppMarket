@@ -48,6 +48,60 @@ class GithubForkViewModel(
     private val _forwarding = MutableStateFlow<Set<String>>(emptySet())
     val forwarding: StateFlow<Set<String>> = _forwarding.asStateFlow()
 
+    private val _packing = MutableStateFlow<Set<String>>(emptySet())
+    val packing: StateFlow<Set<String>> = _packing.asStateFlow()
+
+    /** 触发打包并轮询最近一次运行状态；状态文字回写到列表卡片。 */
+    fun triggerPackage(fork: GithubFork) {
+        val id = "${fork.owner}/${fork.repo}"
+        viewModelScope.launch {
+            _packing.value = _packing.value + id
+            _actionMessage.value = "正在触发 $id 的打包工作流…"
+            val result = repo.triggerPackage(fork)
+            _actionMessage.value = result.fold(
+                onSuccess = { "已触发 $id 打包，正在等运行结果" },
+                onFailure = { "触发 $id 打包失败：${it.message}" },
+            )
+            if (result.isSuccess) {
+                for (round in 1..6) {
+                    kotlinx.coroutines.delay(10_000)
+                    val refreshed = repo.refreshPackage(fork).getOrNull() ?: continue
+                    _uiState.update { state ->
+                        state.copy(
+                            forks = state.forks.map {
+                                if (it.repoUrl == refreshed.repoUrl) {
+                                    it.copy(packStatus = refreshed.packStatus, packUrl = refreshed.packUrl)
+                                } else {
+                                    it
+                                }
+                            },
+                        )
+                    }
+                    val status = refreshed.packStatus
+                    if (status == "成功" || status == "失败") {
+                        _actionMessage.value = "$id 打包${status}"
+                        break
+                    }
+                    if (round == 6) _actionMessage.value = "$id 还在打包，稍后可在 GitHub 查看"
+                }
+            }
+            _packing.value = _packing.value - id
+        }
+    }
+
+    /** 只刷新打包状态，不触发。 */
+    fun refreshPackages() {
+        viewModelScope.launch {
+            _uiState.value.forks.forEach { fork ->
+                repo.refreshPackage(fork).getOrNull()?.let { refreshed ->
+                    _uiState.update { state ->
+                        state.copy(forks = state.forks.map { if (it.repoUrl == refreshed.repoUrl) it.copy(packStatus = refreshed.packStatus, packUrl = refreshed.packUrl) else it })
+                    }
+                }
+            }
+        }
+    }
+
     fun fastForward(fork: GithubFork) {
         viewModelScope.launch {
             val id = "${fork.owner}/${fork.repo}"

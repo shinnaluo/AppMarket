@@ -30,6 +30,13 @@ class AndroidUiPlatform(
 
     override val backgroundCheckSupported: Boolean = true
 
+    override val appPackageName: String get() = context.packageName
+
+    override val appVersionName: String
+        get() = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        }.getOrDefault("")
+
     override fun scheduleBackgroundCheck(hours: Int) {
         runCatching { GithubCheckWorker.schedule(context, hours) }
     }

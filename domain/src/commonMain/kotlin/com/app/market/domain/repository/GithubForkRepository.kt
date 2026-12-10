@@ -9,6 +9,11 @@ interface GithubForkRepository {
     suspend fun setToken(value: String)
     suspend fun forks(): Result<List<GithubFork>>
 
+    /** 触发该 fork 的打包工作流，并把最近一次运行状态写回列表。 */
+    suspend fun triggerPackage(fork: GithubFork): Result<Unit>
+
+    suspend fun refreshPackage(fork: GithubFork): Result<GithubFork>
+
     /** 把上游合并进 fork（落后且没有本地提交时才有意义）。 */
     suspend fun fastForward(fork: GithubFork): Result<Unit>
 }

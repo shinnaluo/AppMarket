@@ -340,6 +340,11 @@ fun SettingsTab(
             item { SectionTitle(text = "通用") }
             item {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    AppSelfUpdatePreference(updatesViewModel)
+                }
+            }
+            item {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -528,6 +533,61 @@ private fun SearchSourceOrderPreference(
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
+        }
+    }
+}
+
+/** 设置 · 通用段：应用自更新（查本仓库 Release 和已装版本比较）。 */
+@Composable
+private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUpdatesViewModel) {
+    val checking by viewModel.selfChecking.collectAsStateWithLifecycle()
+    val update by viewModel.selfUpdate.collectAsStateWithLifecycle()
+    val downloadStates by viewModel.downloadStates.collectAsStateWithLifecycle()
+    val downloadState = update?.let { downloadStates[it.app.packageName] }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(text = "应用更新", style = MiuixTheme.textStyles.body1)
+        Text(
+            text = "当前版本 ${viewModel.appVersionName}",
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        update?.let { item ->
+            val text = when {
+                item.error != null -> "检查失败：${item.error}"
+                item.tag != null && item.hasUpdate -> "发现新版本 ${item.tag}，可下载安装"
+                item.tag != null -> "已是最新（${item.tag}）"
+                else -> "这个仓库还没有发布过 Release"
+            }
+            Text(
+                text = text,
+                style = MiuixTheme.textStyles.body2,
+                color = if (item.error != null) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurface,
+            )
+            if (item.hasUpdate) {
+                Text(
+                    text = when {
+                        downloadState?.phase == com.app.market.domain.model.download.DownloadPhase.DOWNLOADING ->
+                            "下载中 ${downloadState?.progress ?: 0}%"
+                        else -> "下载并安装 ${item.tag}"
+                    },
+                    style = MiuixTheme.textStyles.footnote1,
+                    fontWeight = FontWeight.Bold,
+                    color = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier.clickable { viewModel.downloadSelf() },
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                text = if (checking) "检查中…" else "检查更新",
+                style = MiuixTheme.textStyles.footnote1,
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.clickable(enabled = !checking) { viewModel.checkSelf() },
+            )
         }
     }
 }

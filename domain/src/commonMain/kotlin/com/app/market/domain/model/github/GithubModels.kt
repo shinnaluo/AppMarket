@@ -64,11 +64,17 @@ data class GithubFork(
     val aheadBy: Int = 0,
     val status: String = "",
     val error: String? = null,
+    /** 该仓库最近一次 Actions 运行的状态文案（排队/运行中/成功/失败），未跑过为 null。 */
+    val packStatus: String? = null,
+    val packUrl: String? = null,
 ) {
     val repoUrl: String get() = "https://github.com/$owner/$repo"
     val parentUrl: String get() = "https://github.com/$parentOwner/$parentRepo"
     val compareUrl: String
         get() = "https://github.com/$parentOwner/$parentRepo/compare/$parentBranch...$owner:$branch"
+
+    /** 正在打包 */
+    val packing: Boolean get() = packStatus == "排队中" || packStatus == "运行中"
 
     /** 落后且没有自己的提交 → 可快进。 */
     val canFastForward: Boolean get() = error == null && behindBy > 0 && aheadBy == 0

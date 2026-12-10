@@ -406,6 +406,7 @@ private fun GithubForkPane(
     val savedToken by viewModel.token.collectAsStateWithLifecycle()
     val actionMessage by viewModel.actionMessage.collectAsStateWithLifecycle()
     val forwarding by viewModel.forwarding.collectAsStateWithLifecycle()
+    val packing by viewModel.packing.collectAsStateWithLifecycle()
     var filter by remember { mutableIntStateOf(0) }
     var keyword by remember { mutableStateOf("") }
     var confirming by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -495,6 +496,14 @@ private fun GithubForkPane(
                                 modifier = Modifier.clickable { viewModel.fastForwardAll() }.padding(vertical = 4.dp),
                             )
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(
+                                text = "刷新打包状态",
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.clickable { viewModel.refreshPackages() }.padding(vertical = 4.dp),
+                            )
+                        }
                         actionMessage?.let {
                             Text(
                                 text = it,
@@ -512,7 +521,9 @@ private fun GithubForkPane(
                     fork = fork,
                     busy = id in forwarding,
                     confirming = id in confirming,
+                    packing = id in packing,
                     onOpen = viewModel::openUrl,
+                    onPackage = { viewModel.triggerPackage(fork) },
                     onFastForward = {
                         if (id in confirming) {
                             confirming = confirming - id
@@ -660,6 +671,20 @@ private fun GithubUpdateCard(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
+            if (fork.packStatus != null) {
+                Text(
+                    text = "打包：${fork.packStatus}",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = when (fork.packStatus) {
+                        "成功" -> MiuixTheme.colorScheme.primary
+                        "失败" -> MiuixTheme.colorScheme.error
+                        else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    },
+                    modifier = Modifier.clickable(enabled = fork.packUrl != null) {
+                        fork.packUrl?.let(onOpen)
+                    },
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(top = 6.dp)) {
                 if (item.hasRelease) {
                     Text(
@@ -767,7 +792,9 @@ private fun GithubForkCard(
     fork: GithubFork,
     busy: Boolean,
     confirming: Boolean,
+    packing: Boolean,
     onOpen: (String) -> Unit,
+    onPackage: () -> Unit,
     onFastForward: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
@@ -809,6 +836,13 @@ private fun GithubForkCard(
                         modifier = Modifier.clickable(enabled = !busy) { onFastForward() },
                     )
                 }
+                Text(
+                    text = if (packing || fork.packing) "打包中…" else "打包",
+                    style = MiuixTheme.textStyles.footnote1,
+                    fontWeight = FontWeight.Bold,
+                    color = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier.clickable(enabled = !packing && !fork.packing) { onPackage() },
+                )
                 Text(
                     text = "对比",
                     style = MiuixTheme.textStyles.footnote1,

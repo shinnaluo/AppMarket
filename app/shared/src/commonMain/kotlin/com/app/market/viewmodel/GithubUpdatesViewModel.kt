@@ -46,6 +46,45 @@ class GithubUpdatesViewModel(
 
     private var checkJob: kotlinx.coroutines.Job? = null
 
+    /** 应用自更新：查本仓库（fork）的 Release，和自己已装版本比。 */
+    val appVersionName: String = uiPlatform.appVersionName.ifBlank { "未知" }
+
+    private val _selfUpdate = MutableStateFlow<GithubUpdate?>(null)
+    val selfUpdate: StateFlow<GithubUpdate?> = _selfUpdate.asStateFlow()
+
+    private val _selfChecking = MutableStateFlow(false)
+    val selfChecking: StateFlow<Boolean> = _selfChecking.asStateFlow()
+
+    fun checkSelf() {
+        if (_selfChecking.value) return
+        val packageName = uiPlatform.appPackageName
+        if (packageName.isBlank()) return
+        viewModelScope.launch {
+            _selfChecking.value = true
+            val app = GithubTrackedApp(
+                owner = SELF_OWNER,
+                repo = SELF_REPO,
+                packageName = packageName,
+                label = "AppMarket",
+            )
+            val installedVersion = runCatching {
+                installed.installed().firstOrNull { it.packageName == packageName }?.versionName
+            }.getOrNull().orEmpty()
+            val item = runCatching { repo.checkOne(app) }.getOrNull()
+            _selfUpdate.value = item?.copy(installedVersion = installedVersion)
+            _selfChecking.value = false
+        }
+    }
+
+    fun downloadSelf() {
+        _selfUpdate.value?.let { downloadAsset(it, it.assets.firstOrNull { a -> a.name.endsWith(".apk", true) }) }
+    }
+
+    private companion object {
+        const val SELF_OWNER = "shinnaluo"
+        const val SELF_REPO = "AppMarket"
+    }
+
     /** 后台定时检查间隔（小时），0 = 关闭；只有 Android 生效。 */
     val checkIntervalHours: StateFlow<Int> = repo.checkIntervalHours
 

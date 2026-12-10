@@ -163,6 +163,59 @@ internal class GithubForkRepositoryImpl(
         Unit
     }
 
+    override suspend fun triggerPackage(fork: GithubFork): Result<Unit> = runCatching {
+        if (_token.value.isBlank()) error("需要先填写 GitHub 令牌")
+        // 优先跑仓库里约定名字的打包工作流；没有就给一条能看懂的原因。
+        var triggered: String? = null
+        var lastError: String? = null
+        for (file in PACKAGE_WORKFLOWS) {
+            val url = "https://api.github.com/repos/${fork.owner}/${fork.repo}/actions/workflows/$file/dispatches"
+            val response = client.post(url) {
+                header(HttpHeaders.Accept, "application/vnd.github+json")
+                header(HttpHeaders.UserAgent, "AppMarket")
+                header(HttpHeaders.Authorization, "Bearer ${_token.value}")
+                header("X-GitHub-Api-Version", "2022-11-28")
+                contentType(ContentType.Application.Json)
+                setBody(buildJsonObject { put("ref", fork.branch) }.toString())
+            }
+            if (response.status.value in 200..299) {
+                triggered = file
+                break
+            }
+            lastError = describeHttp(response.status.value)
+        }
+        triggered ?: error(lastError ?: "打包失败")
+        Unit
+    }
+
+    override suspend fun refreshPackage(fork: GithubFork): Result<GithubFork> = runCatching {
+        val json = getJson("https://api.github.com/repos/${fork.owner}/${fork.repo}/actions/runs?per_page=1")
+        val run = (json["workflow_runs"] as? JsonArray)?.firstOrNull() as? JsonObject
+        if (run == null) {
+            fork.copy(packStatus = null, packUrl = null)
+        } else {
+            fork.copy(
+                packStatus = describeRun(run.optString("status"), run.optString("conclusion")),
+                packUrl = run.optString("html_url").ifBlank { null },
+            )
+        }
+    }
+
+    private fun describeRun(status: String?, conclusion: String?): String = when {
+        status == "queued" -> "排队中"
+        status == "in_progress" -> "运行中"
+        status == "completed" && conclusion == "success" -> "成功"
+        status == "completed" -> "失败"
+        else -> status ?: "未知"
+    }
+
+    private fun describeHttp(code: Int): String = when (code) {
+        401 -> "令牌无效（401）"
+        403 -> "没有权限触发工作流（403）"
+        404 -> "仓库里找不到打包工作流"
+        else -> "打包失败（HTTP $code）"
+    }
+
     private suspend fun getBody(url: String): String {
         val response = client.get(url) {
             header(HttpHeaders.Accept, "application/vnd.github+json")
@@ -206,4 +259,8 @@ internal class GithubForkRepositoryImpl(
 
     private fun JsonObject.optBoolean(name: String): Boolean =
         (this[name] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: false
+
+    private companion object {
+        val PACKAGE_WORKFLOWS = listOf("build-apk.yml", "release.yml", "android.yml")
+    }
 }
