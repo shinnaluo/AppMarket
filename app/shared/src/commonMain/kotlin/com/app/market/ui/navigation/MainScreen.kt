@@ -206,7 +206,7 @@ fun MainPage(
                     viewModel = todayViewModel,
                     updatesViewModel = updatesViewModel.takeIf { appManagementSupported },
                     bottomPadding = bottomPadding,
-                    onClickViewUpdates = { tabs.indexOf(MainTab.Updates).takeIf { it >= 0 }?.let(mainPagerState::animateToPage) },
+                    onClickViewUpdates = { tabs.indexOf(MainTab.Software).takeIf { it >= 0 }?.let(mainPagerState::animateToPage) },
                     onClickArticle = { article ->
                         navigator.push(Route.TodayArticle(article.rId))
                     },

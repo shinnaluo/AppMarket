@@ -161,7 +161,7 @@ class UpdatesViewModel(
         runCheck()
     }
 
-    private fun runCheck() {
+    fun runCheck() {
         checkJob?.cancel()
         _raw.update {
             it.copy(loading = true, checkFailed = false, appListPermissionRequired = false)
