@@ -106,6 +106,13 @@ class GithubUpdatesViewModel(
         }
     }
 
+    fun setCheckActions(item: GithubUpdate, value: Boolean) {
+        viewModelScope.launch {
+            repo.setCheckActions(item.app.key, value)
+            check()
+        }
+    }
+
     fun ignoreTag(item: GithubUpdate) {
         viewModelScope.launch {
             repo.ignoreTag(item.app.key, item.tag)

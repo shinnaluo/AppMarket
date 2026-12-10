@@ -9,6 +9,8 @@ data class GithubTrackedApp(
     val preferPrerelease: Boolean = false,
     /** 用户忽略的版本 tag；等于最新 tag 时不提示更新。 */
     val ignoredTag: String = "",
+    /** 同时跟踪 Actions 最新一次构建（产物变了也提示）。 */
+    val checkActions: Boolean = false,
 ) {
     val key: String get() = "$owner/$repo#$packageName"
     val repoUrl: String get() = "https://github.com/$owner/$repo"
@@ -30,6 +32,10 @@ data class GithubUpdate(
     val prerelease: Boolean = false,
     val assets: List<GithubAsset> = emptyList(),
     val error: String? = null,
+    val runId: Long = 0L,
+    val runUrl: String = "",
+    val runDate: String = "",
+    val runBranch: String = "",
 ) {
     val hasRelease: Boolean get() = tag.isNotEmpty() && error == null
 

@@ -76,6 +76,10 @@ internal class GithubUpdateRepositoryImpl(
         persist(_tracked.value.map { if (it.key == key) it.copy(preferPrerelease = value) else it })
     }
 
+    override suspend fun setCheckActions(key: String, value: Boolean) {
+        persist(_tracked.value.map { if (it.key == key) it.copy(checkActions = value) else it })
+    }
+
     override suspend fun ignoreTag(key: String, tag: String) {
         persist(_tracked.value.map { if (it.key == key) it.copy(ignoredTag = tag) else it })
     }
@@ -120,7 +124,7 @@ internal class GithubUpdateRepositoryImpl(
             else -> stable ?: usable.first()
         } ?: return GithubUpdate(app)
 
-        return GithubUpdate(
+        val latest = GithubUpdate(
             app = app,
             tag = picked.optString("tag_name"),
             releaseUrl = picked.optString("html_url"),
@@ -128,6 +132,36 @@ internal class GithubUpdateRepositoryImpl(
             notes = picked.optString("body").trim(),
             prerelease = picked.optBoolean("prerelease"),
             assets = readAssets(picked["assets"] as? JsonArray),
+        )
+        return if (app.checkActions) latest.withLatestRun(fetchRun(app)) else latest
+    }
+
+    /** 最新一次 Actions 构建；失败不影响 Release 结果。 */
+    private suspend fun fetchRun(app: GithubTrackedApp): GithubUpdate? = runCatching {
+        val url = "https://api.github.com/repos/${app.owner}/${app.repo}/actions/runs?per_page=1"
+        val response = client.get(url) {
+            header(HttpHeaders.Accept, "application/vnd.github+json")
+            header(HttpHeaders.UserAgent, "AppMarket")
+        }
+        if (response.status.value !in 200..299) return@runCatching null
+        val run = json.parseToJsonElement(response.bodyAsText()).jsonObject["workflow_runs"]
+            ?.jsonArray?.firstOrNull() as? JsonObject ?: return@runCatching null
+        GithubUpdate(
+            app = app,
+            runId = run["id"]?.jsonPrimitive?.longOrNull ?: 0L,
+            runUrl = run.optString("html_url"),
+            runDate = run.optString("created_at").take(10),
+            runBranch = run.optString("head_branch"),
+        )
+    }.getOrNull()
+
+    private fun GithubUpdate.withLatestRun(run: GithubUpdate?): GithubUpdate {
+        if (run == null) return this
+        return copy(
+            runId = run.runId,
+            runUrl = run.runUrl,
+            runDate = run.runDate,
+            runBranch = run.runBranch,
         )
     }
 
@@ -164,6 +198,7 @@ internal class GithubUpdateRepositoryImpl(
                         put("label", app.label)
                         put("preferPrerelease", app.preferPrerelease)
                         put("ignoredTag", app.ignoredTag)
+                        put("checkActions", app.checkActions)
                     },
                 )
             }
@@ -187,6 +222,7 @@ internal class GithubUpdateRepositoryImpl(
                 label = obj.optString("label").ifBlank { repo },
                 preferPrerelease = obj["preferPrerelease"]?.jsonPrimitive?.booleanOrNull ?: false,
                 ignoredTag = obj.optString("ignoredTag"),
+                checkActions = obj["checkActions"]?.jsonPrimitive?.booleanOrNull ?: false,
             )
         }
     }

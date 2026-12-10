@@ -16,6 +16,9 @@ interface GithubUpdateRepository {
     /** 是否跟踪预发布版本。 */
     suspend fun setPreferPrerelease(key: String, value: Boolean)
 
+    /** 是否同时跟踪 Actions 最新构建。 */
+    suspend fun setCheckActions(key: String, value: Boolean)
+
     /** 忽略指定版本（传空串表示取消忽略）。 */
     suspend fun ignoreTag(key: String, tag: String)
 

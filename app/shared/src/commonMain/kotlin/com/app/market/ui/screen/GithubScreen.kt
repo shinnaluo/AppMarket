@@ -248,6 +248,7 @@ private fun GithubUpdatesPane(
                     onDownload = { viewModel.download(item) },
                     onIgnore = { viewModel.ignoreTag(item) },
                     onTogglePrerelease = { viewModel.setPreferPrerelease(item, !item.app.preferPrerelease) },
+                    onToggleActions = { viewModel.setCheckActions(item, !item.app.checkActions) },
                 )
             }
         }
@@ -328,6 +329,7 @@ private fun GithubUpdateCard(
     onDownload: () -> Unit,
     onIgnore: () -> Unit,
     onTogglePrerelease: () -> Unit,
+    onToggleActions: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -426,6 +428,24 @@ private fun GithubUpdateCard(
                     modifier = Modifier.clickable { onRemove(item.app.key) },
                 )
             }
+            if (item.app.checkActions) {
+                Text(
+                    text = if (item.runId > 0L) {
+                        "最新构建 #${item.runId} · ${item.runBranch} · ${item.runDate}"
+                    } else {
+                        "暂时取不到 Actions 构建"
+                    },
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.clickable { if (item.runUrl.isNotEmpty()) onOpen(item.runUrl) },
+                )
+            }
+            Text(
+                text = if (item.app.checkActions) "Actions 构建跟踪：已开启" else "Actions 构建跟踪：关闭",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.clickable { onToggleActions() },
+            )
             Text(
                 text = if (item.app.preferPrerelease) "预发布版本：已开启" else "预发布版本：关闭",
                 style = MiuixTheme.textStyles.footnote1,
