@@ -153,6 +153,7 @@ fun SettingsTab(
                 bottom = bottomPadding + PageVerticalPadding,
             ),
         ) {
+            item { SectionTitle(text = "商店") }
             item {
                 val sourceOptions = AppSource.entries
                 val updateSourceOptions = AppSource.entries.filter { it.capabilities.supportsUpdates }
@@ -174,14 +175,8 @@ fun SettingsTab(
                     )
                 }
             }
-            item { SectionTitle(text = "Fork") }
-            item {
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    GithubTokenPreference(forkViewModel)
-                }
-            }
             if (appManagementSupported) {
-                item { SectionTitle(text = stringResource(Res.string.nav_updates)) }
+                item { SectionTitle(text = "软件") }
                 item {
                     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                         SwitchPreference(
@@ -224,11 +219,11 @@ fun SettingsTab(
                     }
                 }
                 if (showSearchFilters) {
-                    item { SectionTitle(text = stringResource(Res.string.nav_search)) }
+                    item { SectionTitle(text = "商店") }
                 }
             } else {
                 if (showSearchFilters) {
-                    item { SectionTitle(text = stringResource(Res.string.nav_search)) }
+                    item { SectionTitle(text = "商店") }
                 }
             }
             if (showSearchFilters) {
@@ -262,7 +257,7 @@ fun SettingsTab(
                 }
             }
             if (showDetailOptions) {
-                item { SectionTitle(text = stringResource(Res.string.app_detail)) }
+                item { SectionTitle(text = "商店") }
                 item {
                     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                         if (searchCapabilities.supportsPromotions) {
@@ -292,7 +287,7 @@ fun SettingsTab(
                     }
                 }
             }
-            item { SectionTitle(text = stringResource(Res.string.settings_section_download_install)) }
+            item { SectionTitle(text = "软件") }
             item {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     ArrowPreference(
@@ -329,7 +324,13 @@ fun SettingsTab(
                     }
                 }
             }
-            item { SectionTitle(text = stringResource(Res.string.general)) }
+            item { SectionTitle(text = "Fork") }
+            item {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    GithubTokenPreference(forkViewModel)
+                }
+            }
+            item { SectionTitle(text = "通用") }
             item {
                 // 桌面端无「更新」页，首页选项相应剔除
                 val homePageOptions = if (appManagementSupported) {
