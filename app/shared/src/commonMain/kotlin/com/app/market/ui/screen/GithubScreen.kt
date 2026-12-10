@@ -183,7 +183,7 @@ private fun GithubUpdateCard(
             )
             when {
                 item.error != null -> Text(
-                    text = item.error,
+                    text = item.error.orEmpty(),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.error,
                 )
