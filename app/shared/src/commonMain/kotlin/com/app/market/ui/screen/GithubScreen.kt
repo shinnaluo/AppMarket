@@ -227,6 +227,26 @@ private fun GithubUpdatesPane(
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
+                    if (viewModel.backgroundCheckSupported) {
+                        val interval by viewModel.checkIntervalHours.collectAsStateWithLifecycle()
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "后台检查",
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            listOf(0 to "关闭", 6 to "6 小时", 12 to "12 小时", 24 to "24 小时").forEach { (hours, label) ->
+                                FilterChip(
+                                    text = label,
+                                    active = interval == hours,
+                                    onClick = { viewModel.setCheckInterval(hours) },
+                                )
+                            }
+                        }
+                    }
                     if (total > 0) {
                         Text(
                             text = "有更新 $updating · 已最新 $latest · 失败 $failed",

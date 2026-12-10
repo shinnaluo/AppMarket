@@ -10,10 +10,14 @@ import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.GithubUpdateRepository
 import com.app.market.domain.repository.InstalledPackagesRepository
+import com.app.market.data.local.preferences.GithubPreferenceKeys
+import com.app.market.data.local.preferences.PreferencesDataSource
 import com.app.market.platform.UiPlatform
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -31,6 +35,7 @@ class GithubUpdatesViewModel(
     private val downloads: DownloadRepository,
     private val uiPlatform: UiPlatform,
     private val installed: InstalledPackagesRepository,
+    private val preferences: PreferencesDataSource,
 ) : ViewModel() {
 
     val tracked: StateFlow<List<GithubTrackedApp>> = repo.tracked
@@ -44,8 +49,36 @@ class GithubUpdatesViewModel(
 
     private var checkJob: kotlinx.coroutines.Job? = null
 
+    /** 后台定时检查间隔（小时），0 = 关闭；只有 Android 生效。 */
+    val checkIntervalHours: StateFlow<Int> = preferences
+        .observe(GithubPreferenceKeys.CheckIntervalHours)
+        .let { flow ->
+            kotlinx.coroutines.flow.stateIn(
+                viewModelScope,
+                kotlinx.coroutines.flow.SharingStarted.Eagerly,
+                flow.map { it?.toIntOrNull() ?: 0 },
+            )
+        }
+
+    fun setCheckInterval(hours: Int) {
+        viewModelScope.launch {
+            preferences.put(GithubPreferenceKeys.CheckIntervalHours, hours.toString())
+            uiPlatform.scheduleBackgroundCheck(hours)
+        }
+    }
+
+    /** 桌面端没有后台任务，设置里就不显示这一项 */
+    val backgroundCheckSupported: Boolean = uiPlatform.backgroundCheckSupported
+
     init {
         check()
+        if (backgroundCheckSupported) {
+            viewModelScope.launch {
+                val hours = preferences.observe(GithubPreferenceKeys.CheckIntervalHours)
+                    .first()?.toIntOrNull() ?: 0
+                uiPlatform.scheduleBackgroundCheck(hours)
+            }
+        }
     }
 
     fun check() {

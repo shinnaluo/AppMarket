@@ -34,4 +34,10 @@ interface UiPlatform {
 
     /** 读回最近一份备份：文件名 to 内容；找不到返回 null */
     suspend fun readLatestBackupFile(): Pair<String, String>? = null
+
+    /** 是否支持下后台定时检查 GitHub 更新（只有 Android 有） */
+    val backgroundCheckSupported: Boolean get() = false
+
+    /** 安排/取消后台定时检查；hours <= 0 表示取消 */
+    fun scheduleBackgroundCheck(hours: Int) {}
 }

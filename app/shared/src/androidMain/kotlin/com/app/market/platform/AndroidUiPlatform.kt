@@ -28,6 +28,12 @@ class AndroidUiPlatform(
 ) : UiPlatform {
     override val packageInstallationSupported: Boolean = true
 
+    override val backgroundCheckSupported: Boolean = true
+
+    override fun scheduleBackgroundCheck(hours: Int) {
+        runCatching { GithubCheckWorker.schedule(context, hours) }
+    }
+
     /** 华为/荣耀、OPPO/realme/一加、vivo/iQOO 同厂归一。 */
     override val vendorMarketSource: AppSource? by lazy {
         val brand = (Build.BRAND + " " + Build.MANUFACTURER).lowercase()

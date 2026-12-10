@@ -58,6 +58,9 @@ class MarketApplication : Application(), KoinComponent {
         val applicationModule = module {
             single<Context> { this@MarketApplication.applicationContext }
         }
+        com.app.market.platform.LaunchAppIntent.factory = { ctx ->
+            Intent(ctx, MainActivity::class.java)
+        }
         startKoin {
             modules(
                 applicationModule,

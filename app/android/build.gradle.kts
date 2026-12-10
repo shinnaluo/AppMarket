@@ -17,6 +17,7 @@ dependencies {
     implementation(libs.ktor.client.core)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.coil.singleton)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.hiddenapibypass)
