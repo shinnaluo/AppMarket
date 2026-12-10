@@ -151,6 +151,27 @@ class GithubUpdatesViewModel(
             _uiState.update { it.copy(message = "这条 Release 没有 APK 资源") }
             return
         }
+        if (repo.wifiOnly.value && uiPlatform.isMeteredNetwork) {
+            _uiState.update { it.copy(message = "当前是移动网络，按设置不自动下载；连上 Wi-Fi 再点，或到 GitHub 页关掉「仅 Wi-Fi」") }
+            return
+        }
+        val token = repo.token.value
+        // 有令牌且拿得到资产 id 时走 API 直连，私有仓库也能下；否则用浏览器地址。
+        val useApi = token.isNotBlank() && picked.id > 0
+        val rawUrl = if (useApi) {
+            "https://api.github.com/repos/${item.app.owner}/${item.app.repo}/releases/assets/${picked.id}"
+        } else {
+            picked.url
+        }
+        val headers = if (useApi) {
+            mapOf(
+                "Accept" to "application/octet-stream",
+                "Authorization" to "Bearer $token",
+                "X-GitHub-Api-Version" to "2022-11-28",
+            )
+        } else {
+            emptyMap()
+        }
         downloads.start(
             DownloadMeta(
                 appId = 0L,
@@ -158,14 +179,28 @@ class GithubUpdatesViewModel(
                 displayName = item.app.label,
                 versionName = item.tag,
                 versionCode = 0L,
-                url = com.app.market.domain.model.github.GithubMirror.route(picked.url, repo.mirrorPrefix.value),
+                url = com.app.market.domain.model.github.GithubMirror.route(rawUrl, if (useApi) "" else repo.mirrorPrefix.value),
                 size = picked.size,
                 changeLog = item.notes,
+                requestHeaders = headers,
             ),
         )
     }
 
     val mirrorPrefix: StateFlow<String> = repo.mirrorPrefix
+
+    val wifiOnly: StateFlow<Boolean> = repo.wifiOnly
+
+    fun setWifiOnly(value: Boolean) {
+        viewModelScope.launch { repo.setWifiOnly(value) }
+    }
+
+    private val _rate = MutableStateFlow<com.app.market.domain.model.github.GithubRateLimit?>(null)
+    val rate: StateFlow<com.app.market.domain.model.github.GithubRateLimit?> = _rate.asStateFlow()
+
+    fun refreshRate() {
+        viewModelScope.launch { _rate.value = repo.rateLimit().getOrNull() }
+    }
 
     fun setMirror(prefix: String) {
         viewModelScope.launch { repo.setMirrorPrefix(prefix) }

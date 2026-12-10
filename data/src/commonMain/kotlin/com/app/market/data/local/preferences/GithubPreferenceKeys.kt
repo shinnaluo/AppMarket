@@ -5,6 +5,9 @@ import com.app.market.data.local.StringPreferenceKey
 object GithubPreferenceKeys {
     private const val NS = "github_updates"
     val Tracked = StringPreferenceKey(NS, "tracked")
+    /** 仅 Wi-Fi 下载：移动网络下不自动开始 */
+    val WifiOnly = com.app.market.data.local.BooleanPreferenceKey(NS, "wifi_only", default = false)
+
     /** 下载加速前缀（空串 = 直连）。 */
     val MirrorPrefix = StringPreferenceKey(NS, "mirror_prefix")
 

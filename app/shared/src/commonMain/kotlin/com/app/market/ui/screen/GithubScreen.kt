@@ -236,6 +236,20 @@ private fun GithubUpdatesPane(
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val wifiOnly by viewModel.wifiOnly.collectAsStateWithLifecycle()
+                        FilterChip("仅 Wi-Fi", wifiOnly) { viewModel.setWifiOnly(!wifiOnly) }
+                        val rate by viewModel.rate.collectAsStateWithLifecycle()
+                        Text(
+                            text = rate?.let { "额度 ${it.remaining}/${it.limit}" } ?: "查额度",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.clickable { viewModel.refreshRate() },
+                        )
+                    }
                     if (viewModel.backgroundCheckSupported) {
                         val interval by viewModel.checkIntervalHours.collectAsStateWithLifecycle()
                         Row(

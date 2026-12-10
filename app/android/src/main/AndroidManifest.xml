@@ -165,5 +165,9 @@
             android:name=".install.InstallNotificationActionReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name="com.app.market.platform.GithubNotifyActionReceiver"
+            android:exported="false" />
+
     </application>
 </manifest>

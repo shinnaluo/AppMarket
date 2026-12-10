@@ -46,4 +46,7 @@ interface UiPlatform {
 
     /** 本应用当前版本名 */
     val appVersionName: String get() = ""
+
+    /** 当前是否在计费网络（移动数据 / 热点）上 */
+    val isMeteredNetwork: Boolean get() = false
 }

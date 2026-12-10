@@ -20,6 +20,15 @@ data class GithubAsset(
     val name: String,
     val url: String,
     val size: Long,
+    /** Release 资产 id：私有仓库要靠它走 API 带令牌下载 */
+    val id: Long = 0L,
+)
+
+/** GitHub API 额度（5000/小时，匿名 60/小时）。 */
+data class GithubRateLimit(
+    val limit: Int = 0,
+    val remaining: Int = 0,
+    val resetAtMillis: Long = 0L,
 )
 
 /** 一次检查结果：latest 字段为空表示没有可用 release。 */

@@ -1,5 +1,6 @@
 package com.app.market.domain.repository
 
+import com.app.market.domain.model.github.GithubRateLimit
 import com.app.market.domain.model.github.GithubRepoSummary
 import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.github.GithubUpdate
@@ -33,6 +34,17 @@ interface GithubUpdateRepository {
     val checkIntervalHours: StateFlow<Int>
 
     suspend fun setCheckInterval(hours: Int)
+
+    /** 当前令牌（私有仓库下载要带）。 */
+    val token: StateFlow<String>
+
+    /** 仅 Wi-Fi 下载。 */
+    val wifiOnly: StateFlow<Boolean>
+
+    suspend fun setWifiOnly(value: Boolean)
+
+    /** 查一次 GitHub 额度。 */
+    suspend fun rateLimit(): Result<GithubRateLimit>
 
     /** 下载用的加速前缀；空串表示直连 GitHub。 */
     val mirrorPrefix: StateFlow<String>

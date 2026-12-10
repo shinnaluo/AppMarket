@@ -32,6 +32,14 @@ class AndroidUiPlatform(
 
     override val appPackageName: String get() = context.packageName
 
+    override val isMeteredNetwork: Boolean
+        get() = runCatching {
+            val manager = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return@runCatching false
+            val network = manager.activeNetwork ?: return@runCatching false
+            val caps = manager.getNetworkCapabilities(network) ?: return@runCatching false
+            !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        }.getOrDefault(false)
+
     override val appVersionName: String
         get() = runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()

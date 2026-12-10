@@ -3,6 +3,7 @@ package com.app.market.data.remote.github
 import com.app.market.data.local.PreferencesDataSource
 import com.app.market.data.local.preferences.GithubPreferenceKeys
 import com.app.market.domain.model.github.GithubAsset
+import com.app.market.domain.model.github.GithubRateLimit
 import com.app.market.domain.model.github.GithubRepoSummary
 import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.github.GithubUpdate
@@ -136,6 +137,27 @@ internal class GithubUpdateRepositoryImpl(
 
     override suspend fun checkOne(app: GithubTrackedApp): GithubUpdate =
         runCatching { fetchLatest(app) }.getOrElse { GithubUpdate(app, error = describe(it)) }
+
+    override val token: StateFlow<String> = _token.asStateFlow()
+
+    override val wifiOnly: StateFlow<Boolean> = preferences
+        .observe(GithubPreferenceKeys.WifiOnly)
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
+    override suspend fun setWifiOnly(value: Boolean) {
+        preferences.put(GithubPreferenceKeys.WifiOnly, value)
+    }
+
+    override suspend fun rateLimit(): Result<GithubRateLimit> = runCatching {
+        val json = requestGet("https://api.github.com/rate_limit")
+        val core = json["resources"]?.let { it as? JsonObject }?.get("core") as? JsonObject
+            ?: json["rate"] as? JsonObject
+        GithubRateLimit(
+            limit = core?.optString("limit")?.toIntOrNull() ?: 0,
+            remaining = core?.optString("remaining")?.toIntOrNull() ?: 0,
+            resetAtMillis = (core?.optString("reset")?.toLongOrNull() ?: 0L) * 1000L,
+        )
+    }
 
     override val mirrorPrefix: StateFlow<String> = preferences
         .observe(GithubPreferenceKeys.MirrorPrefix)
@@ -308,6 +330,7 @@ internal class GithubUpdateRepositoryImpl(
                 name = name,
                 url = url,
                 size = entry["size"]?.jsonPrimitive?.longOrNull ?: 0L,
+                id = entry["id"]?.jsonPrimitive?.longOrNull ?: 0L,
             )
         }
     }
