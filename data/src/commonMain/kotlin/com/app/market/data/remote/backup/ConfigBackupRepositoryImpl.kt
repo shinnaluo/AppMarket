@@ -8,7 +8,8 @@ import com.app.market.domain.repository.GithubForkRepository
 import com.app.market.domain.repository.GithubUpdateRepository
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.domain.repository.UpdatePreferencesRepository
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -16,6 +17,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
@@ -26,6 +28,7 @@ import kotlinx.serialization.json.put
  *
  * AppMarket 只支持 github_repository 一种来源，其它来源（gitlab / 直链 / f-droid）导入时跳过并计数。
  */
+@OptIn(ExperimentalTime::class)
 internal class ConfigBackupRepositoryImpl(
     private val json: Json,
     private val github: GithubUpdateRepository,
@@ -224,14 +227,14 @@ internal class ConfigBackupRepositoryImpl(
         return applied
     }
 
-    private fun JsonObject.str(key: String): String =
-        (this[key] as? JsonPrimitive)?.let { runCatching { it.content }.getOrNull() }.orEmpty()
-
-    private fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull
-
     private companion object {
         const val BACKUP_FORMAT = "gupdate.backup/v1"
         const val TRACKED_FORMAT = "gupdate.github.tracked/v4"
         val GITHUB_MODES = setOf("github_repository", "github", "repo", "repository")
     }
 }
+
+private fun JsonObject.str(key: String): String =
+    (this[key] as? JsonPrimitive)?.let { runCatching { it.content }.getOrNull() }.orEmpty()
+
+private fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull
