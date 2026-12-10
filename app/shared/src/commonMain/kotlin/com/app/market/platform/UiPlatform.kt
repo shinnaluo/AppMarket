@@ -11,6 +11,9 @@ interface UiPlatform {
     /** 用系统浏览器打开链接；不支持时返回 false。 */
     fun openUrl(url: String): Boolean = false
 
+    /** 交给系统下载管理器托管下载，返回 true 表示已入队。 */
+    fun systemDownload(url: String, fileName: String, headers: Map<String, String> = emptyMap()): Boolean = false
+
     /** 复制文本到剪贴板。 */
     fun copyToClipboard(text: String) {}
     fun openAppSettings(): Boolean

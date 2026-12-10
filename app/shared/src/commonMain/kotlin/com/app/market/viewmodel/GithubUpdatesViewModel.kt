@@ -178,6 +178,13 @@ class GithubUpdatesViewModel(
         } else {
             emptyMap()
         }
+        // 优先交给系统下载管理器：退出应用/被冻结也不会中断，完成通知点一下即安装。
+        val finalUrl = com.app.market.domain.model.github.GithubMirror.route(rawUrl, if (useApi) "" else repo.mirrorPrefix.value)
+        val fileName = picked.name.ifBlank { "${item.app.repo}-${item.tag}.apk" }
+        if (uiPlatform.systemDownload(finalUrl, fileName, headers)) {
+            uiPlatform.showToast("已交给系统下载，通知栏可看进度")
+            return
+        }
         downloads.start(
             DownloadMeta(
                 appId = 0L,
