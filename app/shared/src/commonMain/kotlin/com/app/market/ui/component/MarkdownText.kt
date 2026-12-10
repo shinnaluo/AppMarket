@@ -1,6 +1,6 @@
 package com.app.market.ui.component
 
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -65,19 +65,24 @@ private fun AnnotatedString.Builder.appendInline(line: String, linkColor: Color)
     val codeRegex = Regex("`([^`]+)`")
     val linkRegex = Regex("\\[(.+?)]\\((.+?)\\)")
     while (rest.isNotEmpty()) {
-        val candidates = listOfNotNull(
-            boldRegex.find(rest)?.let { it.range.first to Triple("bold", it) },
-            codeRegex.find(rest)?.let { it.range.first to Triple("code", it) },
-            linkRegex.find(rest)?.let { it.range.first to Triple("link", it) },
-        ).minByOrNull { it.first }
-        if (candidates == null) {
+        val boldHit = boldRegex.find(rest)
+        val codeHit = codeRegex.find(rest)
+        val linkHit = linkRegex.find(rest)
+        val candidates: List<Pair<Int, Pair<String, MatchResult>>> = listOfNotNull(
+            boldHit?.let { it.range.first to ("bold" to it) },
+            codeHit?.let { it.range.first to ("code" to it) },
+            linkHit?.let { it.range.first to ("link" to it) },
+        )
+        val best = candidates.minByOrNull { it.first }
+        if (best == null) {
             append(rest)
             return
         }
-        val (start, marker) = candidates
-        val match = marker.second
+        val start = best.first
+        val kind = best.second.first
+        val match = best.second.second
         if (start > 0) append(rest.substring(0, start))
-        when (marker.first) {
+        when (kind) {
             "bold" -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(match.groupValues[1]) }
             "code" -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(match.groupValues[1]) }
             else -> withStyle(SpanStyle(color = linkColor, fontWeight = FontWeight.Medium)) {
