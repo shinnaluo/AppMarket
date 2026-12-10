@@ -1,7 +1,9 @@
 package com.app.market.ui.screen
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,12 +26,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.app.market.domain.model.github.GithubFork
 import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
+import com.app.market.viewmodel.GithubForkViewModel
 import com.app.market.viewmodel.GithubUpdatesViewModel
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -35,15 +42,78 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /**
- * GitHub 页 · 软件更新子页。
- *
- * 跟踪列表按仓库维护：填 owner/repo（或整条链接）+ 已安装包名，检查时取该仓库最新 Release，
- * 与本地已装版本对比后展示；APK 资源按 Assets 列表给出直链，点击用浏览器打开。
+ * GitHub 页，页内二级切换：软件更新（跟踪仓库 Release）/ Fork 跟进（与上游提交差，只读）。
  */
 @Composable
-fun GithubUpdatesTab(
+fun GithubTab(
+    viewModel: GithubUpdatesViewModel,
+    forkViewModel: GithubForkViewModel,
+    bottomPadding: Dp,
+) {
+    var tab by remember { mutableIntStateOf(0) }
+    val updatesState by viewModel.uiState.collectAsStateWithLifecycle()
+    val forkState by forkViewModel.uiState.collectAsStateWithLifecycle()
+
+    MainTabScaffold(
+        title = "GitHub",
+        actions = {
+            val busy = if (tab == 0) updatesState.loading else forkState.loading
+            Text(
+                text = if (busy) "检查中…" else "刷新",
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable(interactionSource = null, indication = null) {
+                        if (tab == 0) viewModel.check() else forkViewModel.refresh()
+                    }
+                    .padding(horizontal = 12.dp),
+            )
+        },
+    ) { topPadding, backdropModifier, scrollBehavior ->
+        Column(Modifier.fillMaxSize().then(backdropModifier)) {
+            SubTabRow(
+                selected = tab,
+                onSelect = { tab = it },
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = topPadding + 8.dp, bottom = 4.dp),
+            )
+            when (tab) {
+                0 -> GithubUpdatesPane(viewModel, bottomPadding, scrollBehavior)
+                else -> GithubForkPane(forkViewModel, bottomPadding, scrollBehavior)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubTabRow(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("软件更新", "Fork 跟进").forEachIndexed { index, label ->
+            val active = selected == index
+            Box(
+                modifier = Modifier
+                    .background(
+                        color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(50),
+                    )
+                    .clickable { onSelect(index) }
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = MiuixTheme.textStyles.footnote1,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                    color = if (active) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GithubUpdatesPane(
     viewModel: GithubUpdatesViewModel,
     bottomPadding: Dp,
+    scrollBehavior: ScrollBehavior,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
@@ -51,114 +121,170 @@ fun GithubUpdatesTab(
     var packageInput by remember { mutableStateOf("") }
     var labelInput by remember { mutableStateOf("") }
 
-    MainTabScaffold(
-        title = "GitHub 软件更新",
-        actions = {
-            Text(
-                text = if (state.loading) "检查中…" else "刷新",
-                fontWeight = FontWeight.Bold,
-                color = MiuixTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clickable(interactionSource = null, indication = null) { viewModel.check() }
-                    .padding(horizontal = 12.dp),
-            )
-        },
-    ) { topPadding, backdropModifier, scrollBehavior ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().then(backdropModifier).scrollEndHaptic().overScrollVertical()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            contentPadding = PaddingValues(
-                top = topPadding + PageVerticalPadding,
-                bottom = bottomPadding + PageVerticalPadding,
-            ),
-        ) {
-            item {
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().scrollEndHaptic().overScrollVertical()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding + PageVerticalPadding),
+    ) {
+        item {
+            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (showAdd) "收起添加" else "添加仓库",
+                        style = MiuixTheme.textStyles.body1,
+                        modifier = Modifier.weight(1f).clickable { showAdd = !showAdd },
+                    )
+                    Text(
+                        text = "${state.items.size} 个仓库",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                if (showAdd) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = if (showAdd) "收起添加" else "添加仓库",
-                            style = MiuixTheme.textStyles.body1,
-                            modifier = Modifier.weight(1f).clickable { showAdd = !showAdd },
+                        TextField(
+                            value = repoInput,
+                            onValueChange = { repoInput = it },
+                            label = "仓库（owner/repo 或链接）",
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        TextField(
+                            value = packageInput,
+                            onValueChange = { packageInput = it },
+                            label = "已安装包名",
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        TextField(
+                            value = labelInput,
+                            onValueChange = { labelInput = it },
+                            label = "显示名称（可空）",
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                         Text(
-                            text = "${state.items.count { it.hasRelease }} / ${state.items.size}",
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            text = "保存并检查",
+                            fontWeight = FontWeight.Bold,
+                            color = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clickable {
+                                    viewModel.add(repoInput, packageInput, labelInput)
+                                    repoInput = ""
+                                    packageInput = ""
+                                    labelInput = ""
+                                    showAdd = false
+                                }
+                                .padding(vertical = 8.dp),
                         )
-                    }
-                    if (showAdd) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            TextField(
-                                value = repoInput,
-                                onValueChange = { repoInput = it },
-                                label = "仓库（owner/repo 或链接）",
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            TextField(
-                                value = packageInput,
-                                onValueChange = { packageInput = it },
-                                label = "已安装包名（如 com.example.app）",
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            TextField(
-                                value = labelInput,
-                                onValueChange = { labelInput = it },
-                                label = "显示名称（可空）",
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Text(
-                                text = "保存并检查",
-                                fontWeight = FontWeight.Bold,
-                                color = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .clickable {
-                                        viewModel.add(repoInput, packageInput, labelInput)
-                                        repoInput = ""
-                                        packageInput = ""
-                                        labelInput = ""
-                                        showAdd = false
-                                    }
-                                    .padding(vertical = 8.dp),
-                            )
-                        }
                     }
                 }
             }
+        }
 
-            if (state.items.isEmpty() && state.checked) {
-                item {
-                    Text(
-                        text = "还没有跟踪任何 GitHub 仓库。添加后这里会列出各仓库最新 Release。",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-                    )
-                }
-            } else {
-                item { SectionTitle(text = "跟踪的仓库") }
-                items(state.items, key = { it.app.key }) { item ->
-                    GithubUpdateCard(item, onOpen = viewModel::openUrl, onRemove = viewModel::remove)
-                }
+        if (state.items.isEmpty() && state.checked) {
+            item {
+                Text(
+                    text = "还没有跟踪任何仓库。添加后这里会列出各仓库最新 Release。",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                )
+            }
+        } else {
+            item { SectionTitle(text = "跟踪的仓库") }
+            items(state.items, key = { it.app.key }) { item ->
+                GithubUpdateCard(item, onOpen = viewModel::openUrl, onRemove = viewModel::remove)
             }
         }
     }
 }
 
 @Composable
-private fun GithubUpdateCard(
-    item: GithubUpdate,
-    onOpen: (String) -> Unit,
-    onRemove: (String) -> Unit,
+private fun GithubForkPane(
+    viewModel: GithubForkViewModel,
+    bottomPadding: Dp,
+    scrollBehavior: ScrollBehavior,
 ) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val savedToken by viewModel.token.collectAsStateWithLifecycle()
+    var tokenInput by remember { mutableStateOf("") }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().scrollEndHaptic().overScrollVertical()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding + PageVerticalPadding),
+    ) {
+        item {
+            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = if (savedToken.isBlank()) "填入 GitHub 令牌后才能列 fork" else "令牌已保存，可点右上角刷新",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    TextField(
+                        value = tokenInput,
+                        onValueChange = { tokenInput = it },
+                        label = "GitHub 令牌（repo 权限）",
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = "保存",
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clickable {
+                                viewModel.saveToken(tokenInput)
+                                tokenInput = ""
+                            }
+                            .padding(vertical = 6.dp),
+                    )
+                }
+            }
+        }
+
+        state.error?.let { message ->
+            item {
+                Text(
+                    text = message,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                )
+            }
+        }
+
+        if (state.forks.isEmpty() && state.checked) {
+            item {
+                Text(
+                    text = "没有找到 fork 仓库。",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                )
+            }
+        } else if (state.forks.isNotEmpty()) {
+            item { SectionTitle(text = "Fork 的仓库") }
+            items(state.forks, key = { "${it.owner}/${it.repo}" }) { fork ->
+                GithubForkCard(fork, onOpen = viewModel::openUrl)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GithubUpdateCard(item: GithubUpdate, onOpen: (String) -> Unit, onRemove: (String) -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -232,6 +358,42 @@ private fun GithubUpdateCard(
                     modifier = Modifier.clickable { onRemove(item.app.key) },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun GithubForkCard(fork: GithubFork, onOpen: (String) -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(text = "${fork.owner}/${fork.repo}", style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
+            Text(
+                text = "上游 ${fork.parentOwner}/${fork.parentRepo} · ${fork.branch}",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Text(
+                text = when {
+                    fork.error != null -> fork.error.orEmpty()
+                    fork.canFastForward -> "落后上游 ${fork.behindBy} 个提交 · 可快进"
+                    fork.behindBy > 0 -> "落后上游 ${fork.behindBy} 个提交，本地另有 ${fork.aheadBy} 个提交"
+                    fork.aheadBy > 0 -> "领先上游 ${fork.aheadBy} 个提交"
+                    else -> "与上游一致"
+                },
+                style = MiuixTheme.textStyles.body2,
+                color = when {
+                    fork.error != null -> MiuixTheme.colorScheme.error
+                    fork.canFastForward -> MiuixTheme.colorScheme.primary
+                    else -> MiuixTheme.colorScheme.onSurface
+                },
+            )
+            Text(
+                text = "在 GitHub 查看对比",
+                style = MiuixTheme.textStyles.footnote1,
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 6.dp).clickable { onOpen(fork.compareUrl) },
+            )
         }
     }
 }

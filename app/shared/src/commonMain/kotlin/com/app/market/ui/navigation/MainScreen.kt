@@ -59,7 +59,7 @@ import com.app.market.ui.component.FloatingBottomBar
 import com.app.market.ui.component.FloatingBottomBarItem
 import com.app.market.ui.component.blur.BlurredBar
 import com.app.market.ui.component.blur.rememberBlurBackdrop
-import com.app.market.ui.screen.GithubUpdatesTab
+import com.app.market.ui.screen.GithubTab
 import com.app.market.ui.screen.SearchTab
 import com.app.market.ui.screen.SettingsTab
 import com.app.market.ui.screen.TodayTab
@@ -69,6 +69,7 @@ import com.app.market.ui.theme.LocalEnableFloatingBottomBarBlur
 import com.app.market.ui.theme.LocalEnableNavigationBadge
 import com.app.market.ui.util.rememberIsWideScreen
 import com.app.market.viewmodel.InstallerSettingsViewModel
+import com.app.market.viewmodel.GithubForkViewModel
 import com.app.market.viewmodel.GithubUpdatesViewModel
 import com.app.market.viewmodel.SearchViewModel
 import com.app.market.viewmodel.TodayViewModel
@@ -110,6 +111,7 @@ fun MainPage(
     updatesViewModel: UpdatesViewModel,
     searchViewModel: SearchViewModel,
     githubViewModel: GithubUpdatesViewModel,
+    githubForkViewModel: GithubForkViewModel,
     installerSettingsViewModel: InstallerSettingsViewModel,
     todayViewModel: TodayViewModel,
     pendingSearchKeyword: String? = null,
@@ -218,8 +220,9 @@ fun MainPage(
                     onOpenDetail = openDetail,
                 )
 
-                MainTab.Github -> GithubUpdatesTab(
+                MainTab.Github -> GithubTab(
                     viewModel = githubViewModel,
+                    forkViewModel = githubForkViewModel,
                     bottomPadding = bottomPadding,
                 )
 

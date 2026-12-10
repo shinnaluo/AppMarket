@@ -34,6 +34,7 @@ import com.app.market.data.repository.WandoujiaRepositoryImpl
 import com.app.market.data.store.SearchHistoryRepositoryImpl
 import com.app.market.data.store.ThemePreferencesRepositoryImpl
 import com.app.market.data.store.UpdateHistoryRepositoryImpl
+import com.app.market.data.remote.github.GithubForkRepositoryImpl
 import com.app.market.data.remote.github.GithubUpdateRepositoryImpl
 import com.app.market.data.store.UpdatePreferencesRepositoryImpl
 import com.app.market.domain.repository.AccountRepository
@@ -50,6 +51,7 @@ import com.app.market.domain.repository.SearchHistoryRepository
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.domain.repository.TodayRepository
 import com.app.market.domain.repository.UpdateHistoryRepository
+import com.app.market.domain.repository.GithubForkRepository
 import com.app.market.domain.repository.GithubUpdateRepository
 import com.app.market.domain.repository.UpdatePreferencesRepository
 import com.app.market.domain.repository.VivoRepository
@@ -76,6 +78,7 @@ private val commonDataModule = module {
 
     singleOf(::UpdatePreferencesRepositoryImpl) { bind<UpdatePreferencesRepository>() }
     singleOf(::GithubUpdateRepositoryImpl) { bind<GithubUpdateRepository>() }
+    singleOf(::GithubForkRepositoryImpl) { bind<GithubForkRepository>() }
     singleOf(::ThemePreferencesRepositoryImpl) { bind<ThemePreferencesRepository>() }
     singleOf(::SearchHistoryRepositoryImpl) { bind<SearchHistoryRepository>() }
     singleOf(::UpdateHistoryRepositoryImpl) { bind<UpdateHistoryRepository>() }

@@ -31,3 +31,25 @@ data class GithubUpdate(
 ) {
     val hasRelease: Boolean get() = tag.isNotEmpty() && error == null
 }
+
+/** 一个 fork 与其上游的对比结果。status: ahead(落后上游) / behind(领先上游) / identical / diverged。 */
+data class GithubFork(
+    val owner: String,
+    val repo: String,
+    val parentOwner: String,
+    val parentRepo: String,
+    val branch: String,
+    val parentBranch: String,
+    val behindBy: Int = 0,
+    val aheadBy: Int = 0,
+    val status: String = "",
+    val error: String? = null,
+) {
+    val repoUrl: String get() = "https://github.com/$owner/$repo"
+    val parentUrl: String get() = "https://github.com/$parentOwner/$parentRepo"
+    val compareUrl: String
+        get() = "https://github.com/$parentOwner/$parentRepo/compare/$parentBranch...$owner:$branch"
+
+    /** 落后且没有自己的提交 → 可快进。 */
+    val canFastForward: Boolean get() = error == null && behindBy > 0 && aheadBy == 0
+}
