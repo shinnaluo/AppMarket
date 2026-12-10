@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.github.GithubFork
+import com.app.market.ui.component.MarkdownText
 import com.app.market.viewmodel.GithubDiscoverViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import com.app.market.domain.model.github.GithubUpdate
@@ -672,11 +673,11 @@ private fun GithubUpdateCard(
                         color = if (item.hasUpdate) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     if (expanded && item.notes.isNotEmpty()) {
-                        Text(
+                        MarkdownText(
                             text = item.notes,
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            maxLines = 12,
+                            modifier = Modifier.padding(top = 2.dp),
                         )
                     }
                     if (picking) {
@@ -992,9 +993,26 @@ private fun GithubDiscoverPane(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                var userInput by remember { mutableStateOf("") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip("我的星标", state.mode == 0) { viewModel.loadStarred() }
                     FilterChip("搜索仓库", state.mode == 1) { viewModel.setMode(1) }
+                    FilterChip("看别人", state.mode == 2) { viewModel.setMode(2) }
+                }
+                if (state.mode == 2) {
+                    TextField(
+                        value = userInput,
+                        onValueChange = { userInput = it },
+                        label = "GitHub 用户名或主页链接",
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = "查 TA 的星标",
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.clickable(enabled = !state.loading) { viewModel.loadUserStars(userInput) },
+                    )
                 }
                 TextField(
                     value = state.query,

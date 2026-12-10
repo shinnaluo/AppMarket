@@ -168,12 +168,29 @@ internal class GithubUpdateRepositoryImpl(
         preferences.put(GithubPreferenceKeys.MirrorPrefix, prefix.trim())
     }
 
-    override suspend fun searchRepos(query: String): Result<List<GithubRepoSummary>> = runCatching {
+    override suspend fun searchRepos(query: String, page: Int): Result<List<GithubRepoSummary>> = runCatching {
         val q = query.trim()
         if (q.isBlank()) return@runCatching emptyList()
         val encoded = q.replace(" ", "+")
-        val url = "https://api.github.com/search/repositories?q=$encoded&per_page=30&sort=stars"
+        val url = "https://api.github.com/search/repositories?q=$encoded&per_page=30&page=$page&sort=stars"
         readRepos(requestGet(url)["items"] as? JsonArray ?: JsonArray(emptyList()))
+    }
+
+    override suspend fun userStars(username: String): Result<List<GithubRepoSummary>> = runCatching {
+        val raw = username.trim()
+        val user = raw.removePrefix("@")
+            .substringAfter("github.com/", raw)
+            .substringBefore("/")
+            .trim()
+        if (user.isBlank()) error("请填写 GitHub 用户名")
+        val response = client.get("https://api.github.com/users/$user/starred?per_page=50&sort=updated") {
+            header(HttpHeaders.Accept, "application/vnd.github+json")
+            header(HttpHeaders.UserAgent, "AppMarket")
+            if (_token.value.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${_token.value}")
+            header("X-GitHub-Api-Version", "2022-11-28")
+        }
+        if (response.status.value !in 200..299) error(describeHttpError(response.status.value))
+        readRepos(json.parseToJsonElement(response.bodyAsText()).jsonArray)
     }
 
     override suspend fun starredRepos(): Result<List<GithubRepoSummary>> = runCatching {

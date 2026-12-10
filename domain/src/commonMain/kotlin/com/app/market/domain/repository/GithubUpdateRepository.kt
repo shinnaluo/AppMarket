@@ -52,10 +52,13 @@ interface GithubUpdateRepository {
     suspend fun setMirrorPrefix(prefix: String)
 
     /** 搜索 GitHub 仓库（发现页用）。 */
-    suspend fun searchRepos(query: String): Result<List<GithubRepoSummary>>
+    suspend fun searchRepos(query: String, page: Int = 1): Result<List<GithubRepoSummary>>
 
     /** 当前令牌账号的星标仓库。 */
     suspend fun starredRepos(): Result<List<GithubRepoSummary>>
+
+    /** 别人的 star（公开仓库，不需要令牌也能看一部分）。 */
+    suspend fun userStars(username: String): Result<List<GithubRepoSummary>>
 
     /** 只查一个仓库（应用自更新用）。 */
     suspend fun checkOne(app: GithubTrackedApp): GithubUpdate

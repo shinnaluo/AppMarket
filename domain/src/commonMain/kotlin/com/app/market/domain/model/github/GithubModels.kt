@@ -96,10 +96,8 @@ data class GithubFork(
 fun compareVersion(left: String, right: String): Int {
     // 与 G-Update 的 VersionCompare 同思路：先切段，数字比数值，字母段里
     // rc/alpha/beta/snapshot 视为预发布（比同号正式版小），其余按字典序。
-    fun parts(value: String): List<String> =
-        value.trim().removePrefix("v").removePrefix("V")
-            .split('.', '-', '_', '+')
-            .filter { it.isNotEmpty() }
+    fun parts(value: String): List<String> = normalizeVersion(value).split('.', '-', '_', '+')
+        .filter { it.isNotEmpty() }
 
     val a = parts(left)
     val b = parts(right)
@@ -126,4 +124,18 @@ data class GithubRepoSummary(
 ) {
     val fullName: String get() = "$owner/$name"
     val repoUrl: String get() = "https://github.com/$owner/$name"
+}
+
+/**
+ * 去掉版本号里的「噪声」：build 前缀（`16-2.6.0`、`v16_2.6.0`）
+ * 和日期尾巴（`2.6.0-20240101`）。G-Update 的 VersionCompare 也是这两个规则，
+ * 否则同一个版本会被判成「有新版本」。
+ */
+internal fun normalizeVersion(raw: String): String {
+    var value = raw.trim().removePrefix("v").removePrefix("V")
+    // 日期尾巴：至少 6 位数字
+    Regex("[-_](\\d{6,})$").find(value)?.let { value = value.substring(0, it.range.first) }
+    // build 前缀：开头的数字 + 分隔符 + 以数字开头的版本
+    Regex("^\\d+[-_](?=\\d).*").find(value)?.let { value = value.substringAfter('-', value).substringAfter('_', value) }
+    return value
 }

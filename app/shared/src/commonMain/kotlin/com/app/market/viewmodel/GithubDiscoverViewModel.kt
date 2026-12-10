@@ -19,6 +19,9 @@ data class GithubDiscoverUiState(
     val items: List<GithubRepoSummary> = emptyList(),
     val message: String? = null,
     val tracked: Set<String> = emptySet(),
+    val username: String = "",
+    val page: Int = 1,
+    val hasMore: Boolean = false,
 )
 
 /** 搜索页的「GitHub」子页：星标仓库 + 仓库搜索，可直接加入更新跟踪。 */
@@ -57,6 +60,48 @@ class GithubDiscoverViewModel(
         }
     }
 
+    /** 搜别人的 star：填用户名或主页链接。 */
+    fun loadUserStars(username: String) {
+        val name = username.trim()
+        if (name.isBlank()) {
+            _uiState.update { it.copy(mode = 2, message = "先填 GitHub 用户名") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, message = null, mode = 2, username = name) }
+            val result = repo.userStars(name)
+            _uiState.update {
+                it.copy(
+                    loading = false,
+                    items = result.getOrDefault(emptyList()),
+                    message = result.exceptionOrNull()?.message,
+                    hasMore = false,
+                )
+            }
+        }
+    }
+
+    /** 搜索分页：往下追加，不覆盖已有结果。 */
+    fun loadMore() {
+        val state = _uiState.value
+        if (state.loading || !state.hasMore) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true) }
+            val next = state.page + 1
+            val result = repo.searchRepos(state.query.trim(), next)
+            _uiState.update {
+                val more = result.getOrDefault(emptyList())
+                it.copy(
+                    loading = false,
+                    items = it.items + more,
+                    page = next,
+                    hasMore = more.isNotEmpty(),
+                    message = result.exceptionOrNull()?.message,
+                )
+            }
+        }
+    }
+
     fun search() {
         val q = _uiState.value.query.trim()
         if (q.isBlank()) {
@@ -64,12 +109,13 @@ class GithubDiscoverViewModel(
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(loading = true, message = null, mode = 1) }
+            _uiState.update { it.copy(loading = true, message = null, mode = 1, page = 1, hasMore = false) }
             val result = repo.searchRepos(q)
             _uiState.update {
                 it.copy(
                     loading = false,
                     items = result.getOrDefault(emptyList()),
+                    hasMore = result.getOrDefault(emptyList()).size >= 30,
                     message = result.exceptionOrNull()?.message
                         ?: if (result.getOrDefault(emptyList()).isEmpty()) "没有搜到仓库" else null,
                 )
