@@ -5,6 +5,9 @@ import com.app.market.data.local.StringPreferenceKey
 object GithubPreferenceKeys {
     private const val NS = "github_updates"
     val Tracked = StringPreferenceKey(NS, "tracked")
+    /** 搜索页是否提供 GitHub 源 */
+    val GithubSearchEnabled = com.app.market.data.local.BooleanPreferenceKey(NS, "search_enabled", default = true)
+
     /** 仅 Wi-Fi 下载：移动网络下不自动开始 */
     val WifiOnly = com.app.market.data.local.BooleanPreferenceKey(NS, "wifi_only", default = false)
 

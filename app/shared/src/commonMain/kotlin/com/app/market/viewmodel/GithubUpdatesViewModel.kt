@@ -50,6 +50,12 @@ class GithubUpdatesViewModel(
     val appVersionName: String = uiPlatform.appVersionName.ifBlank { "未知" }
 
     private val _selfUpdate = MutableStateFlow<GithubUpdate?>(null)
+    val githubSearchEnabled: StateFlow<Boolean> = repo.githubSearchEnabled
+
+    fun setGithubSearchEnabled(value: Boolean) {
+        viewModelScope.launch { repo.setGithubSearchEnabled(value) }
+    }
+
     val selfUpdate: StateFlow<GithubUpdate?> = _selfUpdate.asStateFlow()
 
     private val _selfChecking = MutableStateFlow(false)
@@ -227,6 +233,12 @@ class GithubUpdatesViewModel(
                 state.copy(items = state.items.map { if (it.app.key == item.app.key) it.copy(app = it.app.copy(ignoredTag = item.tag)) else it })
             }
         }
+    }
+
+    /** 复制资产直链（可用于外部下载器）。 */
+    fun copyText(text: String) {
+        uiPlatform.copyToClipboard(text)
+        uiPlatform.showToast("已复制链接")
     }
 
     fun openUrl(url: String) {

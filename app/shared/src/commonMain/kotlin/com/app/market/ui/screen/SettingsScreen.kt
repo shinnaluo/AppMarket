@@ -185,6 +185,7 @@ fun SettingsTab(
                         onSelect = updatesViewModel::setSearchSource,
                         onMove = { from, to -> updatesViewModel.moveSearchSource(from, to) },
                     )
+                    GithubSearchSourcePreference(githubUpdatesViewModel)
                 }
             }
             if (appManagementSupported) {
@@ -646,3 +647,14 @@ private fun CrashLogPreference() {
     }
 }
 
+/** 搜索来源排序里的 GitHub 行：开关控制搜索框右侧是否出现 GitHub 源。 */
+@Composable
+private fun GithubSearchSourcePreference(viewModel: com.app.market.viewmodel.GithubUpdatesViewModel) {
+    val enabled by viewModel.githubSearchEnabled.collectAsStateWithLifecycle()
+    SwitchPreference(
+        title = "GitHub",
+        summary = "开关后可在搜索框右侧切到 GitHub，搜到的仓库可直接加入更新跟踪",
+        checked = enabled,
+        onCheckedChange = viewModel::setGithubSearchEnabled,
+    )
+}

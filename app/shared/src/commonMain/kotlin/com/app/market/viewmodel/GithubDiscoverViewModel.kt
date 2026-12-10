@@ -22,6 +22,10 @@ data class GithubDiscoverUiState(
     val username: String = "",
     val page: Int = 1,
     val hasMore: Boolean = false,
+    /** 只看看起来是应用的仓库 */
+    val appOnly: Boolean = false,
+    /** 已查过 Release 是否有 apk 的仓库 */
+    val apkState: Map<String, Boolean?> = emptyMap(),
 )
 
 /** 搜索页的「GitHub」子页：星标仓库 + 仓库搜索，可直接加入更新跟踪。 */
@@ -31,6 +35,27 @@ class GithubDiscoverViewModel(
 
     private val _uiState = MutableStateFlow(GithubDiscoverUiState())
     val uiState: StateFlow<GithubDiscoverUiState> = _uiState.asStateFlow()
+
+    val enabled: StateFlow<Boolean> = repo.githubSearchEnabled
+
+    fun setEnabled(value: Boolean) {
+        viewModelScope.launch { repo.setGithubSearchEnabled(value) }
+    }
+
+    fun setAppOnly(value: Boolean) {
+        _uiState.update { it.copy(appOnly = value) }
+    }
+
+    /** 查这个仓库最近一次 Release 里有没有 apk。 */
+    fun checkApk(item: GithubRepoSummary) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(apkState = it.apkState + (item.fullName to null)) }
+            val result = repo.hasApkRelease(item.owner, item.name)
+            _uiState.update {
+                it.copy(apkState = it.apkState + (item.fullName to (result.getOrNull() ?: false)))
+            }
+        }
+    }
 
     init {
         loadStarred()

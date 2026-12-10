@@ -140,6 +140,23 @@ internal class GithubUpdateRepositoryImpl(
 
     override val token: StateFlow<String> = _token.asStateFlow()
 
+    override val githubSearchEnabled: StateFlow<Boolean> = preferences
+        .observe(GithubPreferenceKeys.GithubSearchEnabled)
+        .stateIn(scope, SharingStarted.Eagerly, true)
+
+    override suspend fun setGithubSearchEnabled(value: Boolean) {
+        preferences.put(GithubPreferenceKeys.GithubSearchEnabled, value)
+    }
+
+    override suspend fun hasApkRelease(owner: String, repo: String): Result<Boolean> = runCatching {
+        val json = requestGet("https://api.github.com/repos/$owner/$repo/releases?per_page=1")
+        val latest = json.jsonArray.firstOrNull() as? JsonObject ?: return@runCatching false
+        (latest["assets"] as? JsonArray)
+            ?.mapNotNull { it as? JsonObject }
+            ?.any { it.optString("name").endsWith(".apk", ignoreCase = true) }
+            ?: false
+    }
+
     override val wifiOnly: StateFlow<Boolean> = preferences
         .observe(GithubPreferenceKeys.WifiOnly)
         .stateIn(scope, SharingStarted.Eagerly, false)

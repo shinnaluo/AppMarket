@@ -124,6 +124,20 @@ data class GithubRepoSummary(
 ) {
     val fullName: String get() = "$owner/$name"
     val repoUrl: String get() = "https://github.com/$owner/$name"
+
+    /**
+     * 粗判「这看起来是个能装的 App」：语言是移动端常用语言，且描述里没有
+     * library/sdk/plugin/theme 这类明显是库的词。命中不了的仍然显示，只用于筛选。
+     */
+    val looksLikeApp: Boolean
+        get() {
+            val text = (description + " " + name).lowercase()
+            val libraryWords = listOf("library", "sdk", "plugin", "framework", "theme", "template", "api wrapper")
+            if (libraryWords.any(text::contains)) return false
+            val appLanguages = setOf("kotlin", "java", "dart", "swift", "c#", "javascript", "typescript", "rust")
+            if (language.lowercase() in appLanguages) return true
+            return archived.not() && stars >= 50 && text.contains("app")
+        }
 }
 
 /**

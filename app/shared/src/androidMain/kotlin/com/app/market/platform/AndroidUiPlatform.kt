@@ -86,6 +86,12 @@ class AndroidUiPlatform(
         }
     }
 
+    override fun copyToClipboard(text: String) {
+        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+            as? android.content.ClipboardManager ?: return
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("AppMarket", text))
+    }
+
     override fun openUrl(url: String): Boolean {
         if (url.isBlank()) return false
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))

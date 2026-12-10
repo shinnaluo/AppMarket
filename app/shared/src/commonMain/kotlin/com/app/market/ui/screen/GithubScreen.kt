@@ -402,6 +402,7 @@ private fun GithubUpdatesPane(
                         viewModel.downloadAsset(item, asset)
                     },
                     onDownloadAsset = { asset -> viewModel.downloadAsset(item, asset) },
+                    onCopyAsset = viewModel::copyText,
                     onIgnore = { viewModel.ignoreTag(item) },
                     onTogglePrerelease = { viewModel.setPreferPrerelease(item, !item.app.preferPrerelease) },
                     onToggleActions = { viewModel.setCheckActions(item, !item.app.checkActions) },
@@ -605,6 +606,7 @@ private fun GithubUpdateCard(
     onRemove: (String) -> Unit,
     onDownload: () -> Unit,
     onDownloadAsset: (com.app.market.domain.model.github.GithubAsset) -> Unit,
+    onCopyAsset: (String) -> Unit = {},
     onIgnore: () -> Unit,
     onTogglePrerelease: () -> Unit,
     onToggleActions: () -> Unit,
@@ -693,7 +695,12 @@ private fun GithubUpdateCard(
                         )
                         if (expanded) {
                             item.assets.forEach { asset ->
-                                AssetRow(asset = asset, onDownload = { onDownloadAsset(asset) }, onOpen = onOpen)
+                                AssetRow(
+                                    asset = asset,
+                                    onDownload = { onDownloadAsset(asset) },
+                                    onOpen = onOpen,
+                                    onCopy = onCopyAsset,
+                                )
                             }
                         }
                     }
@@ -773,6 +780,7 @@ private fun AssetRow(
     asset: com.app.market.domain.model.github.GithubAsset,
     onDownload: () -> Unit,
     onOpen: (String) -> Unit,
+    onCopy: ((String) -> Unit)? = null,
 ) {
     val isApk = asset.name.endsWith(".apk", ignoreCase = true)
     Row(
@@ -788,6 +796,18 @@ private fun AssetRow(
             text = formatSize(asset.size),
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        if (onCopy != null) Text(
+            text = "复制",
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(start = 12.dp).clickable { onCopy(asset.url) },
+        )
+        if (isApk) Text(
+            text = "浏览器",
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(start = 12.dp).clickable { onOpen(asset.url) },
         )
         Text(
             text = if (isApk) "下载" else "打开",

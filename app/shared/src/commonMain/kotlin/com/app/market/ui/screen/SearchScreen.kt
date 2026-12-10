@@ -237,7 +237,8 @@ fun SearchTab(
                                     Popup(alignment = Alignment.TopEnd, onDismissRequest = { sourceMenuOpen = false }) {
                                         Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                             Column(Modifier.padding(vertical = 4.dp)) {
-                                                Text(
+                                                val githubEnabled by githubViewModel.enabled.collectAsStateWithLifecycle()
+                                                if (githubEnabled) Text(
                                                     text = "GitHub",
                                                     style = MiuixTheme.textStyles.body2,
                                                     fontWeight = if (githubMode) FontWeight.Bold else FontWeight.Normal,
@@ -308,6 +309,8 @@ fun SearchTab(
                     modifier = Modifier.fillMaxSize().then(backdropModifier),
                     onTrack = githubViewModel::track,
                     onLoadMore = githubViewModel::loadMore,
+                    onCheckApk = githubViewModel::checkApk,
+                    onAppOnlyChange = githubViewModel::setAppOnly,
                 )
             } else Crossfade(
                 targetState = state.loading && state.results.isEmpty(),
@@ -510,13 +513,17 @@ private fun GithubSearchResults(
     modifier: Modifier = Modifier,
     onTrack: (com.app.market.domain.model.github.GithubRepoSummary) -> Unit,
     onLoadMore: () -> Unit,
+    onCheckApk: (com.app.market.domain.model.github.GithubRepoSummary) -> Unit,
+    onAppOnlyChange: (Boolean) -> Unit,
 ) {
+    val visible = if (state.appOnly) state.items.filter { it.looksLikeApp } else state.items
     LazyColumn(
         modifier = modifier,
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
+          Column(Modifier.fillMaxWidth()) {
             Text(
                 text = when {
                     state.loading && state.items.isEmpty() -> "正在搜索 GitHub…"
@@ -528,8 +535,24 @@ private fun GithubSearchResults(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "只看像应用的",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.clickable { onAppOnlyChange(!state.appOnly) },
+                )
+                if (state.appOnly) {
+                    Text(
+                        text = "已过滤（${state.items.size - visible.size} 个被隐藏）",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.primary,
+                    )
+                }
+            }
+          }
         }
-        items(state.items, key = { it.fullName }) { repo ->
+        items(visible, key = { it.fullName }) { repo ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -554,6 +577,7 @@ private fun GithubSearchResults(
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = if (repo.fullName in state.tracked) "已跟踪" else "加入跟踪",
                         style = MiuixTheme.textStyles.footnote1,
@@ -567,6 +591,20 @@ private fun GithubSearchResults(
                             .clickable(enabled = repo.fullName !in state.tracked) { onTrack(repo) }
                             .padding(top = 4.dp),
                     )
+                    val apk = state.apkState[repo.fullName]
+                    Text(
+                        text = when (apk) {
+                            null -> if (repo.fullName in state.apkState) "查询中…" else "查安装包"
+                            true -> "有 apk"
+                            false -> "无 apk"
+                        },
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier
+                            .clickable(enabled = apk == null) { onCheckApk(repo) }
+                            .padding(top = 4.dp),
+                    )
+                    }
                 }
             }
         }

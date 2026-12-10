@@ -38,6 +38,14 @@ interface GithubUpdateRepository {
     /** 当前令牌（私有仓库下载要带）。 */
     val token: StateFlow<String>
 
+    /** 搜索页是否显示 GitHub 源。 */
+    val githubSearchEnabled: StateFlow<Boolean>
+
+    suspend fun setGithubSearchEnabled(value: Boolean)
+
+    /** 只看「像应用」的仓库（按语言与描述粗筛）。 */
+    suspend fun hasApkRelease(owner: String, repo: String): Result<Boolean>
+
     /** 仅 Wi-Fi 下载。 */
     val wifiOnly: StateFlow<Boolean>
 
