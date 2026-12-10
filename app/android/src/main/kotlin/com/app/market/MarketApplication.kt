@@ -75,10 +75,11 @@ class MarketApplication : Application(), KoinComponent {
         registerPackageChangedReceiver()
         // Eagerly construct the download graph so persisted task and update-history
         // reconciliation also run when the user has not opened a download screen.
-        downloads
+        // 这两步只是「预热」，失败不该让整个应用起不来。
+        runCatching { downloads }
         // Eagerly start the notification coordinator so it observes install progress
         // from process start, independent of any UI or the foreground service.
-        notifications
+        runCatching { notifications }
     }
 
     /** 记下上一次未捕获异常的堆栈，设置页「上次崩溃」读它。 */
