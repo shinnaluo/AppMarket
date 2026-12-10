@@ -6,6 +6,7 @@ import com.app.market.data.install.BackgroundLaunchBlockedException
 import com.app.market.data.install.DeltaFallbackBus
 import com.app.market.data.install.RemotePackageDownloader
 import com.app.market.data.install.platform.InstallResultHandler
+import com.app.market.data.install.KeepAliveService
 import com.app.market.data.install.platform.InstallTaskLauncher
 import com.app.market.data.install.platform.InstallTaskProcessor
 import com.app.market.data.install.platform.PackageChangeHandler
@@ -68,6 +69,7 @@ internal class AndroidDownloadDataSource(
     private val packageChanges: PackageChangeHandler,
     private val deltaFallbackBus: DeltaFallbackBus,
     private val scope: CoroutineScope,
+    private val context: android.content.Context,
 ) : PlatformDownloadDataSource, InstallTaskProcessor, InstallResultHandler, SavedPackageInstallLauncher {
     private val mutableStates = MutableStateFlow<Map<String, DownloadState>>(emptyMap())
     override val states: StateFlow<Map<String, DownloadState>> = mutableStates.asStateFlow()
@@ -282,6 +284,12 @@ internal class AndroidDownloadDataSource(
                         errorMessage = "",
                     )
                 }
+                // 下载期间挂前台服务，防止切后台被冻结后网络断掉
+                KeepAliveService.begin(
+                    context = context.applicationContext,
+                    label = record.request.displayName.ifBlank { record.request.packageName },
+                    detail = "正在下载 / 安装",
+                )
                 val events = if (record.installAfterDownload) {
                     installer.install(record.request)
                 } else {
@@ -291,6 +299,7 @@ internal class AndroidDownloadDataSource(
                     handleEvent(taskId, record, event)
                 }
             } finally {
+                KeepAliveService.end(context.applicationContext)
                 if (needsSlot) downloadSlots.release()
             }
             confirmInstall(taskId)

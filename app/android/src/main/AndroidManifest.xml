@@ -153,6 +153,11 @@
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <service
+            android:name="com.app.market.data.install.KeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
             android:name=".install.InstallForegroundService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
