@@ -60,6 +60,12 @@ class GithubDiscoverViewModel(
         }
     }
 
+    /** 搜索页选 GitHub 源时走这里：按关键词搜仓库。 */
+    fun searchQuery(keyword: String) {
+        _uiState.update { it.copy(query = keyword) }
+        search()
+    }
+
     /** 搜别人的 star：填用户名或主页链接。 */
     fun loadUserStars(username: String) {
         val name = username.trim()

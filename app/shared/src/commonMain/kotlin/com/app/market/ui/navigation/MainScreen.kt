@@ -111,6 +111,7 @@ fun MainPage(
     updatesViewModel: UpdatesViewModel,
     searchViewModel: SearchViewModel,
     githubViewModel: GithubUpdatesViewModel,
+    githubDiscoverViewModel: com.app.market.viewmodel.GithubDiscoverViewModel,
     githubForkViewModel: GithubForkViewModel,
     installerSettingsViewModel: InstallerSettingsViewModel,
     backupViewModel: ConfigBackupViewModel,
@@ -224,6 +225,7 @@ fun MainPage(
 
                 MainTab.Search -> SearchTab(
                     viewModel = searchViewModel,
+                    githubViewModel = githubDiscoverViewModel,
                     bottomPadding = bottomPadding,
                     onOpenDetail = openDetail,
                     isCurrentPage = selectedPage == searchPage,

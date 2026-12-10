@@ -66,6 +66,7 @@ fun AppNavigation(
     val installerSettingsViewModel = koinViewModel<InstallerSettingsViewModel>()
     val todayViewModel = koinViewModel<TodayViewModel>()
     val githubViewModel = koinViewModel<GithubUpdatesViewModel>()
+    val githubDiscoverViewModel = koinViewModel<com.app.market.viewmodel.GithubDiscoverViewModel>()
     val githubForkViewModel = koinViewModel<GithubForkViewModel>()
     val backupViewModel = koinViewModel<ConfigBackupViewModel>()
     val swipeBackDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
@@ -122,6 +123,7 @@ fun AppNavigation(
                     updatesViewModel = updatesViewModel,
                     searchViewModel = searchViewModel,
                     githubViewModel = githubViewModel,
+                    githubDiscoverViewModel = githubDiscoverViewModel,
                     githubForkViewModel = githubForkViewModel,
                     installerSettingsViewModel = installerSettingsViewModel,
                     backupViewModel = backupViewModel,

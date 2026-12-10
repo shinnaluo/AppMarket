@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -103,6 +104,7 @@ import kotlin.math.roundToInt
 @Composable
 fun SearchTab(
     viewModel: SearchViewModel,
+    githubViewModel: com.app.market.viewmodel.GithubDiscoverViewModel,
     bottomPadding: Dp,
     onOpenDetail: (MarketAppInfo) -> Unit,
     isCurrentPage: Boolean = true,
@@ -137,6 +139,8 @@ fun SearchTab(
     )
     var searchExpanded by remember { mutableStateOf(false) }
     var sourceMenuOpen by remember { mutableStateOf(false) }
+    var githubMode by rememberSaveable { mutableStateOf(false) }
+    val githubState by githubViewModel.uiState.collectAsStateWithLifecycle()
     val searchSourceOrder by viewModel.searchSourceOrder.collectAsStateWithLifecycle()
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -201,7 +205,11 @@ fun SearchTab(
                                 query = state.keyword,
                                 onQueryChange = viewModel::setKeyword,
                                 onSearch = {
-                                    viewModel.runSearch()
+                                    if (githubMode) {
+                                        githubViewModel.searchQuery(state.keyword)
+                                    } else {
+                                        viewModel.runSearch()
+                                    }
                                     dismissSearchInput()
                                 },
                                 expanded = searchExpanded,
@@ -216,7 +224,7 @@ fun SearchTab(
                             )
                             Box {
                                 Text(
-                                    text = appSourceLabel(state.sources.firstOrNull() ?: AppSource.Default.first()),
+                                    text = if (githubMode) "GitHub" else appSourceLabel(state.sources.firstOrNull() ?: AppSource.Default.first()),
                                     style = MiuixTheme.textStyles.footnote1,
                                     fontWeight = FontWeight.Bold,
                                     color = MiuixTheme.colorScheme.primary,
@@ -229,8 +237,21 @@ fun SearchTab(
                                     Popup(alignment = Alignment.TopEnd, onDismissRequest = { sourceMenuOpen = false }) {
                                         Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                             Column(Modifier.padding(vertical = 4.dp)) {
+                                                Text(
+                                                    text = "GitHub",
+                                                    style = MiuixTheme.textStyles.body2,
+                                                    fontWeight = if (githubMode) FontWeight.Bold else FontWeight.Normal,
+                                                    color = if (githubMode) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable {
+                                                            sourceMenuOpen = false
+                                                            githubMode = true
+                                                        }
+                                                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                                                )
                                                 searchSourceOrder.forEach { source ->
-                                                    val isActive = source == (state.sources.firstOrNull() ?: AppSource.Default.first())
+                                                    val isActive = !githubMode && source == (state.sources.firstOrNull() ?: AppSource.Default.first())
                                                     Text(
                                                         text = appSourceLabel(source),
                                                         style = MiuixTheme.textStyles.body2,
@@ -240,6 +261,7 @@ fun SearchTab(
                                                             .fillMaxWidth()
                                                             .clickable {
                                                                 sourceMenuOpen = false
+                                                                githubMode = false
                                                                 viewModel.setSearchSource(source)
                                                             }
                                                             .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -279,7 +301,15 @@ fun SearchTab(
             bottom = bottomPadding + PageVerticalPadding,
         )
         Box(Modifier.fillMaxHeight()) {
-            Crossfade(
+            if (githubMode) {
+                GithubSearchResults(
+                    state = githubState,
+                    contentPadding = contentPadding,
+                    modifier = Modifier.fillMaxSize().then(backdropModifier),
+                    onTrack = githubViewModel::track,
+                    onLoadMore = githubViewModel::loadMore,
+                )
+            } else Crossfade(
                 targetState = state.loading && state.results.isEmpty(),
                 modifier = Modifier
                     .fillMaxSize()
@@ -468,6 +498,91 @@ private fun SearchResultsList(
 
         if (state.loadingMore) {
             item(key = "loadmore") { LoadingBox() }
+        }
+    }
+}
+
+/** GitHub 源的结果列表：仓库卡 + 加入更新跟踪 + 加载更多。 */
+@Composable
+private fun GithubSearchResults(
+    state: com.app.market.viewmodel.GithubDiscoverUiState,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+    onTrack: (com.app.market.domain.model.github.GithubRepoSummary) -> Unit,
+    onLoadMore: () -> Unit,
+) {
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Text(
+                text = when {
+                    state.loading && state.items.isEmpty() -> "正在搜索 GitHub…"
+                    state.message != null -> state.message!!
+                    state.items.isEmpty() -> "输入关键词回车，搜 GitHub 上的开源项目"
+                    else -> "共 ${state.items.size} 个仓库"
+                },
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+            )
+        }
+        items(state.items, key = { it.fullName }) { repo ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(text = repo.fullName, style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
+                    if (repo.description.isNotBlank()) {
+                        Text(
+                            text = repo.description,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            maxLines = 2,
+                        )
+                    }
+                    Text(
+                        text = listOfNotNull(
+                            "★ ${repo.stars}",
+                            repo.language.takeIf { it.isNotBlank() },
+                            repo.updatedAt.takeIf { it.isNotBlank() }?.let { "更新 $it" },
+                            if (repo.archived) "已归档" else null,
+                        ).joinToString(" · "),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Text(
+                        text = if (repo.fullName in state.tracked) "已跟踪" else "加入跟踪",
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.Bold,
+                        color = if (repo.fullName in state.tracked) {
+                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        } else {
+                            MiuixTheme.colorScheme.primary
+                        },
+                        modifier = Modifier
+                            .clickable(enabled = repo.fullName !in state.tracked) { onTrack(repo) }
+                            .padding(top = 4.dp),
+                    )
+                }
+            }
+        }
+        if (state.hasMore) {
+            item {
+                Text(
+                    text = if (state.loading) "加载中…" else "加载更多",
+                    style = MiuixTheme.textStyles.footnote1,
+                    fontWeight = FontWeight.Bold,
+                    color = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !state.loading) { onLoadMore() }
+                        .padding(vertical = 12.dp),
+                )
+            }
         }
     }
 }
