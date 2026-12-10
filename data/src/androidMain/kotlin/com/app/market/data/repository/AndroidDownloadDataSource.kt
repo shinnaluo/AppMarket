@@ -98,6 +98,26 @@ internal class AndroidDownloadDataSource(
             } finally {
                 restored.complete(Unit)
             }
+            // 冷启动：把上次被系统冻结/杀掉而中断的任务自动接上
+            resumeInterrupted()
+        }
+    }
+
+    /**
+     * 续传被系统打断（息屏冻结、后台起前台服务被拒）而暂停的任务。
+     * 用户自己点暂停的不在其中：[InstallTaskRecord.resumeOnStart] 只在系统中断时置位。
+     */
+    override fun resumeInterrupted() {
+        scope.launch {
+            restored.await()
+            val pending = tasks.all().filter { it.resumeOnStart && it.phase == DownloadPhase.PAUSED }
+            pending.forEach { record ->
+                val resumed = tasks.update(record.id) {
+                    it.copy(phase = DownloadPhase.QUEUED, errorMessage = "", resumeOnStart = false)
+                } ?: return@forEach
+                publishState(resumed)
+                launchTask(resumed)
+            }
         }
     }
 
@@ -509,6 +529,7 @@ internal class AndroidDownloadDataSource(
                 it.copy(
                     phase = DownloadPhase.PAUSED,
                     errorMessage = message,
+                    resumeOnStart = true,
                 )
             }
             if (propagateFailure) throw error
@@ -616,7 +637,8 @@ internal class AndroidDownloadDataSource(
                 return@forEach
             }
             var record = if (original.phase in setOf(DownloadPhase.QUEUED, DownloadPhase.DOWNLOADING)) {
-                tasks.update(original.id) { it.copy(phase = DownloadPhase.PAUSED) } ?: original
+                // 进程被杀 / 冻结后这里必然命中：标记为可续传，冷启动后自动接上
+                tasks.update(original.id) { it.copy(phase = DownloadPhase.PAUSED, resumeOnStart = true) } ?: original
             } else {
                 original
             }

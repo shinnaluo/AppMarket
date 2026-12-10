@@ -105,7 +105,6 @@ fun SettingsTab(
     val installerState by installerSettingsViewModel.uiState.collectAsStateWithLifecycle()
     val homePage by updatesViewModel.homePage.collectAsStateWithLifecycle()
     val searchSources by updatesViewModel.searchSources.collectAsStateWithLifecycle()
-    val todaySource by updatesViewModel.todaySource.collectAsStateWithLifecycle()
     val showAppComments by updatesViewModel.showAppComments.collectAsStateWithLifecycle()
     val showSameDeveloper by updatesViewModel.showSameDeveloper.collectAsStateWithLifecycle()
     val showPromotions by updatesViewModel.showPromotions.collectAsStateWithLifecycle()
@@ -132,15 +131,7 @@ fun SettingsTab(
             item {
                 val sourceOptions = AppSource.entries
                 val updateSourceOptions = AppSource.entries.filter { it.capabilities.supportsUpdates }
-                val todaySourceOptions = AppSource.entries.filter { it.capabilities.supportsTodayFeed }
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    WindowDropdownPreference(
-                        title = stringResource(Res.string.today_source),
-                        summary = stringResource(Res.string.today_source_summary),
-                        items = todaySourceOptions.map { appSourceLabel(it) },
-                        selectedIndex = todaySourceOptions.indexOf(todaySource).coerceAtLeast(0),
-                        onSelectedIndexChange = { updatesViewModel.setTodaySource(todaySourceOptions[it]) },
-                    )
                     if (appManagementSupported) {
                         WindowDropdownPreference(
                             title = stringResource(Res.string.update_source),

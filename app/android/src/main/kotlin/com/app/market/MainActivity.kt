@@ -17,6 +17,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.domain.repository.UpdatePreferencesRepository
 import com.app.market.platform.AndroidPermissionCoordinator
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity(), KoinComponent {
     private val permissions: AndroidPermissionCoordinator by inject()
     private val updatePreferences: UpdatePreferencesRepository by inject()
     private val themePreferences: ThemePreferencesRepository by inject()
+    private val downloads: DownloadRepository by inject()
     private var contentReady = false
 
     private val installedAppsPermissionLauncher =
@@ -136,6 +138,8 @@ class MainActivity : ComponentActivity(), KoinComponent {
     override fun onResume() {
         super.onResume()
         permissions.checkInstalledAppsOnResume()
+        // 回到前台是系统允许启动前台服务的时机：接上被冻结打断的下载
+        runCatching { downloads.resumeInterrupted() }
     }
 
     override fun onDestroy() {

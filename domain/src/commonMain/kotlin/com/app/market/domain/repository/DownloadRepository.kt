@@ -20,4 +20,7 @@ interface DownloadRepository {
     fun cancel(packageName: String, versionCode: Long)
     fun clear(packageName: String)
     fun consumePendingUserAction()
+
+    /** 续传被系统中断（冻结 / 后台起服务被拒）而暂停的任务；回到前台或冷启动时调用。 */
+    fun resumeInterrupted() = Unit
 }
