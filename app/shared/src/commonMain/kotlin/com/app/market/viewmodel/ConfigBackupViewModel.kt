@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 data class ConfigBackupUiState(
     val busy: Boolean = false,
@@ -17,6 +18,7 @@ data class ConfigBackupUiState(
 )
 
 /** 配置导入导出：导出写到「下载/AppMarket」，导入读回最近一份。 */
+@OptIn(ExperimentalTime::class)
 class ConfigBackupViewModel(
     private val repo: ConfigBackupRepository,
     private val platform: UiPlatform,
