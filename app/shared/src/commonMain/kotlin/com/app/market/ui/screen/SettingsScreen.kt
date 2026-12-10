@@ -345,7 +345,7 @@ fun SettingsTab(
             item { SectionTitle(text = "通用") }
             item {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    CrashLogPreference(uiPlatform)
+                    CrashLogPreference()
                 }
             }
             item {
@@ -604,7 +604,10 @@ private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUp
 
 /** 设置 · 通用段：上一次崩溃的堆栈（有才显示）。 */
 @Composable
-private fun CrashLogPreference(uiPlatform: UiPlatform) {
+private fun CrashLogPreference() {
+    val uiPlatform: UiPlatform = remember {
+        org.koin.core.context.GlobalContext.get().get<UiPlatform>()
+    }
     var crash by remember { mutableStateOf<String?>(null) }
     var expanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
