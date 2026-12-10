@@ -23,15 +23,14 @@ import kotlinx.coroutines.launch
  * Compose Multiplatform 的 androidx 依赖叠在一起不稳），所以换成系统闹钟 +
  * BroadcastReceiver 的方案：开机后由 BOOT_COMPLETED 重新排一次。
  */
+/** 单次后台检测的硬上限，超时即放锁。 */
+private const val WATCHDOG_MS = 6L * 60L * 1000L
+
 object GithubCheckAlarm {
     private const val PREFS = "github_check"
     private const val KEY_HOURS = "hours"
     private const val REQUEST_CODE = 4210
     const val ACTION_CHECK = "com.app.market.action.CHECK_GITHUB"
-
-    /** 单次后台检测的硬上限，超时即放锁。 */
-    private const val WATCHDOG_MS = 6L * 60L * 1000L
-
     fun schedule(context: Context, hours: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(KEY_HOURS, hours).apply()
