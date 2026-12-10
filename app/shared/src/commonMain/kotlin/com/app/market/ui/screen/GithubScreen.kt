@@ -671,20 +671,6 @@ private fun GithubUpdateCard(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
-            if (fork.packStatus != null) {
-                Text(
-                    text = "打包：${fork.packStatus}",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = when (fork.packStatus) {
-                        "成功" -> MiuixTheme.colorScheme.primary
-                        "失败" -> MiuixTheme.colorScheme.error
-                        else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    },
-                    modifier = Modifier.clickable(enabled = fork.packUrl != null) {
-                        fork.packUrl?.let(onOpen)
-                    },
-                )
-            }
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(top = 6.dp)) {
                 if (item.hasRelease) {
                     Text(
@@ -822,7 +808,21 @@ private fun GithubForkCard(
                     else -> MiuixTheme.colorScheme.onSurface
                 },
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(top = 6.dp)) {
+                        if (fork.packStatus != null) {
+                    Text(
+                        text = "打包：${fork.packStatus}",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = when (fork.packStatus) {
+                            "成功" -> MiuixTheme.colorScheme.primary
+                            "失败" -> MiuixTheme.colorScheme.error
+                            else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        },
+                        modifier = Modifier.clickable(enabled = fork.packUrl != null) {
+                            fork.packUrl?.let(onOpen)
+                        },
+                    )
+                }
+Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(top = 6.dp)) {
                 if (fork.canFastForward) {
                     Text(
                         text = when {

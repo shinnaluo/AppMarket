@@ -232,6 +232,7 @@ fun MainPage(
 
                 MainTab.Settings -> SettingsTab(
                     updatesViewModel = updatesViewModel,
+                    githubUpdatesViewModel = githubViewModel,
                     forkViewModel = githubForkViewModel,
                     backupViewModel = backupViewModel,
                     installerSettingsViewModel = installerSettingsViewModel,

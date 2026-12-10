@@ -113,6 +113,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 @Composable
 fun SettingsTab(
     updatesViewModel: UpdatesViewModel,
+    githubUpdatesViewModel: com.app.market.viewmodel.GithubUpdatesViewModel,
     forkViewModel: GithubForkViewModel,
     backupViewModel: ConfigBackupViewModel,
     installerSettingsViewModel: InstallerSettingsViewModel,
@@ -340,7 +341,7 @@ fun SettingsTab(
             item { SectionTitle(text = "通用") }
             item {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    AppSelfUpdatePreference(updatesViewModel)
+                    AppSelfUpdatePreference(githubUpdatesViewModel)
                 }
             }
             item {
