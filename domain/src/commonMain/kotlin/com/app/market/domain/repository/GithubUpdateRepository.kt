@@ -1,0 +1,21 @@
+package com.app.market.domain.repository
+
+import com.app.market.domain.model.github.GithubTrackedApp
+import com.app.market.domain.model.github.GithubUpdate
+import kotlinx.coroutines.flow.StateFlow
+
+/** GitHub 软件更新：跟踪仓库的 Releases 并给出最新可用版本。 */
+interface GithubUpdateRepository {
+    val tracked: StateFlow<List<GithubTrackedApp>>
+
+    /** 新增跟踪；返回 false 表示仓库或包名解析不出来。 */
+    suspend fun add(owner: String, repo: String, packageName: String, label: String): Boolean
+
+    suspend fun remove(key: String)
+
+    /** 逐个仓库取最新 release；单个失败只在该项上带 error，不影响其它项。 */
+    suspend fun checkAll(): List<GithubUpdate>
+
+    /** 从仓库 URL 里拆 owner/repo，容错 "https://github.com/a/b"、"a/b"、".git" 后缀。 */
+    fun parseRepoUrl(raw: String): Pair<String, String>?
+}
