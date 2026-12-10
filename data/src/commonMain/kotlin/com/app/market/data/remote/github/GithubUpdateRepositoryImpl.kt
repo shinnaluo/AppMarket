@@ -3,6 +3,7 @@ package com.app.market.data.remote.github
 import com.app.market.data.local.PreferencesDataSource
 import com.app.market.data.local.preferences.GithubPreferenceKeys
 import com.app.market.domain.model.github.GithubAsset
+import com.app.market.domain.model.github.GithubRepoSummary
 import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.repository.GithubUpdateRepository

@@ -972,7 +972,6 @@ private fun GithubDiscoverPane(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        scrollBehavior = scrollBehavior,
     ) {
         item {
             Column(
