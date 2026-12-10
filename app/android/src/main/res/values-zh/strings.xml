@@ -12,6 +12,8 @@
     <string name="notif_multi_progress">%1$d/%2$d 完成</string>
     <string name="notif_awaiting_confirm">等待安装确认</string>
     <string name="notif_tap_to_confirm">点按以继续安装</string>
+    <string name="notif_background_blocked">后台下载已被系统暂停</string>
+    <string name="notif_tap_to_continue">点按继续下载</string>
     <string name="notif_install_success">安装完成</string>
     <string name="notif_download_complete">下载完成</string>
     <string name="notif_install_failed">安装失败</string>

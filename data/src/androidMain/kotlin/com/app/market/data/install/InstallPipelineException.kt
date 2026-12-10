@@ -8,6 +8,16 @@ internal class InstallPipelineException(
     cause: Throwable? = null,
 ) : Exception(message, cause)
 
+/**
+ * 应用处于后台时被系统拒绝启动前台服务（Android 12+ 后台启动限制，国产 ROM 更严格）。
+ *
+ * 这不是真正的失败：任务数据仍在，用户把应用拉回前台就能继续。调用方应把任务置为暂停而不是失败。
+ */
+class BackgroundLaunchBlockedException(
+    message: String,
+    cause: Throwable? = null,
+) : IllegalStateException(message, cause)
+
 internal fun Throwable.toInstallFailure(): InstallPipelineException =
     generateSequence(this as Throwable?) { it.cause }
         .filterIsInstance<InstallPipelineException>()

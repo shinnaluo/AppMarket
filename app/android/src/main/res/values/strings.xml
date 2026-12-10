@@ -12,6 +12,8 @@
     <string name="notif_multi_progress">%1$d/%2$d done</string>
     <string name="notif_awaiting_confirm">Waiting for install confirmation</string>
     <string name="notif_tap_to_confirm">Tap to continue installing</string>
+    <string name="notif_background_blocked">Background download was paused by the system</string>
+    <string name="notif_tap_to_continue">Tap to resume</string>
     <string name="notif_install_success">Installed</string>
     <string name="notif_download_complete">Download complete</string>
     <string name="notif_install_failed">Installation failed</string>

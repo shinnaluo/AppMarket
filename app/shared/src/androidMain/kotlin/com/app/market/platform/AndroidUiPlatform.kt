@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
 import android.widget.Toast
@@ -86,6 +87,39 @@ class AndroidUiPlatform(
 
     override fun requestInstalledAppsPermission(onResult: (Boolean) -> Unit): Boolean =
         permissions.requestInstalledApps(onResult)
+
+    override val backgroundDownloadProtectionSupported: Boolean = true
+
+    override fun isBackgroundDownloadProtected(): Boolean {
+        val power = context.getSystemService(PowerManager::class.java) ?: return true
+        return runCatching { power.isIgnoringBatteryOptimizations(context.packageName) }.getOrDefault(true)
+    }
+
+    override fun requestBackgroundDownloadProtection(): Boolean {
+        // 小米系（HyperOS / MIUI）的"省电策略""自启动""后台弹出界面"只在自家权限编辑页里，
+        // 通用免电池优化页改不了这几项，所以优先直达。
+        if (isXiaomiFamily()) {
+            val vendorPage = Intent("miui.intent.action.APP_PERM_EDITOR")
+                .putExtra("extra_pkgname", context.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (runCatching { context.startActivity(vendorPage) }.isSuccess) return true
+        }
+        val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+            .setData(Uri.fromParts("package", context.packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(request) }.isSuccess) return true
+
+        // 部分 ROM 不认包级申请入口，退回白名单列表让用户自己勾
+        val list = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(list) }.isSuccess) return true
+        return openAppSettings()
+    }
+
+    private fun isXiaomiFamily(): Boolean {
+        val brand = (Build.BRAND + " " + Build.MANUFACTURER).lowercase()
+        return listOf("xiaomi", "redmi", "poco").any { brand.contains(it) }
+    }
 
     override fun requestPostNotificationsPermission(onResult: () -> Unit): Boolean =
         permissions.requestNotifications(onResult)

@@ -18,10 +18,15 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.installer.InstallerMode
 import com.app.market.resources.Res
 import com.app.market.resources.cancel
+import com.app.market.resources.installer_background_protection
+import com.app.market.resources.installer_background_protection_hint
+import com.app.market.resources.installer_background_protection_off
+import com.app.market.resources.installer_background_protection_on
 import com.app.market.resources.installer_delete_after_install
 import com.app.market.resources.installer_delete_after_install_summary
 import com.app.market.resources.installer_mode_default
@@ -60,6 +65,12 @@ fun InstallerSettingsScreen(
     onBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // 用户从系统白名单/省电策略页面返回时状态会变，回前台重读一次
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshBackgroundProtection()
+        onPauseOrDispose {}
+    }
 
     MarketScaffold(
         title = stringResource(Res.string.installer_section),
@@ -146,6 +157,30 @@ fun InstallerSettingsScreen(
                             summary = stringResource(Res.string.installer_no_user_action_summary),
                             checked = state.userActionNotRequiredEnabled,
                             onCheckedChange = viewModel::setUserActionNotRequiredEnabled,
+                        )
+                    }
+                }
+            }
+
+            if (state.backgroundProtectionSupported) {
+                item(key = "background") {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        SwitchPreference(
+                            title = stringResource(Res.string.installer_background_protection),
+                            summary = stringResource(
+                                if (state.backgroundProtected) {
+                                    Res.string.installer_background_protection_on
+                                } else {
+                                    Res.string.installer_background_protection_off
+                                }
+                            ),
+                            checked = state.backgroundProtected,
+                            onCheckedChange = { viewModel.requestBackgroundProtection() },
+                        )
+                        Text(
+                            text = stringResource(Res.string.installer_background_protection_hint),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
                 }

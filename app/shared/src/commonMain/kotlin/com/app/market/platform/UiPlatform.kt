@@ -9,4 +9,13 @@ interface UiPlatform {
     fun requestInstalledAppsPermission(onResult: (Boolean) -> Unit): Boolean
     fun requestPostNotificationsPermission(onResult: () -> Unit): Boolean
     suspend fun saveImageToPictures(url: String, fileName: String): ImageSaveResult
+
+    /** 当前平台是否支持"后台下载保护"（免电池优化）引导；桌面端没有这个概念 */
+    val backgroundDownloadProtectionSupported: Boolean get() = false
+
+    /** 是否已在系统省电白名单内；未加入时息屏或切后台可能被冻结，下载会中断 */
+    fun isBackgroundDownloadProtected(): Boolean = true
+
+    /** 拉起系统的省电白名单 / 厂商省电策略页面；返回是否成功打开 */
+    fun requestBackgroundDownloadProtection(): Boolean = false
 }

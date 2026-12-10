@@ -168,6 +168,19 @@ internal object InstallNotifications {
             .build()
     }
 
+    /**
+     * 后台被系统拒绝启动前台服务时发的"待继续"通知。
+     * 任务已转入暂停，点开应用即可续传，所以不写成失败。
+     */
+    fun backgroundBlocked(context: Context): Notification =
+        alertBuilder(context)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(context.getString(R.string.notif_background_blocked))
+            .setSubText(context.getString(R.string.notif_tap_to_continue))
+            .setContentIntent(openAppIntent(context))
+            .setAutoCancel(true)
+            .build()
+
     fun installSuccess(context: Context, packageName: String, displayName: String, largeIcon: Bitmap? = null): Notification {
         val builder = alertBuilder(context)
             .setContentTitle(displayName)

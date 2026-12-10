@@ -188,6 +188,10 @@
     <string name="xiaomi_island_optimization">Xiaomi Super Island optimization</string>
     <string name="focus_notification_optimization">Xiaomi focus notification optimization</string>
     <string name="xiaomi_island_optimization_summary">Requires Shizuku authorization or a module that bypasses the whitelist</string>
+    <string name="installer_background_protection">Background download protection</string>
+    <string name="installer_background_protection_on">Allowed to run in background; downloads survive screen-off</string>
+    <string name="installer_background_protection_off">Not allowed; the system may freeze downloads once you leave the app</string>
+    <string name="installer_background_protection_hint">On HyperOS / MIUI also set Battery saver to “No restrictions”, and allow Autostart and Background pop-ups.</string>
 
     <!-- App detail -->
     <string name="app_detail">App detail</string>

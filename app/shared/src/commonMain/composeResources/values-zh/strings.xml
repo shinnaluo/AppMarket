@@ -189,6 +189,10 @@
     <string name="xiaomi_island_optimization">小米超级岛优化</string>
     <string name="focus_notification_optimization">小米焦点通知优化</string>
     <string name="xiaomi_island_optimization_summary">请确保授权 Shizuku 或使用模块绕过白名单</string>
+    <string name="installer_background_protection">后台下载保护</string>
+    <string name="installer_background_protection_on">已加入省电白名单，息屏或切后台仍可继续下载</string>
+    <string name="installer_background_protection_off">未加入白名单，切到后台后系统可能冻结下载</string>
+    <string name="installer_background_protection_hint">小米 / 红米机型还需在系统设置里把省电策略设为「无限制」，并允许「自启动」与「后台弹出界面」。</string>
 
     <!-- App detail -->
     <string name="app_detail">应用详情</string>

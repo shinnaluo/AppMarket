@@ -27,6 +27,8 @@ data class InstallerSettingsUiState(
     val xiaomiIslandSupported: Boolean = false,
     val xiaomiIslandOptimizationEnabled: Boolean = false,
     val installationSupported: Boolean = false,
+    val backgroundProtectionSupported: Boolean = false,
+    val backgroundProtected: Boolean = true,
     val installerCandidates: List<InstallerCandidate> = emptyList(),
     val thirdPartyInstallerPackage: String = "",
     val showInstallerPicker: Boolean = false,
@@ -35,7 +37,7 @@ data class InstallerSettingsUiState(
 class InstallerSettingsViewModel(
     private val controller: InstallerPreferencesRepository,
     private val discovery: InstallerDiscoveryRepository,
-    platform: UiPlatform,
+    private val platform: UiPlatform,
 ) : ViewModel() {
 
     private val installationSupported = platform.packageInstallationSupported
@@ -84,9 +86,28 @@ class InstallerSettingsViewModel(
             xiaomiIslandSupported = controller.xiaomiIslandSupported(),
             xiaomiIslandOptimizationEnabled = controller.xiaomiIslandOptimizationEnabled(),
             installationSupported = installationSupported,
+            backgroundProtectionSupported = platform.backgroundDownloadProtectionSupported,
+            backgroundProtected = platform.isBackgroundDownloadProtected(),
             installerCandidates = candidates,
             thirdPartyInstallerPackage = selectedPackage,
         )
+    }
+
+    // 从系统设置返回后状态会变，页面回到前台时重新读一次
+    fun refreshBackgroundProtection() {
+        if (!platform.backgroundDownloadProtectionSupported) return
+        val protected = platform.isBackgroundDownloadProtected()
+        _uiState.update { if (it.backgroundProtected == protected) it else it.copy(backgroundProtected = protected) }
+    }
+
+    /** 拉起白名单/省电策略页面；已授权时不做任何跳转。 */
+    fun requestBackgroundProtection() {
+        if (!platform.backgroundDownloadProtectionSupported) return
+        if (platform.isBackgroundDownloadProtected()) {
+            refreshBackgroundProtection()
+            return
+        }
+        platform.requestBackgroundDownloadProtection()
     }
 
     fun setMode(mode: InstallerMode) {

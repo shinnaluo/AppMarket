@@ -2,6 +2,7 @@ package com.app.market.data.repository
 
 import android.content.pm.PackageInstaller
 import com.app.market.data.download.PlatformDownloadDataSource
+import com.app.market.data.install.BackgroundLaunchBlockedException
 import com.app.market.data.install.DeltaFallbackBus
 import com.app.market.data.install.RemotePackageDownloader
 import com.app.market.data.install.platform.InstallResultHandler
@@ -501,6 +502,16 @@ internal class AndroidDownloadDataSource(
     private suspend fun launchTask(record: InstallTaskRecord, propagateFailure: Boolean = false) {
         try {
             launcher.start(record.id)
+        } catch (error: BackgroundLaunchBlockedException) {
+            // 系统拒绝后台启动前台服务：任务数据还在，转成暂停让用户回到前台续传，不能判失败
+            val message = error.message ?: "Background start blocked by the system"
+            updateRecord(record.id) {
+                it.copy(
+                    phase = DownloadPhase.PAUSED,
+                    errorMessage = message,
+                )
+            }
+            if (propagateFailure) throw error
         } catch (error: Throwable) {
             val message = error.message ?: "Unable to start installer service"
             recordFailure(record.id, InstallFailureCode.UNKNOWN, message) {
