@@ -29,6 +29,9 @@ object GithubCheckAlarm {
     private const val REQUEST_CODE = 4210
     const val ACTION_CHECK = "com.app.market.action.CHECK_GITHUB"
 
+    /** 单次后台检测的硬上限，超时即放锁。 */
+    private const val WATCHDOG_MS = 6L * 60L * 1000L
+
     fun schedule(context: Context, hours: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(KEY_HOURS, hours).apply()
@@ -102,11 +105,6 @@ class GithubCheckReceiver : BroadcastReceiver() {
                 }
             }
         }
-    }
-
-    private companion object {
-        /** 单次后台检测的硬上限，超过就放弃并放锁。 */
-        const val WATCHDOG_MS = 6L * 60L * 1000L
     }
 
     private suspend fun runCheck(context: Context) {
