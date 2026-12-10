@@ -32,6 +32,19 @@ class AndroidUiPlatform(
 
     override val appPackageName: String get() = context.packageName
 
+    override suspend fun readLastCrash(): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val file = java.io.File(context.filesDir, "crash-last.txt")
+            if (!file.exists()) null else file.readText().take(4000)
+        }.getOrNull()
+    }
+
+    override suspend fun clearLastCrash() {
+        withContext(Dispatchers.IO) {
+            runCatching { java.io.File(context.filesDir, "crash-last.txt").delete() }
+        }
+    }
+
     override val isMeteredNetwork: Boolean
         get() = runCatching {
             val manager = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return@runCatching false

@@ -47,6 +47,12 @@ interface UiPlatform {
     /** 本应用当前版本名 */
     val appVersionName: String get() = ""
 
+    /** 读上一次崩溃的堆栈（没有返回 null） */
+    suspend fun readLastCrash(): String? = null
+
+    /** 清掉崩溃记录 */
+    suspend fun clearLastCrash() {}
+
     /** 当前是否在计费网络（移动数据 / 热点）上 */
     val isMeteredNetwork: Boolean get() = false
 }

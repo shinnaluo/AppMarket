@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -95,6 +97,8 @@ import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
 import com.app.market.ui.util.appSourceLabel
 import com.app.market.ui.screen.GithubTokenPreference
+import com.app.market.platform.UiPlatform
+import kotlinx.coroutines.launch
 import com.app.market.platform.rememberBackupFilePicker
 import com.app.market.viewmodel.ConfigBackupViewModel
 import com.app.market.viewmodel.GithubForkViewModel
@@ -339,6 +343,11 @@ fun SettingsTab(
                 }
             }
             item { SectionTitle(text = "通用") }
+            item {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    CrashLogPreference(uiPlatform)
+                }
+            }
             item {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     AppSelfUpdatePreference(githubUpdatesViewModel)
@@ -592,3 +601,45 @@ private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUp
         }
     }
 }
+
+/** 设置 · 通用段：上一次崩溃的堆栈（有才显示）。 */
+@Composable
+private fun CrashLogPreference(uiPlatform: UiPlatform) {
+    var crash by remember { mutableStateOf<String?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { crash = uiPlatform.readLastCrash() }
+    val text = crash ?: return
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(text = "上次崩溃", style = MiuixTheme.textStyles.body1)
+        Text(
+            text = text.lineSequence().take(if (expanded) 40 else 3).joinToString("\n"),
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                text = if (expanded) "收起" else "展开",
+                style = MiuixTheme.textStyles.footnote1,
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.clickable { expanded = !expanded },
+            )
+            Text(
+                text = "清除记录",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.clickable {
+                    scope.launch {
+                        uiPlatform.clearLastCrash()
+                        crash = null
+                    }
+                },
+            )
+        }
+    }
+}
+

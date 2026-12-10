@@ -61,6 +61,7 @@ class MarketApplication : Application(), KoinComponent {
         com.app.market.platform.LaunchAppIntent.factory = { ctx ->
             Intent(ctx, MainActivity::class.java)
         }
+        installCrashRecorder()
         startKoin {
             modules(
                 applicationModule,
@@ -78,6 +79,25 @@ class MarketApplication : Application(), KoinComponent {
         // Eagerly start the notification coordinator so it observes install progress
         // from process start, independent of any UI or the foreground service.
         notifications
+    }
+
+    /** 记下上一次未捕获异常的堆栈，设置页「上次崩溃」读它。 */
+    private fun installCrashRecorder() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                val text = buildString {
+                    append("时间：")
+                    append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date()))
+                    append("\n线程：")
+                    append(thread.name)
+                    append("\n")
+                    append(throwable.stackTraceToString().take(3500))
+                }
+                java.io.File(filesDir, "crash-last.txt").writeText(text)
+            }
+            previous?.uncaughtException(thread, throwable)
+        }
     }
 
     private fun registerPackageChangedReceiver() {
