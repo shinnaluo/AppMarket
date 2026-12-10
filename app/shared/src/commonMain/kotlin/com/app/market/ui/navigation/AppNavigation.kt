@@ -32,6 +32,7 @@ import com.app.market.viewmodel.IgnoredAppsViewModel
 import com.app.market.viewmodel.InstallerSettingsViewModel
 import com.app.market.viewmodel.ManualUpdateViewModel
 import com.app.market.viewmodel.SavedPackagesViewModel
+import com.app.market.viewmodel.GithubUpdatesViewModel
 import com.app.market.viewmodel.SearchViewModel
 import com.app.market.viewmodel.ThemeSettingsViewModel
 import com.app.market.viewmodel.TodayViewModel
@@ -62,6 +63,7 @@ fun AppNavigation(
     val searchViewModel = koinViewModel<SearchViewModel>()
     val installerSettingsViewModel = koinViewModel<InstallerSettingsViewModel>()
     val todayViewModel = koinViewModel<TodayViewModel>()
+    val githubViewModel = koinViewModel<GithubUpdatesViewModel>()
     val swipeBackDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
         NavSwipeDirection.RightToLeft
     } else {
@@ -115,6 +117,7 @@ fun AppNavigation(
                     navigator = navigator,
                     updatesViewModel = updatesViewModel,
                     searchViewModel = searchViewModel,
+                    githubViewModel = githubViewModel,
                     installerSettingsViewModel = installerSettingsViewModel,
                     todayViewModel = todayViewModel,
                     pendingSearchKeyword = pendingSearchKeyword,

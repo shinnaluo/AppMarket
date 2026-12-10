@@ -52,6 +52,13 @@ class AndroidUiPlatform(
         }
     }
 
+    override fun openUrl(url: String): Boolean {
+        if (url.isBlank()) return false
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { context.startActivity(intent) }.isSuccess
+    }
+
     override fun openAppSettings(): Boolean {
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
