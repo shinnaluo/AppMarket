@@ -7,6 +7,8 @@ data class GithubTrackedApp(
     val packageName: String,
     val label: String,
     val preferPrerelease: Boolean = false,
+    /** 用户忽略的版本 tag；等于最新 tag 时不提示更新。 */
+    val ignoredTag: String = "",
 ) {
     val key: String get() = "$owner/$repo#$packageName"
     val repoUrl: String get() = "https://github.com/$owner/$repo"
@@ -30,6 +32,9 @@ data class GithubUpdate(
     val error: String? = null,
 ) {
     val hasRelease: Boolean get() = tag.isNotEmpty() && error == null
+
+    /** 这个版本被用户忽略过。 */
+    val ignored: Boolean get() = tag.isNotEmpty() && tag == app.ignoredTag
 }
 
 /** 一个 fork 与其上游的对比结果。status: ahead(落后上游) / behind(领先上游) / identical / diverged。 */

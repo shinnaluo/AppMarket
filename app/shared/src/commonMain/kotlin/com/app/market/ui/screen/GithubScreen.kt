@@ -26,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.app.market.domain.model.download.DownloadPhase
+import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.github.GithubFork
 import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.model.market.MarketAppInfo
@@ -153,6 +155,7 @@ private fun GithubUpdatesPane(
     scrollBehavior: ScrollBehavior,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val downloadStates by viewModel.downloadStates.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
     var repoInput by remember { mutableStateOf("") }
     var packageInput by remember { mutableStateOf("") }
@@ -237,7 +240,15 @@ private fun GithubUpdatesPane(
         } else {
             item { SectionTitle(text = "跟踪的仓库") }
             items(state.items, key = { it.app.key }) { item ->
-                GithubUpdateCard(item, onOpen = viewModel::openUrl, onRemove = viewModel::remove)
+                GithubUpdateCard(
+                    item = item,
+                    downloadState = downloadStates[item.app.packageName],
+                    onOpen = viewModel::openUrl,
+                    onRemove = viewModel::remove,
+                    onDownload = { viewModel.download(item) },
+                    onIgnore = { viewModel.ignoreTag(item) },
+                    onTogglePrerelease = { viewModel.setPreferPrerelease(item, !item.app.preferPrerelease) },
+                )
             }
         }
     }
@@ -297,8 +308,27 @@ private fun GithubForkPane(
     }
 }
 
+private fun downloadLabel(state: DownloadState?): String = when {
+    state == null -> "下载并安装"
+    state.phase == DownloadPhase.DOWNLOADING -> "下载中 ${state.progress ?: 0}%"
+    state.phase == DownloadPhase.PAUSED -> "已暂停 · 点我继续"
+    state.phase == DownloadPhase.QUEUED -> "等待下载"
+    state.phase == DownloadPhase.INSTALLING -> "安装中…"
+    state.phase == DownloadPhase.DOWNLOADED -> "已下载 · 点我安装"
+    state.phase == DownloadPhase.FAILED -> "下载失败 · 重试"
+    else -> "下载并安装"
+}
+
 @Composable
-private fun GithubUpdateCard(item: GithubUpdate, onOpen: (String) -> Unit, onRemove: (String) -> Unit) {
+private fun GithubUpdateCard(
+    item: GithubUpdate,
+    downloadState: DownloadState?,
+    onOpen: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onDownload: () -> Unit,
+    onIgnore: () -> Unit,
+    onTogglePrerelease: () -> Unit,
+) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -355,7 +385,31 @@ private fun GithubUpdateCard(item: GithubUpdate, onOpen: (String) -> Unit, onRem
                     }
                 }
             }
+            if (item.ignored) {
+                Text(
+                    text = "已忽略 ${item.tag}，后续版本会继续提示",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(top = 6.dp)) {
+                if (item.hasRelease) {
+                    Text(
+                        text = downloadLabel(downloadState),
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { onDownload() },
+                    )
+                    if (!item.ignored) {
+                        Text(
+                            text = "忽略此版本",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.clickable { onIgnore() },
+                        )
+                    }
+                }
                 if (item.releaseUrl.isNotEmpty()) {
                     Text(
                         text = "打开 Release",
@@ -372,6 +426,12 @@ private fun GithubUpdateCard(item: GithubUpdate, onOpen: (String) -> Unit, onRem
                     modifier = Modifier.clickable { onRemove(item.app.key) },
                 )
             }
+            Text(
+                text = if (item.app.preferPrerelease) "预发布版本：已开启" else "预发布版本：关闭",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(top = 2.dp).clickable { onTogglePrerelease() },
+            )
         }
     }
 }

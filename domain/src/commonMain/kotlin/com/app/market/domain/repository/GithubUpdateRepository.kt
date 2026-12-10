@@ -13,6 +13,12 @@ interface GithubUpdateRepository {
 
     suspend fun remove(key: String)
 
+    /** 是否跟踪预发布版本。 */
+    suspend fun setPreferPrerelease(key: String, value: Boolean)
+
+    /** 忽略指定版本（传空串表示取消忽略）。 */
+    suspend fun ignoreTag(key: String, tag: String)
+
     /** 逐个仓库取最新 release；单个失败只在该项上带 error，不影响其它项。 */
     suspend fun checkAll(): List<GithubUpdate>
 

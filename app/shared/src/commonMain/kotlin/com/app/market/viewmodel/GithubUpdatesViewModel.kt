@@ -3,8 +3,11 @@ package com.app.market.viewmodel
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.app.market.domain.model.download.DownloadMeta
+import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.github.GithubUpdate
+import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.GithubUpdateRepository
 import com.app.market.platform.UiPlatform
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,10 +27,13 @@ data class GithubUiState(
 /** GitHub 页的「软件更新」子页：跟踪仓库的 Releases，和本机已装包对比给出可更新项。 */
 class GithubUpdatesViewModel(
     private val repo: GithubUpdateRepository,
+    private val downloads: DownloadRepository,
     private val uiPlatform: UiPlatform,
 ) : ViewModel() {
 
     val tracked: StateFlow<List<GithubTrackedApp>> = repo.tracked
+
+    val downloadStates: StateFlow<Map<String, DownloadState>> = downloads.states
 
     private val _uiState = MutableStateFlow(GithubUiState())
     val uiState: StateFlow<GithubUiState> = _uiState.asStateFlow()
@@ -69,6 +75,43 @@ class GithubUpdatesViewModel(
         viewModelScope.launch {
             repo.remove(key)
             _uiState.update { state -> state.copy(items = state.items.filterNot { it.app.key == key }) }
+        }
+    }
+
+    /** 把该 Release 里第一个 APK 交给下载器，下完自动装。 */
+    fun download(item: GithubUpdate) {
+        val asset = item.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+        if (asset == null) {
+            _uiState.update { it.copy(message = "这条 Release 没有 APK 资源") }
+            return
+        }
+        downloads.start(
+            DownloadMeta(
+                appId = 0L,
+                packageName = item.app.packageName,
+                displayName = item.app.label,
+                versionName = item.tag,
+                versionCode = 0L,
+                url = asset.url,
+                size = asset.size,
+                changeLog = item.notes,
+            ),
+        )
+    }
+
+    fun setPreferPrerelease(item: GithubUpdate, value: Boolean) {
+        viewModelScope.launch {
+            repo.setPreferPrerelease(item.app.key, value)
+            check()
+        }
+    }
+
+    fun ignoreTag(item: GithubUpdate) {
+        viewModelScope.launch {
+            repo.ignoreTag(item.app.key, item.tag)
+            _uiState.update { state ->
+                state.copy(items = state.items.map { if (it.app.key == item.app.key) it.copy(app = it.app.copy(ignoredTag = item.tag)) else it })
+            }
         }
     }
 

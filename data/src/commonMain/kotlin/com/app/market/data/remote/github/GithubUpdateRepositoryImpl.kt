@@ -72,6 +72,14 @@ internal class GithubUpdateRepositoryImpl(
         persist(_tracked.value.filterNot { it.key == key })
     }
 
+    override suspend fun setPreferPrerelease(key: String, value: Boolean) {
+        persist(_tracked.value.map { if (it.key == key) it.copy(preferPrerelease = value) else it })
+    }
+
+    override suspend fun ignoreTag(key: String, tag: String) {
+        persist(_tracked.value.map { if (it.key == key) it.copy(ignoredTag = tag) else it })
+    }
+
     override suspend fun checkAll(): List<GithubUpdate> =
         _tracked.value.map { app -> runCatching { fetchLatest(app) }.getOrElse { GithubUpdate(app, error = describe(it)) } }
 
@@ -155,6 +163,7 @@ internal class GithubUpdateRepositoryImpl(
                         put("packageName", app.packageName)
                         put("label", app.label)
                         put("preferPrerelease", app.preferPrerelease)
+                        put("ignoredTag", app.ignoredTag)
                     },
                 )
             }
@@ -177,6 +186,7 @@ internal class GithubUpdateRepositoryImpl(
                 packageName = packageName,
                 label = obj.optString("label").ifBlank { repo },
                 preferPrerelease = obj["preferPrerelease"]?.jsonPrimitive?.booleanOrNull ?: false,
+                ignoredTag = obj.optString("ignoredTag"),
             )
         }
     }
