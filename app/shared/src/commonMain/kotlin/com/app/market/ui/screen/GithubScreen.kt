@@ -496,7 +496,9 @@ private fun GithubForkCard(fork: GithubFork, onOpen: (String) -> Unit) {
 @Composable
 fun GithubTokenPreference(viewModel: GithubForkViewModel) {
     val saved by viewModel.token.collectAsStateWithLifecycle()
-    var input by remember { mutableStateOf("") }
+    val draft by viewModel.tokenDraft.collectAsStateWithLifecycle()
+    val message by viewModel.tokenMessage.collectAsStateWithLifecycle()
+    val forkState by viewModel.uiState.collectAsStateWithLifecycle()
     Column(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -506,28 +508,45 @@ fun GithubTokenPreference(viewModel: GithubForkViewModel) {
             text = if (saved.isBlank()) {
                 "未设置。Fork 跟进需要一个至少有 repo 权限的令牌，只存在本机。"
             } else {
-                "已保存（${saved.take(4)}…${saved.takeLast(4)}），需要更换可直接粘贴新的。"
+                "已保存（${saved.take(4)}…${saved.takeLast(4)}）。要更换就直接粘贴新的再保存。"
             },
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
         TextField(
-            value = input,
-            onValueChange = { input = it },
-            label = "粘贴令牌",
+            value = draft,
+            onValueChange = viewModel::editTokenDraft,
+            label = "粘贴令牌（ghp_ 或 github_pat_ 开头）",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Text(
-            text = "保存",
-            fontWeight = FontWeight.Bold,
-            color = MiuixTheme.colorScheme.primary,
-            modifier = Modifier
-                .clickable {
-                    viewModel.saveToken(input)
-                    input = ""
-                }
-                .padding(vertical = 6.dp),
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "保存",
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.clickable { viewModel.saveToken(draft) }.padding(vertical = 6.dp),
+            )
+            Text(
+                text = "清除",
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.clickable { viewModel.clearToken() }.padding(vertical = 6.dp),
+            )
+        }
+        val hint = when {
+            message != null -> message!!
+            forkState.error != null -> forkState.error!!
+            forkState.loading -> "正在用令牌请求 GitHub…"
+            saved.isNotBlank() && forkState.forks.isNotEmpty() -> "校验通过，已读到 ${forkState.forks.size} 个 fork"
+            else -> null
+        }
+        if (hint != null) {
+            Text(
+                text = hint,
+                style = MiuixTheme.textStyles.footnote1,
+                color = if (forkState.error != null) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
+            )
+        }
     }
 }

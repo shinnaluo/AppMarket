@@ -67,6 +67,7 @@ import com.app.market.ui.theme.LocalEnableFloatingBottomBar
 import com.app.market.ui.theme.LocalEnableFloatingBottomBarBlur
 import com.app.market.ui.theme.LocalEnableNavigationBadge
 import com.app.market.ui.util.rememberIsWideScreen
+import com.app.market.viewmodel.ConfigBackupViewModel
 import com.app.market.viewmodel.InstallerSettingsViewModel
 import com.app.market.viewmodel.GithubForkViewModel
 import com.app.market.viewmodel.GithubUpdatesViewModel
@@ -112,6 +113,7 @@ fun MainPage(
     githubViewModel: GithubUpdatesViewModel,
     githubForkViewModel: GithubForkViewModel,
     installerSettingsViewModel: InstallerSettingsViewModel,
+    backupViewModel: ConfigBackupViewModel,
     todayViewModel: TodayViewModel,
     pendingSearchKeyword: String? = null,
     onPendingSearchConsumed: () -> Unit = {},
@@ -231,6 +233,7 @@ fun MainPage(
                 MainTab.Settings -> SettingsTab(
                     updatesViewModel = updatesViewModel,
                     forkViewModel = githubForkViewModel,
+                    backupViewModel = backupViewModel,
                     installerSettingsViewModel = installerSettingsViewModel,
                     bottomPadding = bottomPadding,
                     appManagementSupported = appManagementSupported,

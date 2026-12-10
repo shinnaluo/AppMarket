@@ -146,6 +146,82 @@ class AndroidUiPlatform(
     override fun requestPostNotificationsPermission(onResult: () -> Unit): Boolean =
         permissions.requestNotifications(onResult)
 
+    override val backupFileSupported: Boolean = true
+
+    override suspend fun exportBackupFile(fileName: String, content: String): String? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val bytes = content.toByteArray()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                        put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                        put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/AppMarket")
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val resolver = context.contentResolver
+                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: error("无法创建备份文件")
+                    try {
+                        resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("无法写入备份文件")
+                        values.clear()
+                        values.put(MediaStore.Downloads.IS_PENDING, 0)
+                        resolver.update(uri, values, null, null)
+                    } catch (error: Throwable) {
+                        runCatching { resolver.delete(uri, null, null) }
+                        throw error
+                    }
+                    "下载/AppMarket/$fileName"
+                } else {
+                    val dir = File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                        "AppMarket",
+                    )
+                    dir.mkdirs()
+                    File(dir, fileName).writeBytes(bytes)
+                    "下载/AppMarket/$fileName"
+                }
+            }.getOrNull()
+        }
+
+    override suspend fun readLatestBackupFile(): Pair<String, String>? = withContext(Dispatchers.IO) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val resolver = context.contentResolver
+                val projection = arrayOf(
+                    MediaStore.Downloads._ID,
+                    MediaStore.Downloads.DISPLAY_NAME,
+                )
+                resolver.query(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    projection,
+                    "${MediaStore.Downloads.DISPLAY_NAME} LIKE ?",
+                    arrayOf("appmarket-backup-%.json"),
+                    "${MediaStore.Downloads.DATE_ADDED} DESC",
+                )?.use { cursor ->
+                    if (!cursor.moveToFirst()) return@use null
+                    val name = cursor.getString(1) ?: "backup.json"
+                    val id = cursor.getLong(0)
+                    val uri = android.content.ContentUris.withAppendedId(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        id,
+                    )
+                    val text = resolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: return@use null
+                    name to text
+                }
+            } else {
+                val dir = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                    "AppMarket",
+                )
+                dir.listFiles { file -> file.isFile && file.name.startsWith("appmarket-backup-") }
+                    ?.maxByOrNull { it.lastModified() }
+                    ?.let { it.name to it.readText() }
+            }
+        }.getOrNull()
+    }
+
     override suspend fun saveImageToPictures(url: String, fileName: String): ImageSaveResult =
         withContext(Dispatchers.IO) {
             runCatching { saveImage(url, fileName) }.getOrDefault(ImageSaveResult.Failed)

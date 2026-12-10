@@ -95,6 +95,7 @@ import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
 import com.app.market.ui.util.appSourceLabel
 import com.app.market.ui.screen.GithubTokenPreference
+import com.app.market.viewmodel.ConfigBackupViewModel
 import com.app.market.viewmodel.GithubForkViewModel
 import com.app.market.viewmodel.InstallerSettingsViewModel
 import com.app.market.viewmodel.UpdatesViewModel
@@ -112,6 +113,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 fun SettingsTab(
     updatesViewModel: UpdatesViewModel,
     forkViewModel: GithubForkViewModel,
+    backupViewModel: ConfigBackupViewModel,
     installerSettingsViewModel: InstallerSettingsViewModel,
     bottomPadding: Dp,
     appManagementSupported: Boolean = true,
@@ -130,6 +132,7 @@ fun SettingsTab(
     val homePage by updatesViewModel.homePage.collectAsStateWithLifecycle()
     val searchSources by updatesViewModel.searchSources.collectAsStateWithLifecycle()
     val searchSourceOrder by updatesViewModel.searchSourceOrder.collectAsStateWithLifecycle()
+    val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
     val showAppComments by updatesViewModel.showAppComments.collectAsStateWithLifecycle()
     val showSameDeveloper by updatesViewModel.showSameDeveloper.collectAsStateWithLifecycle()
     val showPromotions by updatesViewModel.showPromotions.collectAsStateWithLifecycle()
@@ -331,6 +334,61 @@ fun SettingsTab(
                 }
             }
             item { SectionTitle(text = "通用") }
+            item {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(text = "配置备份", style = MiuixTheme.textStyles.body1)
+                        Text(
+                            text = "导出跟踪清单和设置到「下载/AppMarket」，格式与 G-Update 备份互通；" +
+                                "导入时取该目录里最新的一份 appmarket-backup-*.json。",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(
+                                text = "导出配置",
+                                fontWeight = FontWeight.Bold,
+                                color = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clickable { backupViewModel.export(includeToken = false) }
+                                    .padding(vertical = 6.dp),
+                            )
+                            Text(
+                                text = "导出（含令牌）",
+                                fontWeight = FontWeight.Bold,
+                                color = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clickable { backupViewModel.export(includeToken = true) }
+                                    .padding(vertical = 6.dp),
+                            )
+                            Text(
+                                text = "导入最近备份",
+                                fontWeight = FontWeight.Bold,
+                                color = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clickable { backupViewModel.importLatest() }
+                                    .padding(vertical = 6.dp),
+                            )
+                        }
+                        val hint = when {
+                            backupState.busy -> "处理中…"
+                            backupState.message != null -> backupState.message
+                            !backupState.supported -> "当前平台不支持写文件"
+                            else -> null
+                        }
+                        if (hint != null) {
+                            Text(
+                                text = hint,
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
             item {
                 // 桌面端无「更新」页，首页选项相应剔除
                 val homePageOptions = if (appManagementSupported) {

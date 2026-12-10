@@ -25,4 +25,13 @@ interface UiPlatform {
 
     /** 拉起系统的省电白名单 / 厂商省电策略页面；返回是否成功打开 */
     fun requestBackgroundDownloadProtection(): Boolean = false
+
+    /** 当前平台是否能把备份写成用户能找到的文件 */
+    val backupFileSupported: Boolean get() = false
+
+    /** 写一份文本备份（Android 落到「下载/AppMarket」），返回给用户看的位置说明；失败返回 null */
+    suspend fun exportBackupFile(fileName: String, content: String): String? = null
+
+    /** 读回最近一份备份：文件名 to 内容；找不到返回 null */
+    suspend fun readLatestBackupFile(): Pair<String, String>? = null
 }

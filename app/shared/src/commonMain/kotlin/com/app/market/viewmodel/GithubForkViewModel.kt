@@ -33,10 +33,40 @@ class GithubForkViewModel(
 
     private var job: kotlinx.coroutines.Job? = null
 
+    /** 输入框草稿放在 ViewModel 里，避免列表重组时把没保存的内容清掉。 */
+    private val _tokenDraft = MutableStateFlow("")
+    val tokenDraft: StateFlow<String> = _tokenDraft.asStateFlow()
+
+    /** 保存结果提示（成功/失败），保存后不清空输入框。 */
+    private val _tokenMessage = MutableStateFlow<String?>(null)
+    val tokenMessage: StateFlow<String?> = _tokenMessage.asStateFlow()
+
+    fun editTokenDraft(value: String) {
+        _tokenDraft.value = value
+        _tokenMessage.value = null
+    }
+
     fun saveToken(value: String) {
+        val token = value.trim()
+        if (token.isEmpty()) {
+            _tokenMessage.value = "令牌不能为空"
+            return
+        }
         viewModelScope.launch {
-            repo.setToken(value)
-            refresh()
+            runCatching { repo.setToken(token) }
+                .onSuccess {
+                    _tokenMessage.value = "已保存，开始校验…"
+                    refresh()
+                }
+                .onFailure { _tokenMessage.value = "保存失败：${it.message}" }
+        }
+    }
+
+    fun clearToken() {
+        viewModelScope.launch {
+            repo.setToken("")
+            _tokenDraft.value = ""
+            _tokenMessage.value = "已清除本机令牌"
         }
     }
 
