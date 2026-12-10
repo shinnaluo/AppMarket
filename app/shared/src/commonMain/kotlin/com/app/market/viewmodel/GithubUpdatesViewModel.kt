@@ -10,8 +10,6 @@ import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.GithubUpdateRepository
 import com.app.market.domain.repository.InstalledPackagesRepository
-import com.app.market.data.local.preferences.GithubPreferenceKeys
-import com.app.market.data.local.preferences.PreferencesDataSource
 import com.app.market.platform.UiPlatform
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +33,6 @@ class GithubUpdatesViewModel(
     private val downloads: DownloadRepository,
     private val uiPlatform: UiPlatform,
     private val installed: InstalledPackagesRepository,
-    private val preferences: PreferencesDataSource,
 ) : ViewModel() {
 
     val tracked: StateFlow<List<GithubTrackedApp>> = repo.tracked
@@ -50,19 +47,11 @@ class GithubUpdatesViewModel(
     private var checkJob: kotlinx.coroutines.Job? = null
 
     /** 后台定时检查间隔（小时），0 = 关闭；只有 Android 生效。 */
-    val checkIntervalHours: StateFlow<Int> = preferences
-        .observe(GithubPreferenceKeys.CheckIntervalHours)
-        .let { flow ->
-            kotlinx.coroutines.flow.stateIn(
-                viewModelScope,
-                kotlinx.coroutines.flow.SharingStarted.Eagerly,
-                flow.map { it?.toIntOrNull() ?: 0 },
-            )
-        }
+    val checkIntervalHours: StateFlow<Int> = repo.checkIntervalHours
 
     fun setCheckInterval(hours: Int) {
         viewModelScope.launch {
-            preferences.put(GithubPreferenceKeys.CheckIntervalHours, hours.toString())
+            repo.setCheckInterval(hours)
             uiPlatform.scheduleBackgroundCheck(hours)
         }
     }
@@ -72,13 +61,6 @@ class GithubUpdatesViewModel(
 
     init {
         check()
-        if (backgroundCheckSupported) {
-            viewModelScope.launch {
-                val hours = preferences.observe(GithubPreferenceKeys.CheckIntervalHours)
-                    .first()?.toIntOrNull() ?: 0
-                uiPlatform.scheduleBackgroundCheck(hours)
-            }
-        }
     }
 
     fun check() {

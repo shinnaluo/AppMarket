@@ -20,6 +20,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -119,6 +122,15 @@ internal class GithubUpdateRepositoryImpl(
                 }
             }
         }.awaitAll()
+    }
+
+    override val checkIntervalHours: StateFlow<Int> = preferences
+        .observe(GithubPreferenceKeys.CheckIntervalHours)
+        .map { it?.toIntOrNull() ?: 0 }
+        .stateIn(scope, SharingStarted.Eagerly, 0)
+
+    override suspend fun setCheckInterval(hours: Int) {
+        preferences.put(GithubPreferenceKeys.CheckIntervalHours, hours.toString())
     }
 
     override suspend fun markChecked() {

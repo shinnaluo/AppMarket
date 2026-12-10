@@ -28,6 +28,11 @@ interface GithubUpdateRepository {
     /** 上一次检查完成的时间戳（毫秒），0 表示从没检查过。 */
     val lastCheckedAt: StateFlow<Long>
 
+    /** 后台定时检查间隔（小时），0 表示关闭。 */
+    val checkIntervalHours: StateFlow<Int>
+
+    suspend fun setCheckInterval(hours: Int)
+
     suspend fun markChecked()
 
     /** 从仓库 URL 里拆 owner/repo，容错 "https://github.com/a/b"、"a/b"、".git" 后缀。 */
