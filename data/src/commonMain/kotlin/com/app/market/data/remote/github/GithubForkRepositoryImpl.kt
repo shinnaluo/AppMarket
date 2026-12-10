@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
@@ -58,8 +59,8 @@ internal class GithubForkRepositoryImpl(
 
     override suspend fun forks(): Result<List<GithubFork>> = runCatching {
         if (_token.value.isBlank()) error("需要先填写 GitHub 令牌（至少 repo 权限）")
-        val heads = getJson("https://api.github.com/user/repos?per_page=100&affiliation=owner&sort=updated")
-            .jsonArray
+        val heads = getJsonArray("https://api.github.com/user/repos?per_page=100&affiliation=owner&sort=updated")
+            .mapNotNull { it as? JsonObject }
             .mapNotNull { it as? JsonObject }
             .filter { it.optBoolean("fork") }
             .take(20)
@@ -111,18 +112,41 @@ internal class GithubForkRepositoryImpl(
         )
     }
 
-    private suspend fun getJson(url: String): JsonObject {
+    /** 统一发请求并把 GitHub 的错误 body 一并带出来，避免只剩一句「解析失败」。 */
+    private suspend fun getBody(url: String): String {
         val response = client.get(url) {
             header(HttpHeaders.Accept, "application/vnd.github+json")
             header(HttpHeaders.UserAgent, "AppMarket")
             header(HttpHeaders.Authorization, "Bearer ${_token.value}")
+            header("X-GitHub-Api-Version", "2022-11-28")
         }
-        if (response.status.value == 401) error("令牌无效或已过期")
-        if (response.status.value == 403) error("GitHub 接口限流，稍后再试")
-        if (response.status.value !in 200..299) error("HTTP ${response.status.value}")
         val text = response.bodyAsText()
-        return runCatching { json.parseToJsonElement(text).jsonObject }.getOrElse { error("响应解析失败") }
+        val status = response.status.value
+        if (status !in 200..299) {
+            val detail = runCatching {
+                (json.parseToJsonElement(text).jsonObject["message"] as? JsonPrimitive)?.content
+            }.getOrNull()
+            error(
+                when (status) {
+                    401 -> "令牌无效或已过期"
+                    403 -> detail?.takeIf { it.isNotBlank() }?.let { "GitHub 拒绝：$it" }
+                        ?: "GitHub 接口限流，稍后再试"
+                    404 -> "找不到资源（可能没有该仓库权限，或 Fork 已删除）"
+                    else -> "HTTP $status" + (detail?.let { " · $it" } ?: "")
+                }
+            )
+        }
+        return text
     }
+
+    private suspend fun getJson(url: String): JsonObject = runCatching {
+        json.parseToJsonElement(getBody(url)).jsonObject
+    }.getOrElse { error("响应解析失败：${it.message?.take(80)}") }
+
+    /** /user/repos 这类列表接口返回的是数组，不能按对象解析。 */
+    private suspend fun getJsonArray(url: String): JsonArray = runCatching {
+        json.parseToJsonElement(getBody(url)).jsonArray
+    }.getOrElse { error("响应解析失败：${it.message?.take(80)}") }
 
     private fun JsonObject.optString(name: String): String =
         (this[name] as? JsonPrimitive)?.content.orEmpty()

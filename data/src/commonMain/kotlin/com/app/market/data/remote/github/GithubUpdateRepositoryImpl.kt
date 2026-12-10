@@ -44,9 +44,14 @@ internal class GithubUpdateRepositoryImpl(
 ) : GithubUpdateRepository {
 
     private val _tracked = MutableStateFlow<List<GithubTrackedApp>>(emptyList())
+    private val _token = MutableStateFlow("")
+
     override val tracked: StateFlow<List<GithubTrackedApp>> = _tracked.asStateFlow()
 
     init {
+        scope.launch {
+            preferences.observe(GithubPreferenceKeys.Token).collect { _token.value = it.orEmpty() }
+        }
         scope.launch {
             preferences.observe(GithubPreferenceKeys.Tracked).collect { raw ->
                 _tracked.value = parseTracked(raw)
@@ -104,6 +109,7 @@ internal class GithubUpdateRepositoryImpl(
         val response = client.get(url) {
             header(HttpHeaders.Accept, "application/vnd.github+json")
             header(HttpHeaders.UserAgent, "AppMarket")
+            if (_token.value.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${_token.value}")
         }
         when (response.status.value) {
             404 -> return GithubUpdate(app, error = "仓库不存在或没有发布 Release")
@@ -142,6 +148,7 @@ internal class GithubUpdateRepositoryImpl(
         val response = client.get(url) {
             header(HttpHeaders.Accept, "application/vnd.github+json")
             header(HttpHeaders.UserAgent, "AppMarket")
+            if (_token.value.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${_token.value}")
         }
         if (response.status.value !in 200..299) return@runCatching null
         val run = json.parseToJsonElement(response.bodyAsText()).jsonObject["workflow_runs"]

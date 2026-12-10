@@ -186,38 +186,45 @@ class AndroidUiPlatform(
 
     override suspend fun readLatestBackupFile(): Pair<String, String>? = withContext(Dispatchers.IO) {
         runCatching {
+            val resolver = context.contentResolver
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val resolver = context.contentResolver
                 val projection = arrayOf(
                     MediaStore.Downloads._ID,
                     MediaStore.Downloads.DISPLAY_NAME,
                 )
+                // G-Update 导出的是 gupdate-backup-*.json / gupdate-tracks-*.json，
+                // 所以这里不按文件名前缀筛，只挑最近的 json 再按内容里的 gupdate. 标识判断。
                 resolver.query(
                     MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                     projection,
                     "${MediaStore.Downloads.DISPLAY_NAME} LIKE ?",
-                    arrayOf("appmarket-backup-%.json"),
+                    arrayOf("%.json"),
                     "${MediaStore.Downloads.DATE_ADDED} DESC",
                 )?.use { cursor ->
-                    if (!cursor.moveToFirst()) return@use null
-                    val name = cursor.getString(1) ?: "backup.json"
-                    val id = cursor.getLong(0)
-                    val uri = android.content.ContentUris.withAppendedId(
-                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                        id,
-                    )
-                    val text = resolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: return@use null
-                    name to text
+                    while (cursor.moveToNext()) {
+                        val name = cursor.getString(1) ?: continue
+                        val id = cursor.getLong(0)
+                        val uri = android.content.ContentUris.withAppendedId(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                            id,
+                        )
+                        val text = resolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?: continue
+                        if (text.contains("gupdate.")) return@use name to text
+                    }
+                    null
                 }
             } else {
                 val dir = File(
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
                     "AppMarket",
                 )
-                dir.listFiles { file -> file.isFile && file.name.startsWith("appmarket-backup-") }
-                    ?.maxByOrNull { it.lastModified() }
-                    ?.let { it.name to it.readText() }
+                dir.listFiles { file -> file.isFile && file.name.endsWith(".json", ignoreCase = true) }
+                    ?.sortedByDescending { it.lastModified() }
+                    ?.firstNotNullOfOrNull { file ->
+                        val text = file.readText()
+                        if (text.contains("gupdate.")) file.name to text else null
+                    }
             }
         }.getOrNull()
     }
