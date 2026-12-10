@@ -33,6 +33,11 @@ interface GithubUpdateRepository {
 
     suspend fun setCheckInterval(hours: Int)
 
+    /** 下载用的加速前缀；空串表示直连 GitHub。 */
+    val mirrorPrefix: StateFlow<String>
+
+    suspend fun setMirrorPrefix(prefix: String)
+
     /** 只查一个仓库（应用自更新用）。 */
     suspend fun checkOne(app: GithubTrackedApp): GithubUpdate
 

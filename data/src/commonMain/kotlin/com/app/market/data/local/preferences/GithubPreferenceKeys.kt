@@ -5,6 +5,9 @@ import com.app.market.data.local.StringPreferenceKey
 object GithubPreferenceKeys {
     private const val NS = "github_updates"
     val Tracked = StringPreferenceKey(NS, "tracked")
+    /** 下载加速前缀（空串 = 直连）。 */
+    val MirrorPrefix = StringPreferenceKey(NS, "mirror_prefix")
+
     /** 后台定时检查间隔（小时），0 表示关闭。 */
     val CheckIntervalHours = StringPreferenceKey(NS, "check_interval_hours")
 

@@ -312,6 +312,24 @@ private fun GithubUpdatesPane(
                             )
                         }
                     }
+                    val mirror by viewModel.mirrorPrefix.collectAsStateWithLifecycle()
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "下载加速",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        com.app.market.domain.model.github.GithubMirror.proxies.forEach { (prefix, label) ->
+                            FilterChip(
+                                text = label,
+                                active = mirror == prefix,
+                                onClick = { viewModel.setMirror(prefix) },
+                            )
+                        }
+                    }
                     TextField(
                         value = keyword,
                         onValueChange = { keyword = it },

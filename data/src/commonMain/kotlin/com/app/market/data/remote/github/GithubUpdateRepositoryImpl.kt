@@ -136,6 +136,15 @@ internal class GithubUpdateRepositoryImpl(
     override suspend fun checkOne(app: GithubTrackedApp): GithubUpdate =
         runCatching { fetchLatest(app) }.getOrElse { GithubUpdate(app, error = describe(it)) }
 
+    override val mirrorPrefix: StateFlow<String> = preferences
+        .observe(GithubPreferenceKeys.MirrorPrefix)
+        .map { it.orEmpty() }
+        .stateIn(scope, SharingStarted.Eagerly, "")
+
+    override suspend fun setMirrorPrefix(prefix: String) {
+        preferences.put(GithubPreferenceKeys.MirrorPrefix, prefix.trim())
+    }
+
     override suspend fun markChecked() {
         preferences.put(GithubPreferenceKeys.LastCheck, Clock.System.now().toEpochMilliseconds().toString())
     }

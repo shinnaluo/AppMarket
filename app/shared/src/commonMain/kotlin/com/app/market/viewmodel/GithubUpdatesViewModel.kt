@@ -158,11 +158,17 @@ class GithubUpdatesViewModel(
                 displayName = item.app.label,
                 versionName = item.tag,
                 versionCode = 0L,
-                url = picked.url,
+                url = com.app.market.domain.model.github.GithubMirror.route(picked.url, repo.mirrorPrefix.value),
                 size = picked.size,
                 changeLog = item.notes,
             ),
         )
+    }
+
+    val mirrorPrefix: StateFlow<String> = repo.mirrorPrefix
+
+    fun setMirror(prefix: String) {
+        viewModelScope.launch { repo.setMirrorPrefix(prefix) }
     }
 
     fun setPreferPrerelease(item: GithubUpdate, value: Boolean) {
