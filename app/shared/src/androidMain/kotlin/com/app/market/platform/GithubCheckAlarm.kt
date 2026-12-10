@@ -89,7 +89,6 @@ class GithubCheckReceiver : BroadcastReceiver() {
                     } catch (_: Throwable) {
                         // 后台任务失败不该影响系统，静默收尾
                     } finally {
-                        com.app.market.data.install.KeepAliveService.end(appContext)
                         pending.finish()
                     }
                 }
@@ -99,13 +98,10 @@ class GithubCheckReceiver : BroadcastReceiver() {
 
     private suspend fun runCheck(context: Context) {
         NotificationChannels.ensure(context)
-        // 后台跑检测时挂前台服务，避免切后台被冻结导致请求停在半路
-        com.app.market.data.install.KeepAliveService.begin(context, "GitHub 后台检测", "正在检查仓库更新")
         val repo = org.koin.core.context.GlobalContext.get().get<GithubUpdateRepository>()
         showProgress(context)
         val items = repo.checkAll()
         repo.markChecked()
-        com.app.market.data.install.KeepAliveService.end(context)
         val updates = items.filter { it.hasUpdate }.map { it.app.label.ifBlank { it.app.repo } }
         val forks = runCatching {
             org.koin.core.context.GlobalContext.get().get<GithubForkRepository>()
