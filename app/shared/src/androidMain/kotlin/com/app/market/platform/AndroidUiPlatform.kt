@@ -15,6 +15,7 @@ import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
 import android.widget.Toast
+import com.app.market.domain.model.market.AppSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -26,6 +27,20 @@ class AndroidUiPlatform(
     private val permissions: AndroidPermissionCoordinator,
 ) : UiPlatform {
     override val packageInstallationSupported: Boolean = true
+
+    /** 华为/荣耀、OPPO/realme/一加、vivo/iQOO 同厂归一。 */
+    override val vendorMarketSource: AppSource? by lazy {
+        val brand = (Build.BRAND + " " + Build.MANUFACTURER).lowercase()
+        when {
+            listOf("xiaomi", "redmi", "poco").any(brand::contains) -> AppSource.XIAOMI
+            brand.contains("honor") -> AppSource.HONOR
+            brand.contains("huawei") -> AppSource.HUAWEI
+            listOf("oppo", "realme", "oneplus").any(brand::contains) -> AppSource.OPPO
+            listOf("vivo", "iqoo").any(brand::contains) -> AppSource.VIVO
+            brand.contains("samsung") -> AppSource.SAMSUNG
+            else -> null
+        }
+    }
 
     override fun showToast(message: String) {
         if (Looper.myLooper() == Looper.getMainLooper()) {

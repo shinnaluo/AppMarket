@@ -4,6 +4,7 @@ import com.app.market.domain.model.market.AppSource
 import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.domain.model.preference.HomePage
 import com.app.market.domain.model.update.IgnoredUpdate
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Update-screen preferences, ignore lists, and the cached last result. */
@@ -19,6 +20,9 @@ interface UpdatePreferencesRepository {
     val stripAppNameSubtitle: StateFlow<Boolean>
     val homePage: StateFlow<HomePage>
     val searchSources: StateFlow<Set<AppSource>>
+    /** 搜索来源排序（含搜索框右侧来源选择器的顺序）。 */
+    val searchSourceOrder: StateFlow<List<AppSource>>
+        get() = MutableStateFlow(AppSource.defaultSearchOrder())
     val todaySource: StateFlow<AppSource>
     val updateSource: StateFlow<AppSource>
     val permanentIgnores: StateFlow<List<IgnoredUpdate>>
@@ -33,6 +37,10 @@ interface UpdatePreferencesRepository {
     suspend fun setStripAppNameSubtitle(value: Boolean)
     suspend fun setHomePage(value: HomePage)
     suspend fun setSearchSources(value: Set<AppSource>)
+    suspend fun setSearchSourceOrder(value: List<AppSource>) = Unit
+
+    /** 首次启动按系统厂商写默认顺序；已有用户排序时不动。 */
+    suspend fun seedSearchSourceOrder(vendor: AppSource?) = Unit
     suspend fun setTodaySource(value: AppSource)
     suspend fun setUpdateSource(value: AppSource)
     fun isIgnored(app: MarketAppInfo): Boolean

@@ -1,6 +1,11 @@
 package com.app.market.platform
 
+import com.app.market.domain.model.market.AppSource
+
 interface UiPlatform {
+    /** 系统厂商对应的应用商店来源；识别不到返回 null。搜索来源排序据此把品牌源提到首位。 */
+    val vendorMarketSource: AppSource? get() = null
+
     val packageInstallationSupported: Boolean
     fun showToast(message: String)
     fun openAppSettings(): Boolean

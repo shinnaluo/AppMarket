@@ -61,6 +61,11 @@ internal class UpdatePreferencesRepositoryImpl(
     override val homePage: StateFlow<HomePage> = _homePage.asStateFlow()
     private val _searchSources = MutableStateFlow(AppSource.Default)
     override val searchSources: StateFlow<Set<AppSource>> = _searchSources.asStateFlow()
+    private val _searchSourceOrder = MutableStateFlow(AppSource.defaultSearchOrder())
+    override val searchSourceOrder: StateFlow<List<AppSource>> = _searchSourceOrder.asStateFlow()
+
+    /** 用户手选的搜索来源；为空表示跟随排序首位。 */
+    private var activeSearchSource: AppSource? = null
     private val _todaySource = MutableStateFlow(AppSource.DefaultTodaySource)
     override val todaySource: StateFlow<AppSource> = _todaySource.asStateFlow()
     private val _updateSource = MutableStateFlow(AppSource.DefaultUpdateSource)
@@ -88,7 +93,12 @@ internal class UpdatePreferencesRepositoryImpl(
             },
             observe("homePage", preferences.observe(UpdatePreferenceKeys.HomePage)) { _homePage.value = HomePage.fromToken(it) },
             observe("searchSources", preferences.observe(UpdatePreferenceKeys.SearchSources)) {
-                _searchSources.value = AppSource.parse(it)
+                activeSearchSource = AppSource.fromToken(it)
+                syncSearchSource()
+            },
+            observe("searchSourceOrder", preferences.observe(UpdatePreferenceKeys.SearchSourceOrder)) {
+                _searchSourceOrder.value = AppSource.parseOrder(it)
+                syncSearchSource()
             },
             observe("todaySource", preferences.observe(UpdatePreferenceKeys.TodaySource)) {
                 _todaySource.value = AppSource.fromToken(it).todayOrDefault()
@@ -153,8 +163,33 @@ internal class UpdatePreferencesRepositoryImpl(
     override suspend fun setHomePage(value: HomePage) =
         preferences.put(UpdatePreferenceKeys.HomePage, value.token)
 
-    override suspend fun setSearchSources(value: Set<AppSource>) =
-        preferences.put(UpdatePreferenceKeys.SearchSources, AppSource.serialize(value.ifEmpty { AppSource.Default }))
+    override suspend fun setSearchSources(value: Set<AppSource>) {
+        val source = value.firstOrNull() ?: _searchSourceOrder.value.first()
+        activeSearchSource = source
+        _searchSources.value = setOf(source)
+        preferences.put(UpdatePreferenceKeys.SearchSources, source.token)
+    }
+
+    override suspend fun setSearchSourceOrder(value: List<AppSource>) {
+        val order = AppSource.parseOrder(AppSource.serializeOrder(value))
+        _searchSourceOrder.value = order
+        syncSearchSource()
+        preferences.put(UpdatePreferenceKeys.SearchSourceOrder, AppSource.serializeOrder(order))
+    }
+
+    override suspend fun seedSearchSourceOrder(vendor: AppSource?) {
+        val current = runCatching { preferences.observe(UpdatePreferenceKeys.SearchSourceOrder).first() }
+            .getOrNull()
+        if (!current.isNullOrBlank()) return
+        setSearchSourceOrder(AppSource.defaultSearchOrder(vendor))
+    }
+
+    /** 生效来源 = 用户手选（仍在新排序内）> 排序首位。 */
+    private fun syncSearchSource() {
+        val order = _searchSourceOrder.value
+        val source = activeSearchSource?.takeIf { it in order } ?: order.firstOrNull() ?: AppSource.Default.first()
+        _searchSources.value = setOf(source)
+    }
 
     override suspend fun setTodaySource(value: AppSource) =
         preferences.put(UpdatePreferenceKeys.TodaySource, value.todayOrDefault().token)

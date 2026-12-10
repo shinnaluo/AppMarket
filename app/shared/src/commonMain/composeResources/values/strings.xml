@@ -103,6 +103,9 @@
     <string name="search_quickapp_tag">Quick app</string>
     <string name="search_sources">Search sources</string>
     <string name="search_sources_summary">Used for search and app details</string>
+    <string name="search_source_order">Search source order</string>
+    <string name="search_source_order_summary">Long-press and drag to reorder; the top one is used by default and matches the source picker in the search bar</string>
+    <string name="search_source_active">Current</string>
     <string name="update_source">Update source</string>
     <string name="update_source_summary">Used to check for app updates</string>
     <string name="today_source">Today source</string>

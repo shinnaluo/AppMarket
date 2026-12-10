@@ -62,6 +62,7 @@ class UpdatesViewModel(
     // Separate flow (not in [uiState]) so the pager can read the seeded value synchronously.
     val homePage: StateFlow<HomePage> = prefs.homePage
     val searchSources: StateFlow<Set<AppSource>> = prefs.searchSources
+    val searchSourceOrder: StateFlow<List<AppSource>> = prefs.searchSourceOrder
     val todaySource: StateFlow<AppSource> = prefs.todaySource
     val updateSource: StateFlow<AppSource> = prefs.updateSource
 
@@ -92,6 +93,8 @@ class UpdatesViewModel(
     private var checkJob: kotlinx.coroutines.Job? = null
 
     init {
+        // 首次启动按系统厂商写搜索来源默认顺序（品牌源置顶）；已有用户排序时不动。
+        viewModelScope.launch { prefs.seedSearchSourceOrder(uiPlatform.vendorMarketSource) }
         // Seed the last result for an instant warm launch — reconciled against the installed set so
         // out-of-band updates don't flash a stale row. Only while the live check hasn't returned yet.
         viewModelScope.launch {
@@ -140,6 +143,15 @@ class UpdatesViewModel(
     fun setStripAppNameSubtitle(value: Boolean) = persist { prefs.setStripAppNameSubtitle(value) }
     fun setHomePage(value: HomePage) = persist { prefs.setHomePage(value) }
     fun setSearchSource(value: AppSource) = persist { prefs.setSearchSources(setOf(value)) }
+
+    /** 拖动排序：把 [from] 项挪到 [to] 位置，顺序同时是搜索框右侧来源选择器的顺序。 */
+    fun moveSearchSource(from: Int, to: Int) = persist {
+        val current = prefs.searchSourceOrder.value
+        if (from !in current.indices) return@persist
+        val target = to.coerceIn(0, current.lastIndex)
+        if (from == target) return@persist
+        prefs.setSearchSourceOrder(current.toMutableList().apply { add(target, removeAt(from)) })
+    }
     fun setTodaySource(value: AppSource) = persist { prefs.setTodaySource(value) }
     fun setUpdateSource(value: AppSource) = persist { prefs.setUpdateSource(value) }
 

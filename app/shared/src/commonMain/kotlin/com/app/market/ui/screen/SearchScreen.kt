@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.window.Popup
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -80,6 +81,8 @@ import com.app.market.viewmodel.SearchUiState
 import com.app.market.viewmodel.SearchViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
+import com.app.market.ui.util.appSourceLabel
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -132,6 +135,8 @@ fun SearchTab(
         fraction = { scrollBehavior.state.collapsedFraction },
     )
     var searchExpanded by remember { mutableStateOf(false) }
+    var sourceMenuOpen by remember { mutableStateOf(false) }
+    val searchSourceOrder by viewModel.searchSourceOrder.collectAsStateWithLifecycle()
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val focusManager = LocalFocusManager.current
@@ -208,6 +213,42 @@ fun SearchTab(
                                     .padding(horizontal = 12.dp)
                                     .padding(bottom = 6.dp).then(collapsingTopPadding),
                             )
+                            Box {
+                                Text(
+                                    text = appSourceLabel(state.sources.firstOrNull() ?: AppSource.Default.first()),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .padding(end = 4.dp)
+                                        .padding(bottom = 6.dp).then(collapsingTopPadding)
+                                        .clickable(interactionSource = null, indication = null) { sourceMenuOpen = true },
+                                )
+                                if (sourceMenuOpen) {
+                                    Popup(alignment = Alignment.TopEnd, onDismissRequest = { sourceMenuOpen = false }) {
+                                        Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                            Column(Modifier.padding(vertical = 4.dp)) {
+                                                searchSourceOrder.forEach { source ->
+                                                    val isActive = source == (state.sources.firstOrNull() ?: AppSource.Default.first())
+                                                    Text(
+                                                        text = appSourceLabel(source),
+                                                        style = MiuixTheme.textStyles.body2,
+                                                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                                                        color = if (isActive) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .clickable {
+                                                                sourceMenuOpen = false
+                                                                viewModel.setSearchSource(source)
+                                                            }
+                                                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             AnimatedVisibility(
                                 visible = searchActive,
                                 enter = expandHorizontally() + fadeIn(),

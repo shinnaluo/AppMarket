@@ -130,6 +130,33 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
         fun serialize(sources: Set<AppSource>): String =
             entries.filter { it in sources }.joinToString(",") { it.token }
 
+        /** 跨厂商来源（不绑定手机品牌）的固定尾序。 */
+        private val CrossVendorSearchSources: List<AppSource> = listOf(WANDOUJIA, TAPTAP)
+
+        /** 品牌来源，按固定顺序补在跨厂商来源之后。 */
+        private val BrandSearchSources: List<AppSource> = listOf(XIAOMI, HUAWEI, HONOR, OPPO, VIVO, SAMSUNG)
+
+        /** 搜索来源默认顺序：系统厂商对应源排第 1，其后豌豆荚、TapTap，再接其余品牌。 */
+        fun defaultSearchOrder(vendor: AppSource? = null): List<AppSource> {
+            val head = vendor?.takeIf { it in BrandSearchSources }
+            val ordered = buildList {
+                head?.let(::add)
+                addAll(CrossVendorSearchSources)
+                addAll(BrandSearchSources.filter { it != head })
+            }
+            return (ordered + entries.filter { it !in ordered }).distinct()
+        }
+
+        /** 解析顺序偏好；空白或全无效时回退 [fallback]，缺项按 [fallback] 补在末尾。 */
+        fun parseOrder(raw: String?, fallback: List<AppSource> = defaultSearchOrder()): List<AppSource> {
+            val parsed = raw.orEmpty().split(',').mapNotNull { fromToken(it.trim()) }.distinct()
+            if (parsed.isEmpty()) return fallback
+            return (parsed + fallback).distinct()
+        }
+
+        fun serializeOrder(sources: List<AppSource>): String =
+            sources.distinct().joinToString(",") { it.token }
+
         fun fromToken(raw: String?): AppSource? =
             entries.firstOrNull { it.token.equals(raw, ignoreCase = true) }
     }

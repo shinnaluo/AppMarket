@@ -1,13 +1,30 @@
 package com.app.market.ui.screen
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -48,8 +65,9 @@ import com.app.market.resources.remove_search_ads
 import com.app.market.resources.remove_search_ads_summary
 import com.app.market.resources.saved_packages
 import com.app.market.resources.saved_packages_summary
-import com.app.market.resources.search_sources
-import com.app.market.resources.search_sources_summary
+import com.app.market.resources.search_source_active
+import com.app.market.resources.search_source_order
+import com.app.market.resources.search_source_order_summary
 import com.app.market.resources.settings_section_download_install
 import com.app.market.resources.show_app_comments
 import com.app.market.resources.show_app_comments_summary
@@ -79,6 +97,8 @@ import com.app.market.viewmodel.InstallerSettingsViewModel
 import com.app.market.viewmodel.UpdatesViewModel
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
@@ -105,6 +125,7 @@ fun SettingsTab(
     val installerState by installerSettingsViewModel.uiState.collectAsStateWithLifecycle()
     val homePage by updatesViewModel.homePage.collectAsStateWithLifecycle()
     val searchSources by updatesViewModel.searchSources.collectAsStateWithLifecycle()
+    val searchSourceOrder by updatesViewModel.searchSourceOrder.collectAsStateWithLifecycle()
     val showAppComments by updatesViewModel.showAppComments.collectAsStateWithLifecycle()
     val showSameDeveloper by updatesViewModel.showSameDeveloper.collectAsStateWithLifecycle()
     val showPromotions by updatesViewModel.showPromotions.collectAsStateWithLifecycle()
@@ -141,12 +162,11 @@ fun SettingsTab(
                             onSelectedIndexChange = { updatesViewModel.setUpdateSource(updateSourceOptions[it]) },
                         )
                     }
-                    WindowDropdownPreference(
-                        title = stringResource(Res.string.search_sources),
-                        summary = stringResource(Res.string.search_sources_summary),
-                        items = sourceOptions.map { appSourceLabel(it) },
-                        selectedIndex = sourceOptions.indexOf(selectedSource),
-                        onSelectedIndexChange = { updatesViewModel.setSearchSource(sourceOptions[it]) },
+                    SearchSourceOrderPreference(
+                        order = searchSourceOrder,
+                        active = selectedSource,
+                        onSelect = updatesViewModel::setSearchSource,
+                        onMove = { from, to -> updatesViewModel.moveSearchSource(from, to) },
                     )
                 }
             }
@@ -348,3 +368,85 @@ private val HomePage.labelRes
         HomePage.UPDATES -> Res.string.nav_updates
         HomePage.SEARCH -> Res.string.nav_search
     }
+
+/** 搜索来源排序：长按任意行上下拖动，顺序同步到搜索框右侧的来源选择器。 */
+@Composable
+private fun SearchSourceOrderPreference(
+    order: List<AppSource>,
+    active: AppSource,
+    onSelect: (AppSource) -> Unit,
+    onMove: (Int, Int) -> Unit,
+) {
+    val rowHeight = 44.dp
+    val rowHeightPx = with(LocalDensity.current) { rowHeight.toPx() }
+    var draggingIndex by remember { mutableStateOf<Int?>(null) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(
+            text = stringResource(Res.string.search_source_order),
+            style = MiuixTheme.textStyles.body1,
+        )
+        Text(
+            text = stringResource(Res.string.search_source_order_summary),
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+        )
+        order.forEachIndexed { index, source ->
+            val isDragging = draggingIndex == index
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(rowHeight)
+                    .zIndex(if (isDragging) 1f else 0f)
+                    .graphicsLayer { translationY = if (isDragging) dragOffset else 0f }
+                    .pointerInput(order) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                draggingIndex = index
+                                dragOffset = 0f
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                dragOffset += amount.y
+                            },
+                            onDragEnd = {
+                                val shift = (dragOffset / rowHeightPx).roundToInt()
+                                draggingIndex = null
+                                dragOffset = 0f
+                                if (shift != 0) onMove(index, (index + shift).coerceIn(0, order.lastIndex))
+                            },
+                            onDragCancel = {
+                                draggingIndex = null
+                                dragOffset = 0f
+                            },
+                        )
+                    }
+                    .clickable { onSelect(source) },
+            ) {
+                Text(
+                    text = appSourceLabel(source),
+                    style = MiuixTheme.textStyles.body1,
+                    modifier = Modifier.weight(1f),
+                )
+                if (source == active) {
+                    Text(
+                        text = stringResource(Res.string.search_source_active),
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.primary,
+                    )
+                }
+                Text(
+                    text = "≡",
+                    fontSize = 20.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
+        }
+    }
+}

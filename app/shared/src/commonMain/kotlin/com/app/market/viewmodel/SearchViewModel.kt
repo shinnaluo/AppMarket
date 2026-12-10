@@ -67,6 +67,14 @@ class SearchViewModel(
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
     val downloadStates: StateFlow<Map<String, DownloadState>> = downloads.states
+
+    /** 搜索来源排序；搜索框右侧的来源选择器按此顺序展示。 */
+    val searchSourceOrder: StateFlow<List<AppSource>> = updatePrefs.searchSourceOrder
+
+    /** 切换搜索来源；会按新来源重跑当前关键词。 */
+    fun setSearchSource(source: AppSource) {
+        viewModelScope.launch { updatePrefs.setSearchSources(setOf(source)) }
+    }
     private val pendingDownloads = mutableSetOf<String>()
     private var searchJob: Job? = null
 

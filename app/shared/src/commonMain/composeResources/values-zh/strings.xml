@@ -104,6 +104,9 @@
     <string name="search_quickapp_tag">快应用</string>
     <string name="search_sources">搜索来源</string>
     <string name="search_sources_summary">用于搜索和应用详情</string>
+    <string name="search_source_order">搜索来源排序</string>
+    <string name="search_source_order_summary">长按拖动排序；默认按第 1 位搜索，顺序与搜索框右侧的来源选择器同步</string>
+    <string name="search_source_active">当前</string>
     <string name="update_source">更新来源</string>
     <string name="update_source_summary">用于检查应用更新</string>
     <string name="today_source">今日来源</string>

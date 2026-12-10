@@ -15,6 +15,7 @@ object UpdatePreferenceKeys {
     val ShowPromotions = BooleanPreferenceKey(NS, "show_promotions")
     val HomePage = StringPreferenceKey(NS, "home_page")
     val SearchSources = StringPreferenceKey(NS, "search_sources")
+    val SearchSourceOrder = StringPreferenceKey(NS, "search_source_order")
     val TodaySource = StringPreferenceKey(NS, "today_source")
     val UpdateSource = StringPreferenceKey(NS, "update_source")
     val PermanentIgnores = StringPreferenceKey(NS, "permanent_ignores")
