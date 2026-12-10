@@ -36,11 +36,20 @@ data class GithubUpdate(
     val runUrl: String = "",
     val runDate: String = "",
     val runBranch: String = "",
+    /** 本机已装版本（取不到就是空，表示没装或没权限读）。 */
+    val installedVersion: String = "",
 ) {
     val hasRelease: Boolean get() = tag.isNotEmpty() && error == null
 
     /** 这个版本被用户忽略过。 */
     val ignored: Boolean get() = tag.isNotEmpty() && tag == app.ignoredTag
+
+    /** 有新版可用：已装版本低于 Release tag。 */
+    val hasUpdate: Boolean get() = hasRelease && installedVersion.isNotBlank() &&
+        compareVersion(tag, installedVersion) > 0
+
+    /** 已是最新：装的就是这个版本或更高。 */
+    val upToDate: Boolean get() = hasRelease && installedVersion.isNotBlank() && !hasUpdate
 }
 
 /** 一个 fork 与其上游的对比结果。status: ahead(落后上游) / behind(领先上游) / identical / diverged。 */
@@ -63,4 +72,27 @@ data class GithubFork(
 
     /** 落后且没有自己的提交 → 可快进。 */
     val canFastForward: Boolean get() = error == null && behindBy > 0 && aheadBy == 0
+}
+
+/**
+ * 粗粒度的版本比较：按 . - _ 切开，数字段按数值比，非数字段按字符串比。
+ * 够用就好——G-Update 也是这套思路，不追求严格 semver。
+ */
+fun compareVersion(left: String, right: String): Int {
+    fun parts(value: String): List<String> =
+        value.trim().removePrefix("v").removePrefix("V")
+            .split('.', '-', '_', '+')
+            .filter { it.isNotEmpty() }
+
+    val a = parts(left)
+    val b = parts(right)
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val x = a.getOrNull(i) ?: "0"
+        val y = b.getOrNull(i) ?: "0"
+        val nx = x.toLongOrNull()
+        val ny = y.toLongOrNull()
+        val cmp = if (nx != null && ny != null) nx.compareTo(ny) else x.compareTo(y, ignoreCase = true)
+        if (cmp != 0) return cmp
+    }
+    return 0
 }

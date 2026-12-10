@@ -12,6 +12,12 @@ import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,8 +95,20 @@ internal class GithubUpdateRepositoryImpl(
         persist(_tracked.value.map { if (it.key == key) it.copy(ignoredTag = tag) else it })
     }
 
-    override suspend fun checkAll(): List<GithubUpdate> =
-        _tracked.value.map { app -> runCatching { fetchLatest(app) }.getOrElse { GithubUpdate(app, error = describe(it)) } }
+    /** ETag 缓存：仓库没发新版时 GitHub 回 304，省流量也省额度。 */
+    private val cache = mutableMapOf<String, Pair<String, GithubUpdate>>()
+
+    override suspend fun checkAll(): List<GithubUpdate> = coroutineScope {
+        // G-Update 的速度来自并行；这里限 8 路，既快又不会把令牌额度瞬间打满。
+        val semaphore = Semaphore(8)
+        _tracked.value.map { app ->
+            async(Dispatchers.Default) {
+                semaphore.withPermit {
+                    runCatching { fetchLatest(app) }.getOrElse { GithubUpdate(app, error = describe(it)) }
+                }
+            }
+        }.awaitAll()
+    }
 
     override fun parseRepoUrl(raw: String): Pair<String, String>? {
         val cleaned = raw.trim()
@@ -106,10 +124,15 @@ internal class GithubUpdateRepositoryImpl(
 
     private suspend fun fetchLatest(app: GithubTrackedApp): GithubUpdate {
         val url = "https://api.github.com/repos/${app.owner}/${app.repo}/releases?per_page=10"
+        val cached = cache[app.key]
         val response = client.get(url) {
             header(HttpHeaders.Accept, "application/vnd.github+json")
             header(HttpHeaders.UserAgent, "AppMarket")
             if (_token.value.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${_token.value}")
+            cached?.first?.takeIf { it.isNotBlank() }?.let { header(HttpHeaders.IfNoneMatch, it) }
+        }
+        if (response.status.value == 304 && cached != null) {
+            return cached.second.copy(app = app)
         }
         when (response.status.value) {
             404 -> return GithubUpdate(app, error = "仓库不存在或没有发布 Release")
@@ -139,6 +162,7 @@ internal class GithubUpdateRepositoryImpl(
             prerelease = picked.optBoolean("prerelease"),
             assets = readAssets(picked["assets"] as? JsonArray),
         )
+        response.headers[HttpHeaders.ETag]?.let { cache[app.key] = it to latest }
         return if (app.checkActions) latest.withLatestRun(fetchRun(app)) else latest
     }
 

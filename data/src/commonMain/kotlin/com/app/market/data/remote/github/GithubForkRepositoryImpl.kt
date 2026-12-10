@@ -10,12 +10,24 @@ import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import io.ktor.http.contentType
+import io.ktor.http.ContentType
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
@@ -65,7 +77,10 @@ internal class GithubForkRepositoryImpl(
             .filter { it.optBoolean("fork") }
             .take(20)
             .mapNotNull { repo -> runCatching { forkHeadOf(repo) }.getOrNull() }
-        heads.map { compare(it) }
+        coroutineScope {
+            val semaphore = Semaphore(6)
+            heads.map { head -> async(Dispatchers.Default) { semaphore.withPermit { compare(head) } } }.awaitAll()
+        }
     }
 
     private suspend fun forkHeadOf(repo: JsonObject): ForkHead? {
@@ -121,6 +136,33 @@ internal class GithubForkRepositoryImpl(
     }
 
     /** 统一发请求并把 GitHub 的错误 body 一并带出来，避免只剩一句「解析失败」。 */
+    override suspend fun fastForward(fork: GithubFork): Result<Unit> = runCatching {
+        if (!fork.canFastForward) error("当前不需要快进")
+        val url = "https://api.github.com/repos/${fork.owner}/${fork.repo}/merges"
+        val payload = buildJsonObject {
+            put("base", fork.branch)
+            put("head", "${fork.parentOwner}:${fork.parentBranch}")
+            put("commit_message", "merge upstream ${fork.parentOwner}/${fork.parentRepo}:${fork.parentBranch}")
+        }.toString()
+        val response = client.post(url) {
+            header(HttpHeaders.Accept, "application/vnd.github+json")
+            header(HttpHeaders.UserAgent, "AppMarket")
+            header(HttpHeaders.Authorization, "Bearer ${_token.value}")
+            header("X-GitHub-Api-Version", "2022-11-28")
+            contentType(ContentType.Application.Json)
+            setBody(payload)
+        }
+        val code = response.status.value
+        if (code !in 200..299) {
+            val text = response.bodyAsText()
+            val detail = runCatching {
+                (json.parseToJsonElement(text).jsonObject["message"] as? JsonPrimitive)?.content
+            }.getOrNull()
+            error(detail?.takeIf { it.isNotBlank() } ?: "快进失败（HTTP $code）")
+        }
+        Unit
+    }
+
     private suspend fun getBody(url: String): String {
         val response = client.get(url) {
             header(HttpHeaders.Accept, "application/vnd.github+json")

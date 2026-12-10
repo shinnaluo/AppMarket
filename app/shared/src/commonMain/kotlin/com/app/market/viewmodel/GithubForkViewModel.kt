@@ -41,6 +41,54 @@ class GithubForkViewModel(
     private val _tokenMessage = MutableStateFlow<String?>(null)
     val tokenMessage: StateFlow<String?> = _tokenMessage.asStateFlow()
 
+    /** 快进/一键快进的进度提示。 */
+    private val _actionMessage = MutableStateFlow<String?>(null)
+    val actionMessage: StateFlow<String?> = _actionMessage.asStateFlow()
+
+    private val _forwarding = MutableStateFlow<Set<String>>(emptySet())
+    val forwarding: StateFlow<Set<String>> = _forwarding.asStateFlow()
+
+    fun fastForward(fork: GithubFork) {
+        viewModelScope.launch {
+            val id = "${fork.owner}/${fork.repo}"
+            _forwarding.value = _forwarding.value + id
+            _actionMessage.value = "正在快进 $id…"
+            val result = repo.fastForward(fork)
+            _forwarding.value = _forwarding.value - id
+            _actionMessage.value = result.fold(
+                onSuccess = { "已把上游合并进 $id" },
+                onFailure = { "快进 $id 失败：${it.message}" },
+            )
+            refresh()
+        }
+    }
+
+    /** 把所有「可快进」的 fork 依次推上去。 */
+    fun fastForwardAll() {
+        val targets = _uiState.value.forks.filter { it.canFastForward }
+        if (targets.isEmpty()) {
+            _actionMessage.value = "没有可快进的 fork"
+            return
+        }
+        viewModelScope.launch {
+            var ok = 0
+            var failed = 0
+            for (fork in targets) {
+                val id = "${fork.owner}/${fork.repo}"
+                _forwarding.value = _forwarding.value + id
+                _actionMessage.value = "快进中 ${ok + failed + 1}/${targets.size}：$id"
+                repo.fastForward(fork).fold(onSuccess = { ok++ }, onFailure = { failed++ })
+                _forwarding.value = _forwarding.value - id
+            }
+            _actionMessage.value = "快进完成：成功 $ok，失败 $failed"
+            refresh()
+        }
+    }
+
+    fun clearActionMessage() {
+        _actionMessage.value = null
+    }
+
     fun editTokenDraft(value: String) {
         _tokenDraft.value = value
         _tokenMessage.value = null

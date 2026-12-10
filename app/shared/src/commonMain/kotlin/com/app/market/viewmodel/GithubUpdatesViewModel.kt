@@ -9,6 +9,7 @@ import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.GithubUpdateRepository
+import com.app.market.domain.repository.InstalledPackagesRepository
 import com.app.market.platform.UiPlatform
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +30,7 @@ class GithubUpdatesViewModel(
     private val repo: GithubUpdateRepository,
     private val downloads: DownloadRepository,
     private val uiPlatform: UiPlatform,
+    private val installed: InstalledPackagesRepository,
 ) : ViewModel() {
 
     val tracked: StateFlow<List<GithubTrackedApp>> = repo.tracked
@@ -49,7 +51,11 @@ class GithubUpdatesViewModel(
         checkJob?.cancel()
         checkJob = viewModelScope.launch {
             _uiState.update { it.copy(loading = true, message = null) }
+            val versions = runCatching {
+                installed.installed().associate { it.packageName to it.versionName }
+            }.getOrDefault(emptyMap())
             val items = runCatching { repo.checkAll() }.getOrElse { emptyList() }
+                .map { item -> item.copy(installedVersion = versions[item.app.packageName].orEmpty()) }
             _uiState.value = GithubUiState(loading = false, items = items, checked = true)
         }
     }
@@ -79,9 +85,12 @@ class GithubUpdatesViewModel(
     }
 
     /** 把该 Release 里第一个 APK 交给下载器，下完自动装。 */
-    fun download(item: GithubUpdate) {
-        val asset = item.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
-        if (asset == null) {
+    fun download(item: GithubUpdate) = downloadAsset(item, null)
+
+    /** 指定资产下载；[asset] 为空时取第一个 apk。 */
+    fun downloadAsset(item: GithubUpdate, asset: com.app.market.domain.model.github.GithubAsset?) {
+        val picked = asset ?: item.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+        if (picked == null) {
             _uiState.update { it.copy(message = "这条 Release 没有 APK 资源") }
             return
         }
@@ -92,8 +101,8 @@ class GithubUpdatesViewModel(
                 displayName = item.app.label,
                 versionName = item.tag,
                 versionCode = 0L,
-                url = asset.url,
-                size = asset.size,
+                url = picked.url,
+                size = picked.size,
                 changeLog = item.notes,
             ),
         )
