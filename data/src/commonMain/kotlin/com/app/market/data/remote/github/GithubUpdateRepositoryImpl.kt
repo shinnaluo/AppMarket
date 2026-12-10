@@ -11,6 +11,8 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -42,6 +44,7 @@ import kotlinx.serialization.json.put
  * 优先稳定版，只有当用户为该仓库打开"偏好预发布"时才取 prerelease；没有任何非 draft 条目时
  * 回退到最新一条。资源过滤同 G-Update：arm64 存在时丢掉 armeabi/x86 分包。
  */
+@OptIn(ExperimentalTime::class)
 internal class GithubUpdateRepositoryImpl(
     private val client: HttpClient,
     private val preferences: PreferencesDataSource,
@@ -52,11 +55,19 @@ internal class GithubUpdateRepositoryImpl(
     private val _tracked = MutableStateFlow<List<GithubTrackedApp>>(emptyList())
     private val _token = MutableStateFlow("")
 
+    private val _lastCheckedAt = MutableStateFlow(0L)
+    override val lastCheckedAt: StateFlow<Long> = _lastCheckedAt.asStateFlow()
+
     override val tracked: StateFlow<List<GithubTrackedApp>> = _tracked.asStateFlow()
 
     init {
         scope.launch {
             preferences.observe(GithubPreferenceKeys.Token).collect { _token.value = it.orEmpty() }
+        }
+        scope.launch {
+            preferences.observe(GithubPreferenceKeys.LastCheck).collect {
+                _lastCheckedAt.value = it?.toLongOrNull() ?: 0L
+            }
         }
         scope.launch {
             preferences.observe(GithubPreferenceKeys.Tracked).collect { raw ->
@@ -108,6 +119,10 @@ internal class GithubUpdateRepositoryImpl(
                 }
             }
         }.awaitAll()
+    }
+
+    override suspend fun markChecked() {
+        preferences.put(GithubPreferenceKeys.LastCheck, Clock.System.now().toEpochMilliseconds().toString())
     }
 
     override fun parseRepoUrl(raw: String): Pair<String, String>? {

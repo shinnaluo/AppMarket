@@ -35,6 +35,8 @@ class GithubUpdatesViewModel(
 
     val tracked: StateFlow<List<GithubTrackedApp>> = repo.tracked
 
+    val lastCheckedAt: StateFlow<Long> = repo.lastCheckedAt
+
     val downloadStates: StateFlow<Map<String, DownloadState>> = downloads.states
 
     private val _uiState = MutableStateFlow(GithubUiState())
@@ -57,6 +59,7 @@ class GithubUpdatesViewModel(
             val items = runCatching { repo.checkAll() }.getOrElse { emptyList() }
                 .map { item -> item.copy(installedVersion = versions[item.app.packageName].orEmpty()) }
             _uiState.value = GithubUiState(loading = false, items = items, checked = true)
+            repo.markChecked()
         }
     }
 

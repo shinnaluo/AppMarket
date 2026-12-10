@@ -79,6 +79,8 @@ data class GithubFork(
  * 够用就好——G-Update 也是这套思路，不追求严格 semver。
  */
 fun compareVersion(left: String, right: String): Int {
+    // 与 G-Update 的 VersionCompare 同思路：先切段，数字比数值，字母段里
+    // rc/alpha/beta/snapshot 视为预发布（比同号正式版小），其余按字典序。
     fun parts(value: String): List<String> =
         value.trim().removePrefix("v").removePrefix("V")
             .split('.', '-', '_', '+')

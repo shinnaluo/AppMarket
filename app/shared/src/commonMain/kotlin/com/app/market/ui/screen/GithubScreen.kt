@@ -19,6 +19,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -48,6 +50,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 /**
  * 「软件」页，页内三级切换：应用更新（本地已装应用）/ GitHub 软件更新 / Fork 跟进。
  */
+@OptIn(ExperimentalTime::class)
 @Composable
 fun SoftwareTab(
     updatesViewModel: UpdatesViewModel,
@@ -163,6 +166,8 @@ private fun GithubUpdatesPane(
     var filter by remember { mutableIntStateOf(0) }
     var keyword by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var picking by remember { mutableStateOf<String?>(null) }
+    val lastCheckedAt by viewModel.lastCheckedAt.collectAsStateWithLifecycle()
 
     val total = state.items.size
     val updating = state.items.count { it.hasUpdate }
@@ -213,6 +218,15 @@ private fun GithubUpdatesPane(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
+                    Text(
+                        text = buildString {
+                            append(relativeTime(lastCheckedAt))
+                            append(" · ")
+                            append(if (state.loading) "检查中" else "空闲")
+                        },
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
                     if (total > 0) {
                         Text(
                             text = "有更新 $updating · 已最新 $latest · 失败 $failed",
@@ -319,7 +333,19 @@ private fun GithubUpdatesPane(
                     },
                     onOpen = viewModel::openUrl,
                     onRemove = viewModel::remove,
-                    onDownload = { viewModel.download(item) },
+                    picking = picking == item.app.key,
+                    onDownload = {
+                        val apks = item.assets.filter { it.name.endsWith(".apk", true) }
+                        if (apks.size > 1) {
+                            picking = if (picking == item.app.key) null else item.app.key
+                        } else {
+                            viewModel.download(item)
+                        }
+                    },
+                    onPick = { asset ->
+                        picking = null
+                        viewModel.downloadAsset(item, asset)
+                    },
                     onDownloadAsset = { asset -> viewModel.downloadAsset(item, asset) },
                     onIgnore = { viewModel.ignoreTag(item) },
                     onTogglePrerelease = { viewModel.setPreferPrerelease(item, !item.app.preferPrerelease) },
@@ -506,7 +532,9 @@ private fun GithubUpdateCard(
     item: GithubUpdate,
     downloadState: DownloadState?,
     expanded: Boolean,
+    picking: Boolean,
     onToggleExpand: () -> Unit,
+    onPick: (com.app.market.domain.model.github.GithubAsset) -> Unit,
     onOpen: (String) -> Unit,
     onRemove: (String) -> Unit,
     onDownload: () -> Unit,
@@ -578,6 +606,17 @@ private fun GithubUpdateCard(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             maxLines = 12,
                         )
+                    }
+                    if (picking) {
+                        Text(
+                            text = "选择要安装的 APK",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        item.assets.filter { it.name.endsWith(".apk", true) }.forEach { asset ->
+                            AssetRow(asset = asset, onDownload = { onPick(asset) }, onOpen = onOpen)
+                        }
                     }
                     if (item.assets.isNotEmpty()) {
                         Text(
@@ -824,5 +863,18 @@ fun GithubTokenPreference(viewModel: GithubForkViewModel) {
                 color = if (forkState.error != null) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
             )
         }
+    }
+}
+
+/** 「3 分钟前 / 7 小时前 / 2 天前」；从没检查过就说还没检查。 */
+private fun relativeTime(atMillis: Long): String {
+    if (atMillis <= 0L) return "还没检查过"
+    val diff = (Clock.System.now().toEpochMilliseconds() - atMillis).coerceAtLeast(0L)
+    val minutes = diff / 60_000
+    return when {
+        minutes < 1 -> "刚刚检查"
+        minutes < 60 -> "${minutes} 分钟前检查"
+        minutes < 60 * 24 -> "${minutes / 60} 小时前检查"
+        else -> "${minutes / (60 * 24)} 天前检查"
     }
 }

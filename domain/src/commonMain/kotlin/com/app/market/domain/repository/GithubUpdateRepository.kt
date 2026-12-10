@@ -25,6 +25,11 @@ interface GithubUpdateRepository {
     /** 逐个仓库取最新 release；单个失败只在该项上带 error，不影响其它项。 */
     suspend fun checkAll(): List<GithubUpdate>
 
+    /** 上一次检查完成的时间戳（毫秒），0 表示从没检查过。 */
+    val lastCheckedAt: StateFlow<Long>
+
+    suspend fun markChecked()
+
     /** 从仓库 URL 里拆 owner/repo，容错 "https://github.com/a/b"、"a/b"、".git" 后缀。 */
     fun parseRepoUrl(raw: String): Pair<String, String>?
 }
