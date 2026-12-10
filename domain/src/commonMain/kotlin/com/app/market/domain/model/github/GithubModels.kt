@@ -104,3 +104,17 @@ fun compareVersion(left: String, right: String): Int {
     }
     return 0
 }
+
+/** 发现页用的仓库摘要（搜索结果 / 我的星标）。 */
+data class GithubRepoSummary(
+    val owner: String,
+    val name: String,
+    val description: String = "",
+    val stars: Int = 0,
+    val language: String = "",
+    val updatedAt: String = "",
+    val archived: Boolean = false,
+) {
+    val fullName: String get() = "$owner/$name"
+    val repoUrl: String get() = "https://github.com/$owner/$name"
+}

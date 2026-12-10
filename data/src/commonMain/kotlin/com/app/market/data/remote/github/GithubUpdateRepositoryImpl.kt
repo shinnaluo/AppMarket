@@ -145,6 +145,44 @@ internal class GithubUpdateRepositoryImpl(
         preferences.put(GithubPreferenceKeys.MirrorPrefix, prefix.trim())
     }
 
+    override suspend fun searchRepos(query: String): Result<List<GithubRepoSummary>> = runCatching {
+        val q = query.trim()
+        if (q.isBlank()) return@runCatching emptyList()
+        val encoded = q.replace(" ", "+")
+        val url = "https://api.github.com/search/repositories?q=$encoded&per_page=30&sort=stars"
+        readRepos(requestGet(url)["items"] as? JsonArray ?: JsonArray(emptyList()))
+    }
+
+    override suspend fun starredRepos(): Result<List<GithubRepoSummary>> = runCatching {
+        if (_token.value.isBlank()) error("需要先在设置里填写 GitHub 令牌")
+        val url = "https://api.github.com/user/starred?per_page=50&sort=updated"
+        val response = client.get(url) {
+            header(HttpHeaders.Accept, "application/vnd.github+json")
+            header(HttpHeaders.UserAgent, "AppMarket")
+            header(HttpHeaders.Authorization, "Bearer ${_token.value}")
+            header("X-GitHub-Api-Version", "2022-11-28")
+        }
+        if (response.status.value !in 200..299) error(describeHttpError(response.status.value))
+        readRepos(json.parseToJsonElement(response.bodyAsText()).jsonArray)
+    }
+
+    private fun readRepos(array: JsonArray): List<GithubRepoSummary> = array.mapNotNull { element ->
+        val obj = element as? JsonObject ?: return@mapNotNull null
+        val ownerObj = obj["owner"] as? JsonObject
+        val owner = ownerObj?.optString("login").orEmpty()
+        val name = obj.optString("name")
+        if (owner.isBlank() || name.isBlank()) return@mapNotNull null
+        GithubRepoSummary(
+            owner = owner,
+            name = name,
+            description = obj.optString("description"),
+            stars = obj.optString("stargazers_count").toIntOrNull() ?: 0,
+            language = obj.optString("language"),
+            updatedAt = obj.optString("updated_at").take(10),
+            archived = obj.optString("archived").toBooleanStrictOrNull() ?: false,
+        )
+    }
+
     override suspend fun markChecked() {
         preferences.put(GithubPreferenceKeys.LastCheck, Clock.System.now().toEpochMilliseconds().toString())
     }
@@ -159,6 +197,25 @@ internal class GithubUpdateRepositoryImpl(
         val parts = cleaned.split('/').filter { it.isNotBlank() }
         if (parts.size < 2) return null
         return parts[0] to parts[1]
+    }
+
+    /** 带令牌的 GET，返回解析后的 JSON 对象；非 2xx 抛出 GitHub 原文。 */
+    private suspend fun requestGet(url: String): JsonObject {
+        val response = client.get(url) {
+            header(HttpHeaders.Accept, "application/vnd.github+json")
+            header(HttpHeaders.UserAgent, "AppMarket")
+            if (_token.value.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${_token.value}")
+            header("X-GitHub-Api-Version", "2022-11-28")
+        }
+        if (response.status.value !in 200..299) error(describeHttpError(response.status.value))
+        return json.parseToJsonElement(response.bodyAsText()).jsonObject
+    }
+
+    private fun describeHttpError(code: Int): String = when (code) {
+        401 -> "令牌无效（401）"
+        403 -> "接口额度用完或没有权限（403）"
+        404 -> "找不到仓库（404）"
+        else -> "请求失败（HTTP $code）"
     }
 
     private suspend fun fetchLatest(app: GithubTrackedApp): GithubUpdate {

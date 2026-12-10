@@ -9,6 +9,7 @@ import com.app.market.viewmodel.InstallerSettingsViewModel
 import com.app.market.viewmodel.ManualUpdateViewModel
 import com.app.market.viewmodel.SavedPackagesViewModel
 import com.app.market.viewmodel.ConfigBackupViewModel
+import com.app.market.viewmodel.GithubDiscoverViewModel
 import com.app.market.viewmodel.GithubForkViewModel
 import com.app.market.viewmodel.GithubUpdatesViewModel
 import com.app.market.viewmodel.SearchViewModel
@@ -26,6 +27,7 @@ val viewModelModule = module {
     viewModelOf(::SearchViewModel)
     viewModelOf(::GithubUpdatesViewModel)
     viewModelOf(::GithubForkViewModel)
+    viewModelOf(::GithubDiscoverViewModel)
     viewModelOf(::ConfigBackupViewModel)
     viewModelOf(::SavedPackagesViewModel)
     viewModelOf(::DownloadingAppsViewModel)

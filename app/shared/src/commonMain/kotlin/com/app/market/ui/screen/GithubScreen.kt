@@ -31,6 +31,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.github.GithubFork
+import com.app.market.viewmodel.GithubDiscoverViewModel
+import org.koin.compose.viewmodel.koinViewModel
 import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.ui.component.MainTabScaffold
@@ -87,6 +89,12 @@ fun SoftwareTab(
                         .clickable(interactionSource = null, indication = null) { githubViewModel.check() }
                         .padding(horizontal = 12.dp),
                 )
+                3 -> Text(
+                    text = "刷新",
+                    fontWeight = FontWeight.Bold,
+                    color = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
                 else -> Text(
                     text = if (forkState.loading) "检查中…" else "刷新",
                     fontWeight = FontWeight.Bold,
@@ -100,7 +108,7 @@ fun SoftwareTab(
     ) { topPadding, backdropModifier, scrollBehavior ->
         Column(Modifier.fillMaxSize().then(backdropModifier)) {
             SubTabRow(
-                labels = listOf("应用更新", "GitHub 软件更新", "Fork 跟进"),
+                labels = listOf("应用更新", "GitHub 软件更新", "Fork 跟进", "发现"),
                 selected = tab,
                 onSelect = { tab = it },
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = topPadding + 8.dp, bottom = 4.dp),
@@ -114,7 +122,8 @@ fun SoftwareTab(
                         embedded = true,
                     )
                     1 -> GithubUpdatesPane(githubViewModel, bottomPadding, scrollBehavior)
-                    else -> GithubForkPane(forkViewModel, bottomPadding, scrollBehavior)
+                    2 -> GithubForkPane(forkViewModel, bottomPadding, scrollBehavior)
+                    else -> GithubDiscoverPane(viewModel = koinViewModel(), bottomPadding = bottomPadding, scrollBehavior = scrollBehavior)
                 }
             }
         }
@@ -948,5 +957,103 @@ private fun relativeTime(atMillis: Long): String {
         minutes < 60 -> "${minutes} 分钟前检查"
         minutes < 60 * 24 -> "${minutes / 60} 小时前检查"
         else -> "${minutes / (60 * 24)} 天前检查"
+    }
+}
+
+/** 软件 · 发现：我的星标 + GitHub 仓库搜索，可一键加入更新跟踪。 */
+@Composable
+private fun GithubDiscoverPane(
+    viewModel: GithubDiscoverViewModel,
+    bottomPadding: Dp,
+    scrollBehavior: ScrollBehavior,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = bottomPadding + 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        scrollBehavior = scrollBehavior,
+    ) {
+        item {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip("我的星标", state.mode == 0) { viewModel.loadStarred() }
+                    FilterChip("搜索仓库", state.mode == 1) { viewModel.setMode(1) }
+                }
+                TextField(
+                    value = state.query,
+                    onValueChange = viewModel::setQuery,
+                    label = "搜仓库名、关键词，回车搜索",
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(
+                        text = if (state.loading) "加载中…" else "搜索",
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.clickable(enabled = !state.loading) { viewModel.search() },
+                    )
+                    Text(
+                        text = "刷新星标",
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.clickable(enabled = !state.loading) { viewModel.loadStarred() },
+                    )
+                }
+                state.message?.let {
+                    Text(
+                        text = it,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+        }
+        items(state.items, key = { it.fullName }) { repo ->
+            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(text = repo.fullName, style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
+                    if (repo.description.isNotBlank()) {
+                        Text(
+                            text = repo.description,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            maxLines = 2,
+                        )
+                    }
+                    Text(
+                        text = listOfNotNull(
+                            "★ ${repo.stars}",
+                            repo.language.takeIf { it.isNotBlank() },
+                            repo.updatedAt.takeIf { it.isNotBlank() }?.let { "更新 $it" },
+                            if (repo.archived) "已归档" else null,
+                        ).joinToString(" · "),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        Text(
+                            text = if (repo.fullName in state.tracked) "已跟踪" else "加入跟踪",
+                            style = MiuixTheme.textStyles.footnote1,
+                            fontWeight = FontWeight.Bold,
+                            color = if (repo.fullName in state.tracked) {
+                                MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            } else {
+                                MiuixTheme.colorScheme.primary
+                            },
+                            modifier = Modifier.clickable(enabled = repo.fullName !in state.tracked) {
+                                viewModel.track(repo)
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
