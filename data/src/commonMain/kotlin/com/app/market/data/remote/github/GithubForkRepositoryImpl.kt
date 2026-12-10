@@ -59,13 +59,21 @@ internal class GithubForkRepositoryImpl(
 
     override suspend fun forks(): Result<List<GithubFork>> = runCatching {
         if (_token.value.isBlank()) error("需要先填写 GitHub 令牌（至少 repo 权限）")
+        // 列表接口不返回 parent，只能按名字再取一次仓库详情拿到上游。
         val heads = getJsonArray("https://api.github.com/user/repos?per_page=100&affiliation=owner&sort=updated")
-            .mapNotNull { it as? JsonObject }
             .mapNotNull { it as? JsonObject }
             .filter { it.optBoolean("fork") }
             .take(20)
-            .mapNotNull { it.toForkHead() }
+            .mapNotNull { repo -> runCatching { forkHeadOf(repo) }.getOrNull() }
         heads.map { compare(it) }
+    }
+
+    private suspend fun forkHeadOf(repo: JsonObject): ForkHead? {
+        val owner = (repo["owner"] as? JsonObject)?.optString("login").orEmpty()
+        val name = repo.optString("name")
+        if (owner.isBlank() || name.isBlank()) return null
+        val detail = getJson("https://api.github.com/repos/$owner/$name")
+        return detail.toForkHead()
     }
 
     private fun JsonObject.toForkHead(): ForkHead? {

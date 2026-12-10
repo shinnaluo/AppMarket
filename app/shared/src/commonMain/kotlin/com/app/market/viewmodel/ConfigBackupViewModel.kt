@@ -70,6 +70,29 @@ class ConfigBackupViewModel(
         }
     }
 
+    /** 用户在系统文件选择器里挑了一份文件。 */
+    fun importText(name: String, text: String?) {
+        if (text == null) {
+            _uiState.value = ConfigBackupUiState(message = "读取文件失败或已取消")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = ConfigBackupUiState(busy = true, supported = platform.backupFileSupported)
+            val result = runCatching { repo.import(text) }.getOrElse {
+                _uiState.value = ConfigBackupUiState(message = "导入失败：${it.message}")
+                return@launch
+            }
+            val parts = buildList {
+                add("导入 $name")
+                add("跟踪 ${result.tracked} 条")
+                if (result.skipped > 0) add("跳过 ${result.skipped} 条")
+                if (result.settings > 0) add("设置 ${result.settings} 项")
+                if (result.token) add("含令牌")
+            }
+            _uiState.value = ConfigBackupUiState(message = parts.joinToString(" · "))
+        }
+    }
+
     fun clearMessage() {
         _uiState.value = _uiState.value.copy(message = null)
     }

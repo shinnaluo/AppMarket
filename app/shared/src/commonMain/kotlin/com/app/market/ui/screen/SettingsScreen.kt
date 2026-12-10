@@ -95,6 +95,7 @@ import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
 import com.app.market.ui.util.appSourceLabel
 import com.app.market.ui.screen.GithubTokenPreference
+import com.app.market.platform.rememberBackupFilePicker
 import com.app.market.viewmodel.ConfigBackupViewModel
 import com.app.market.viewmodel.GithubForkViewModel
 import com.app.market.viewmodel.InstallerSettingsViewModel
@@ -133,6 +134,9 @@ fun SettingsTab(
     val searchSources by updatesViewModel.searchSources.collectAsStateWithLifecycle()
     val searchSourceOrder by updatesViewModel.searchSourceOrder.collectAsStateWithLifecycle()
     val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
+    val pickBackup = rememberBackupFilePicker { picked ->
+        if (picked != null) backupViewModel.importText(picked.first, picked.second)
+    }
     val showAppComments by updatesViewModel.showAppComments.collectAsStateWithLifecycle()
     val showSameDeveloper by updatesViewModel.showSameDeveloper.collectAsStateWithLifecycle()
     val showPromotions by updatesViewModel.showPromotions.collectAsStateWithLifecycle()
@@ -362,6 +366,14 @@ fun SettingsTab(
                                 color = MiuixTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .clickable { backupViewModel.export(includeToken = true) }
+                                    .padding(vertical = 6.dp),
+                            )
+                            Text(
+                                text = "导入（选文件）",
+                                fontWeight = FontWeight.Bold,
+                                color = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clickable { pickBackup() }
                                     .padding(vertical = 6.dp),
                             )
                             Text(

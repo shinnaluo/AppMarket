@@ -69,12 +69,16 @@ internal class ConfigBackupRepositoryImpl(
         val root = runCatching { json.parseToJsonElement(text).jsonObject }
             .getOrElse { error("不是有效的 JSON 备份文件") }
 
-        val trackedObject = root["tracked"] as? JsonObject
+        val holder = (root["payload"] as? JsonObject) ?: root
+        val trackedObject = holder["tracked"] as? JsonObject
         val items: JsonArray = (trackedObject?.get("items") as? JsonArray)
             ?: (trackedObject?.get("trackedItems") as? JsonArray)
-            ?: (root["items"] as? JsonArray)
-            ?: (root["trackedItems"] as? JsonArray)
-            ?: error("文件里没有 items 字段，可能不是跟踪清单或备份")
+            ?: (holder["items"] as? JsonArray)
+            ?: (holder["trackedItems"] as? JsonArray)
+            ?: error(
+                "没找到 items 字段（format=${root.str("format").ifBlank { "空" }}）。" +
+                    "支持 gupdate.backup/v1、gupdate.github.tracked/v4 或裸数组清单。"
+            )
 
         var imported = 0
         var skipped = 0
