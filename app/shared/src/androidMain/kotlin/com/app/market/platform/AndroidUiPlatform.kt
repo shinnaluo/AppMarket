@@ -59,7 +59,7 @@ class AndroidUiPlatform(
         }.getOrDefault("")
 
     override fun scheduleBackgroundCheck(hours: Int) {
-        runCatching { GithubCheckWorker.schedule(context, hours) }
+        runCatching { GithubCheckAlarm.schedule(context, hours) }
     }
 
     /** 华为/荣耀、OPPO/realme/一加、vivo/iQOO 同厂归一。 */

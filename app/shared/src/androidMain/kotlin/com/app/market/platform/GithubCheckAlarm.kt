@@ -1,5 +1,6 @@
 package com.app.market.platform
 
+import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -8,52 +9,111 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.WorkerParameters
 import com.app.market.domain.repository.GithubForkRepository
 import com.app.market.domain.repository.GithubUpdateRepository
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.get
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
- * 后台定时检查 GitHub 软件更新与 fork 同步。
+ * 后台定时检查：用系统闹钟（AlarmManager）排，不引入 WorkManager。
  *
- * 对齐 G-Update 的 CheckService + GUpdateNotify / ForkNotify：
- * 先发一条低打扰的「检测中」进度通知，跑完把结果改写成可展开的清单，
- * 每条更新一行，并带「打开」「关闭」两个动作。
+ * 之前用 WorkManager 版本会导致启动即闪退（它自带 startup/room 初始化，和
+ * Compose Multiplatform 的 androidx 依赖叠在一起不稳），所以换成系统闹钟 +
+ * BroadcastReceiver 的方案：开机后由 BOOT_COMPLETED 重新排一次。
  */
-class GithubCheckWorker(
-    appContext: Context,
-    params: WorkerParameters,
-) : CoroutineWorker(appContext, params), KoinComponent {
+object GithubCheckAlarm {
+    private const val PREFS = "github_check"
+    private const val KEY_HOURS = "hours"
+    private const val REQUEST_CODE = 4210
+    const val ACTION_CHECK = "com.app.market.action.CHECK_GITHUB"
 
-    override suspend fun doWork(): Result = runCatching {
-        val context = applicationContext
+    fun schedule(context: Context, hours: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_HOURS, hours).apply()
+        if (hours <= 0) {
+            cancel(context)
+            return
+        }
+        val manager = context.getSystemService(AlarmManager::class.java) ?: return
+        val interval = hours * 60L * 60L * 1000L
+        runCatching {
+            manager.setInexactRepeating(
+                AlarmManager.RTC_WAKEUP,
+                System.currentTimeMillis() + interval,
+                interval,
+                pending(context),
+            )
+        }
+    }
+
+    fun cancel(context: Context) {
+        val manager = context.getSystemService(AlarmManager::class.java) ?: return
+        runCatching { manager.cancel(pending(context)) }
+    }
+
+    /** 开机后重新排：系统闹钟不会跨重启保留。 */
+    fun rescheduleFromPrefs(context: Context) {
+        val hours = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_HOURS, 0)
+        if (hours > 0) schedule(context, hours)
+    }
+
+    private fun pending(context: Context): PendingIntent {
+        val intent = Intent(context, GithubCheckReceiver::class.java).setAction(ACTION_CHECK)
+        return PendingIntent.getBroadcast(
+            context,
+            REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+}
+
+/** 闹钟到点 / 开机：跑一次检查，结果用通知呈现。 */
+class GithubCheckReceiver : BroadcastReceiver() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            -> {
+                GithubCheckAlarm.rescheduleFromPrefs(context)
+            }
+            GithubCheckAlarm.ACTION_CHECK -> {
+                val appContext = context.applicationContext
+                val pending = goAsync()
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    try {
+                        runCheck(appContext)
+                    } catch (_: Throwable) {
+                        // 后台任务失败不该影响系统，静默收尾
+                    } finally {
+                        pending.finish()
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun runCheck(context: Context) {
         NotificationChannels.ensure(context)
-        val repo = get<GithubUpdateRepository>()
-        showProgress(context, "GitHub 后台检测中…")
+        val repo = org.koin.core.context.GlobalContext.get().get<GithubUpdateRepository>()
+        showProgress(context)
         val items = repo.checkAll()
         repo.markChecked()
         val updates = items.filter { it.hasUpdate }.map { it.app.label.ifBlank { it.app.repo } }
-
-        val forked = runCatching {
-            val forks = get<GithubForkRepository>()
-            forks.forks().getOrDefault(emptyList()).filter { it.canFastForward }
+        val forks = runCatching {
+            org.koin.core.context.GlobalContext.get().get<GithubForkRepository>()
+                .forks().getOrDefault(emptyList())
+                .filter { it.canFastForward }
+                .map { "${it.owner}/${it.repo}" }
         }.getOrDefault(emptyList())
-
-        if (updates.isEmpty() && forked.isEmpty()) {
+        if (updates.isEmpty() && forks.isEmpty()) {
             NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
         } else {
-            notifyResult(context, updates, forked.map { "${it.owner}/${it.repo}" })
+            notifyResult(context, updates, forks)
         }
-        Result.success()
-    }.getOrElse {
-        NotificationManagerCompat.from(applicationContext).cancel(NOTIFICATION_ID)
-        Result.success()
     }
 
     private fun builder(context: Context): NotificationCompat.Builder =
@@ -62,13 +122,13 @@ class GithubCheckWorker(
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
 
-    private fun showProgress(context: Context, text: String) {
+    private fun showProgress(context: Context) {
         runCatching {
             NotificationManagerCompat.from(context).notify(
                 NOTIFICATION_ID,
                 builder(context)
                     .setContentTitle("GitHub 后台检测")
-                    .setContentText(text)
+                    .setContentText("正在检查已跟踪仓库…")
                     .setOngoing(true)
                     .setContentIntent(openIntent(context))
                     .build(),
@@ -76,11 +136,7 @@ class GithubCheckWorker(
         }
     }
 
-    private fun notifyResult(
-        context: Context,
-        updates: List<String>,
-        forks: List<String>,
-    ) {
+    private fun notifyResult(context: Context, updates: List<String>, forks: List<String>) {
         val lines = buildList {
             if (updates.isNotEmpty()) {
                 add("软件更新 ${updates.size} 个")
@@ -96,15 +152,10 @@ class GithubCheckWorker(
             updates.isNotEmpty() -> "${updates.size} 个仓库有新版本"
             else -> "${forks.size} 个 fork 可快进"
         }
-        val text = lines.firstOrNull() ?: ""
         val notification = builder(context)
             .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(
-                NotificationCompat.InboxStyle().also { style ->
-                    lines.take(9).forEach(style::addLine)
-                },
-            )
+            .setContentText(lines.firstOrNull().orEmpty())
+            .setStyle(NotificationCompat.InboxStyle().also { style -> lines.take(9).forEach(style::addLine) })
             .setContentIntent(openIntent(context))
             .addAction(0, "打开", openIntent(context))
             .addAction(0, "关闭", dismissIntent(context))
@@ -139,29 +190,15 @@ class GithubCheckWorker(
         const val EXTRA_OPEN_GITHUB = "com.app.market.extra.OPEN_GITHUB"
         const val NOTIFICATION_ID = 4201
         const val ACTION_DISMISS = "com.app.market.action.DISMISS_GITHUB_NOTIFY"
-        private const val WORK_NAME = "github-update-check"
-
-        /** hours <= 0 取消；否则按间隔排一条周期任务，已有任务直接替换 */
-        fun schedule(context: Context, hours: Int) {
-            val manager = WorkManager.getInstance(context)
-            if (hours <= 0) {
-                manager.cancelUniqueWork(WORK_NAME)
-                return
-            }
-            val request = PeriodicWorkRequestBuilder<GithubCheckWorker>(hours.toLong(), TimeUnit.HOURS)
-                .setInitialDelay(hours.toLong(), TimeUnit.HOURS)
-                .build()
-            manager.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
-        }
     }
 }
 
-/** 通知上的「关闭」按钮：直接撤掉这条通知，不拉起界面。 */
+/** 通知上的「关闭」按钮：直接撤掉这条通知。 */
 class GithubNotifyActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == GithubCheckWorker.ACTION_DISMISS) {
+        if (intent.action == GithubCheckReceiver.ACTION_DISMISS) {
             runCatching {
-                NotificationManagerCompat.from(context).cancel(GithubCheckWorker.NOTIFICATION_ID)
+                NotificationManagerCompat.from(context).cancel(GithubCheckReceiver.NOTIFICATION_ID)
             }
         }
     }
@@ -186,10 +223,7 @@ object NotificationChannels {
     }
 }
 
-/**
- * 通知点击要拉起主界面，但 shared 模块不认识 MainActivity（它在 app 模块里），
- * 由 app 模块在启动时注入一个工厂。
- */
+/** 通知点击要拉起主界面；shared 不认识 MainActivity，由 app 模块注入工厂。 */
 object LaunchAppIntent {
     var factory: ((Context) -> Intent)? = null
 

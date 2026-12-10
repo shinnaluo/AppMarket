@@ -56,7 +56,6 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.androidx.activity)
             implementation(libs.androidx.core.ktx)
-            implementation(libs.androidx.work.runtime)
         }
 
         desktopMain.dependencies {
