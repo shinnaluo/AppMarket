@@ -83,17 +83,30 @@ class GithubCheckReceiver : BroadcastReceiver() {
             GithubCheckAlarm.ACTION_CHECK -> {
                 val appContext = context.applicationContext
                 val pending = goAsync()
+                // 拿一把带超时的部分唤醒锁：接收器只保证被拉起，屏幕一灭网络仍会被挂起，
+                // 检测会停在半路（G-Update 的 CheckService 里对这一点有同样处理）。
+                val power = appContext.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+                val lock = runCatching {
+                    power?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "AppMarket:check")
+                        ?.apply { setReferenceCounted(false); acquire(WATCHDOG_MS) }
+                }.getOrNull()
                 CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                     try {
                         runCheck(appContext)
                     } catch (_: Throwable) {
                         // 后台任务失败不该影响系统，静默收尾
                     } finally {
+                        runCatching { if (lock?.isHeld == true) lock.release() }
                         pending.finish()
                     }
                 }
             }
         }
+    }
+
+    private companion object {
+        /** 单次后台检测的硬上限，超过就放弃并放锁。 */
+        const val WATCHDOG_MS = 6L * 60L * 1000L
     }
 
     private suspend fun runCheck(context: Context) {
