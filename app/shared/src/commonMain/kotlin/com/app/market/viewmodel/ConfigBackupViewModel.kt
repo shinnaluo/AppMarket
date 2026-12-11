@@ -1,5 +1,19 @@
 package com.app.market.viewmodel
 
+import com.app.market.resources.Res
+import org.jetbrains.compose.resources.getString
+import com.app.market.resources.backup_export_failed
+import com.app.market.resources.backup_export_no_write
+import com.app.market.resources.backup_exported_to
+import com.app.market.resources.backup_import_failed
+import com.app.market.resources.backup_not_found
+import com.app.market.resources.backup_part_imported
+import com.app.market.resources.backup_part_settings
+import com.app.market.resources.backup_part_skipped
+import com.app.market.resources.backup_part_token
+import com.app.market.resources.backup_part_tracked
+import com.app.market.resources.backup_read_failed
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.app.market.domain.repository.ConfigBackupRepository
@@ -32,15 +46,15 @@ class ConfigBackupViewModel(
         viewModelScope.launch {
             _uiState.value = ConfigBackupUiState(busy = true, supported = platform.backupFileSupported)
             val text = runCatching { repo.export(includeToken) }.getOrElse {
-                _uiState.value = ConfigBackupUiState(message = "导出失败：${it.message}")
+                _uiState.value = ConfigBackupUiState(message = getString(Res.string.backup_export_failed, it.message.orEmpty()))
                 return@launch
             }
             val fileName = "appmarket-backup-${stamp()}.json"
             val location = platform.exportBackupFile(fileName, text)
             _uiState.value = if (location == null) {
-                ConfigBackupUiState(message = "导出失败：无法写入文件")
+                ConfigBackupUiState(message = getString(Res.string.backup_export_no_write))
             } else {
-                ConfigBackupUiState(message = "已导出到 $location")
+                ConfigBackupUiState(message = getString(Res.string.backup_exported_to, location.orEmpty()))
             }
         }
     }
@@ -51,20 +65,20 @@ class ConfigBackupViewModel(
             _uiState.value = ConfigBackupUiState(busy = true, supported = platform.backupFileSupported)
             val file = platform.readLatestBackupFile()
             if (file == null) {
-                _uiState.value = ConfigBackupUiState(message = "没找到备份文件（下载/AppMarket 下应有一个 appmarket-backup-*.json）")
+                _uiState.value = ConfigBackupUiState(message = getString(Res.string.backup_not_found))
                 return@launch
             }
             val (name, text) = file
             val result = runCatching { repo.import(text) }.getOrElse {
-                _uiState.value = ConfigBackupUiState(message = "导入失败：${it.message}")
+                _uiState.value = ConfigBackupUiState(message = getString(Res.string.backup_import_failed, it.message.orEmpty()))
                 return@launch
             }
             val parts = buildList {
-                add("导入 $name")
-                add("跟踪 ${result.tracked} 条")
-                if (result.skipped > 0) add("跳过 ${result.skipped} 条")
-                if (result.settings > 0) add("设置 ${result.settings} 项")
-                if (result.token) add("含令牌")
+                add(getString(Res.string.backup_part_imported, name))
+                add(getString(Res.string.backup_part_tracked, result.tracked))
+                if (result.skipped > 0) add(getString(Res.string.backup_part_skipped, result.skipped))
+                if (result.settings > 0) add(getString(Res.string.backup_part_settings, result.settings))
+                if (result.token) add(getString(Res.string.backup_part_token))
             }
             _uiState.value = ConfigBackupUiState(message = parts.joinToString(" · "))
         }
@@ -73,21 +87,23 @@ class ConfigBackupViewModel(
     /** 用户在系统文件选择器里挑了一份文件。 */
     fun importText(name: String, text: String?) {
         if (text == null) {
-            _uiState.value = ConfigBackupUiState(message = "读取文件失败或已取消")
+            viewModelScope.launch {
+                _uiState.value = ConfigBackupUiState(message = getString(Res.string.backup_read_failed))
+            }
             return
         }
         viewModelScope.launch {
             _uiState.value = ConfigBackupUiState(busy = true, supported = platform.backupFileSupported)
             val result = runCatching { repo.import(text) }.getOrElse {
-                _uiState.value = ConfigBackupUiState(message = "导入失败：${it.message}")
+                _uiState.value = ConfigBackupUiState(message = getString(Res.string.backup_import_failed, it.message.orEmpty()))
                 return@launch
             }
             val parts = buildList {
-                add("导入 $name")
-                add("跟踪 ${result.tracked} 条")
-                if (result.skipped > 0) add("跳过 ${result.skipped} 条")
-                if (result.settings > 0) add("设置 ${result.settings} 项")
-                if (result.token) add("含令牌")
+                add(getString(Res.string.backup_part_imported, name))
+                add(getString(Res.string.backup_part_tracked, result.tracked))
+                if (result.skipped > 0) add(getString(Res.string.backup_part_skipped, result.skipped))
+                if (result.settings > 0) add(getString(Res.string.backup_part_settings, result.settings))
+                if (result.token) add(getString(Res.string.backup_part_token))
             }
             _uiState.value = ConfigBackupUiState(message = parts.joinToString(" · "))
         }

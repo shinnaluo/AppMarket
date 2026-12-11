@@ -1,5 +1,7 @@
 package com.app.market.viewmodel
 
+import com.app.market.resources.check_updates_failed
+
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -239,7 +241,7 @@ class UpdatesViewModel(
                         loading = false,
                         checkFailed = true,
                         appListPermissionRequired = false,
-                        errorMessage = e.message ?: "检查更新失败",
+                        errorMessage = e.message ?: getString(Res.string.check_updates_failed),
                     )
                 }
             }

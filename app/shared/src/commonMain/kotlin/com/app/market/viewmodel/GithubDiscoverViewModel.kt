@@ -1,5 +1,13 @@
 package com.app.market.viewmodel
 
+import com.app.market.resources.Res
+import org.jetbrains.compose.resources.getString
+import com.app.market.resources.github_need_keyword
+import com.app.market.resources.github_need_username
+import com.app.market.resources.github_search_no_result
+import com.app.market.resources.github_track_failed
+import com.app.market.resources.github_tracked_ok
+
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -176,7 +184,10 @@ class GithubDiscoverViewModel(
     fun loadUserStars(username: String) {
         val name = username.trim()
         if (name.isBlank()) {
-            _uiState.update { it.copy(mode = 2, message = "先填 GitHub 用户名") }
+            viewModelScope.launch {
+                val msg = getString(Res.string.github_need_username)
+                _uiState.update { it.copy(mode = 2, message = msg) }
+            }
             return
         }
         viewModelScope.launch {
@@ -217,7 +228,10 @@ class GithubDiscoverViewModel(
     fun search() {
         val q = _uiState.value.query.trim()
         if (q.isBlank()) {
-            _uiState.update { it.copy(mode = 1, message = "先输入仓库名或关键词") }
+            viewModelScope.launch {
+                val msg = getString(Res.string.github_need_keyword)
+                _uiState.update { it.copy(mode = 1, message = msg) }
+            }
             return
         }
         viewModelScope.launch {
@@ -231,7 +245,7 @@ class GithubDiscoverViewModel(
                     items = result.getOrDefault(emptyList()),
                     hasMore = result.getOrDefault(emptyList()).size >= 30,
                     message = result.exceptionOrNull()?.message
-                        ?: if (result.getOrDefault(emptyList()).isEmpty()) "没有搜到仓库" else null,
+                        ?: if (result.getOrDefault(emptyList()).isEmpty()) getString(Res.string.github_search_no_result) else null,
                 )
             }
         }
@@ -244,7 +258,11 @@ class GithubDiscoverViewModel(
             _uiState.update {
                 it.copy(
                     tracked = if (ok) it.tracked + item.fullName else it.tracked,
-                    message = if (ok) "已加入更新跟踪：${item.fullName}" else "加入跟踪失败",
+                    message = if (ok) {
+                        getString(Res.string.github_tracked_ok, item.fullName)
+                    } else {
+                        getString(Res.string.github_track_failed)
+                    },
                 )
             }
         }

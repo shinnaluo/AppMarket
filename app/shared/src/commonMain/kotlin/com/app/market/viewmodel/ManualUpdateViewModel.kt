@@ -1,5 +1,8 @@
 package com.app.market.viewmodel
 
+import com.app.market.resources.download_failed
+import com.app.market.resources.request_failed
+
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -89,7 +92,7 @@ class ManualUpdateViewModel(
                 _uiState.update {
                     it.copy(
                         loading = false,
-                        errorMessage = error.message ?: "请求失败",
+                        errorMessage = error.message ?: getString(Res.string.request_failed),
                         result = null,
                         noApk = false,
                         recognizedNoUpdate = false,
@@ -106,7 +109,7 @@ class ManualUpdateViewModel(
                 runCatchingCancellable {
                     sources.downloadUpdateMeta(app.source, app)
                 }.onSuccess { downloads.start(it) }.onFailure { error ->
-                    _uiState.update { it.copy(errorMessage = error.message ?: "下载失败") }
+                    _uiState.update { it.copy(errorMessage = error.message ?: getString(Res.string.download_failed)) }
                 }
             } finally {
                 pendingDownloads.remove(app.packageName)

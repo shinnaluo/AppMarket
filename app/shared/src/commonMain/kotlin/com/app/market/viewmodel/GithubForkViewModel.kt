@@ -1,5 +1,33 @@
 package com.app.market.viewmodel
 
+import com.app.market.resources.Res
+import org.jetbrains.compose.resources.getString
+import com.app.market.resources.fork_check_done
+import com.app.market.resources.fork_check_failed
+import com.app.market.resources.fork_check_title
+import com.app.market.resources.fork_comparing
+import com.app.market.resources.fork_ff_done
+import com.app.market.resources.fork_ff_failed
+import com.app.market.resources.fork_ff_none
+import com.app.market.resources.fork_ff_progress
+import com.app.market.resources.fork_ff_start
+import com.app.market.resources.fork_ff_summary
+import com.app.market.resources.fork_pack_result
+import com.app.market.resources.fork_pack_start
+import com.app.market.resources.fork_pack_still_running
+import com.app.market.resources.fork_pack_trigger_failed
+import com.app.market.resources.fork_pack_triggered
+import com.app.market.resources.fork_progress_prefix
+import com.app.market.resources.fork_retry_failed
+import com.app.market.resources.fork_retry_ok
+import com.app.market.resources.fork_retry_still_failed
+import com.app.market.resources.fork_summary_ff
+import com.app.market.resources.fork_summary_identical
+import com.app.market.resources.token_cleared
+import com.app.market.resources.token_empty
+import com.app.market.resources.token_save_failed
+import com.app.market.resources.token_saved_verifying
+
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -82,11 +110,11 @@ class GithubForkViewModel(
         val id = "${fork.owner}/${fork.repo}"
         viewModelScope.launch {
             _packing.value = _packing.value + id
-            _actionMessage.value = "正在触发 $id 的打包工作流…"
+            _actionMessage.value = getString(Res.string.fork_pack_start, id)
             val result = repo.triggerPackage(fork)
             _actionMessage.value = result.fold(
-                onSuccess = { "已触发 $id 打包，正在等运行结果" },
-                onFailure = { "触发 $id 打包失败：${it.message}" },
+                onSuccess = { getString(Res.string.fork_pack_triggered, id) },
+                onFailure = { getString(Res.string.fork_pack_trigger_failed, id, it.message.orEmpty()) },
             )
             if (result.isSuccess) {
                 for (round in 1..6) {
@@ -105,10 +133,12 @@ class GithubForkViewModel(
                     }
                     val status = refreshed.packStatus
                     if (status == "成功" || status == "失败") {
-                        _actionMessage.value = "$id 打包${status}"
+                        _actionMessage.value = getString(Res.string.fork_pack_result, id, status.orEmpty())
                         break
                     }
-                    if (round == 6) _actionMessage.value = "$id 还在打包，稍后可在 GitHub 查看"
+                    if (round == 6) {
+                        _actionMessage.value = getString(Res.string.fork_pack_still_running, id)
+                    }
                 }
             }
             _packing.value = _packing.value - id
@@ -132,16 +162,16 @@ class GithubForkViewModel(
         viewModelScope.launch {
             val id = "${fork.owner}/${fork.repo}"
             _forwarding.value = _forwarding.value + id
-            _actionMessage.value = "正在快进 $id…"
+            _actionMessage.value = getString(Res.string.fork_ff_start, id)
             val result = repo.fastForward(fork)
             _forwarding.value = _forwarding.value - id
             result.fold(
                 onSuccess = {
-                    _actionMessage.value = "已把 $id 快进到上游最新提交"
+                    _actionMessage.value = getString(Res.string.fork_ff_done, id)
                     markForwarded(fork)
                     scheduleRecheck()
                 },
-                onFailure = { _actionMessage.value = "快进 $id 失败：${it.message}" },
+                onFailure = { _actionMessage.value = getString(Res.string.fork_ff_failed, id, it.message.orEmpty()) },
             )
         }
     }
@@ -172,7 +202,10 @@ class GithubForkViewModel(
     fun fastForwardAll() {
         val targets = _uiState.value.forks.filter { it.canFastForward }
         if (targets.isEmpty()) {
-            _actionMessage.value = "没有可快进的 fork"
+            viewModelScope.launch {
+                val msg = getString(Res.string.fork_ff_none)
+                _actionMessage.value = msg
+            }
             return
         }
         viewModelScope.launch {
@@ -181,7 +214,7 @@ class GithubForkViewModel(
             for (fork in targets) {
                 val id = "${fork.owner}/${fork.repo}"
                 _forwarding.value = _forwarding.value + id
-                _actionMessage.value = "快进中 ${ok + failed + 1}/${targets.size}：$id"
+                _actionMessage.value = getString(Res.string.fork_ff_progress, ok + failed + 1, targets.size, id)
                 repo.fastForward(fork).fold(
                     onSuccess = {
                         ok++
@@ -191,7 +224,7 @@ class GithubForkViewModel(
                 )
                 _forwarding.value = _forwarding.value - id
             }
-            _actionMessage.value = "快进完成：成功 $ok，失败 $failed"
+            _actionMessage.value = getString(Res.string.fork_ff_summary, ok, failed)
             if (ok > 0) scheduleRecheck()
         }
     }
@@ -223,11 +256,11 @@ class GithubForkViewModel(
                 }
                 runCatching { repo.saveCachedForks(_uiState.value.forks) }
                 _actionMessage.value = if (refreshed.error == null) {
-                    "已重新对比 $id"
+                    getString(Res.string.fork_retry_ok, id)
                 } else {
-                    "重试仍失败：${refreshed.error}"
+                    getString(Res.string.fork_retry_still_failed, refreshed.error.orEmpty())
                 }
-            }.onFailure { _actionMessage.value = "重试 $id 失败：${it.message}" }
+            }.onFailure { _actionMessage.value = getString(Res.string.fork_retry_failed, id, it.message.orEmpty()) }
         }
     }
 
@@ -254,16 +287,20 @@ class GithubForkViewModel(
     fun saveToken(value: String) {
         val token = value.trim()
         if (token.isEmpty()) {
-            _tokenMessage.value = "令牌不能为空"
+            viewModelScope.launch {
+                val msg = getString(Res.string.token_empty)
+                _tokenMessage.value = msg
+            }
             return
         }
         viewModelScope.launch {
+            val savedMsg = getString(Res.string.token_saved_verifying)
             runCatching { repo.setToken(token) }
                 .onSuccess {
-                    _tokenMessage.value = "已保存，开始校验…"
+                    _tokenMessage.value = savedMsg
                     refresh()
                 }
-                .onFailure { _tokenMessage.value = "保存失败：${it.message}" }
+                .onFailure { _tokenMessage.value = getString(Res.string.token_save_failed, it.message.orEmpty()) }
         }
     }
 
@@ -271,7 +308,7 @@ class GithubForkViewModel(
         viewModelScope.launch {
             repo.setToken("")
             _tokenDraft.value = ""
-            _tokenMessage.value = "已清除本机令牌"
+            _tokenMessage.value = getString(Res.string.token_cleared)
         }
     }
 
@@ -280,11 +317,13 @@ class GithubForkViewModel(
         job?.cancel()
         job = viewModelScope.launch {
             _uiState.update { it.copy(loading = true, error = null) }
-            uiPlatform.showCheckProgress("Fork 检测中", "正在对比 fork 与上游…", 0, 0)
+            val checkTitle = getString(Res.string.fork_check_title)
+            val progressPrefix = getString(Res.string.fork_progress_prefix)
+            uiPlatform.showCheckProgress(checkTitle, getString(Res.string.fork_comparing), 0, 0)
             var reported = false
             try {
                 repo.forks { done, total ->
-                    uiPlatform.showCheckProgress("Fork 检测中", "已完成 $done/$total 个 fork", done, total)
+                    uiPlatform.showCheckProgress(checkTitle, "$progressPrefix $done/$total", done, total)
                 }
                     .onSuccess { forks ->
                         val sorted = forks.sortedForDisplay()
@@ -297,8 +336,12 @@ class GithubForkViewModel(
                         reported = true
                         val ahead = sorted.count { it.canFastForward }
                         uiPlatform.showCheckResult(
-                            "Fork 检测完成",
-                            if (ahead > 0) "全部 ${sorted.size} · $ahead 个可快进" else "全部 ${sorted.size} 都已一致",
+                            getString(Res.string.fork_check_done),
+                            if (ahead > 0) {
+                                getString(Res.string.fork_summary_ff, sorted.size, ahead)
+                            } else {
+                                getString(Res.string.fork_summary_identical, sorted.size)
+                            },
                             6,
                         )
                         // 列表里直接带上打包状态，不用再手动点「刷新打包状态」
@@ -309,7 +352,7 @@ class GithubForkViewModel(
                             loading = false,
                             forks = _uiState.value.forks,
                             checked = true,
-                            error = error.message ?: "检查失败",
+                            error = error.message ?: getString(Res.string.fork_check_failed),
                         )
                     }
             } finally {
