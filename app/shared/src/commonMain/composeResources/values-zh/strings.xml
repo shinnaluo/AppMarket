@@ -5,7 +5,6 @@
     <string name="nav_updates">更新</string>
     <string name="nav_software">软件</string>
     <string name="nav_search">搜索</string>
-    <string name="nav_settings">设置</string>
     <string name="nav_today">商店</string>
 
     <!-- Common -->
@@ -47,7 +46,6 @@
     <string name="reserve">预约</string>
 
     <!-- Updates -->
-    <string name="updates_title">应用更新</string>
     <string name="check_updates">检查更新</string>
     <string name="available_updates">可更新应用</string>
     <string name="num_updates_pending">%1$d 个应用待更新</string>
@@ -60,14 +58,11 @@
     <string name="app_list_permission_required">需要授予应用列表权限才能检查更新</string>
     <string name="app_list_permission_refresh_hint">如果你已经授予权限，可能需要下拉刷新以加载应用列表。</string>
     <string name="no_change_log">暂无更新日志</string>
-    <string name="expand_change_log">展开</string>
     <string name="version_transition_label">版本:</string>
     <string name="version_transition">%1$s → %2$s</string>
-    <string name="collapse_change_log">收起</string>
 
     <!-- Search -->
     <string name="search_hint">搜索应用</string>
-    <string name="search_button">搜索</string>
     <string name="no_results">未找到结果</string>
     <string name="search_failed">搜索失败</string>
     <string name="search_history">搜索历史</string>
@@ -75,7 +70,6 @@
 
     <!-- Settings -->
     <string name="settings">设置</string>
-    <string name="general">通用</string>
     <string name="theme">主题</string>
     <string name="theme_summary">外观与导航行为</string>
     <string name="theme_enable_blur">模糊</string>
@@ -203,7 +197,6 @@
     <string name="detail_failed">加载详情失败</string>
     <string name="preview">预览</string>
     <string name="video_play">播放视频</string>
-    <string name="video_pause">暂停</string>
     <string name="video_close">关闭</string>
     <string name="video_mute">静音</string>
     <string name="video_unmute">取消静音</string>
@@ -241,7 +234,6 @@
     <!-- About -->
     <string name="about">关于</string>
     <string name="about_summary">版本信息与项目地址</string>
-    <string name="about_title">关于</string>
     <string name="about_open_source_licenses">开放源代码许可</string>
 
     <!-- Update history -->
@@ -365,17 +357,17 @@
     <string name="fork_err_network">网络不可达</string>
     <string name="fork_err_other">对比失败</string>
     <string name="fork_err_network_line">网络不可达：%1$s（检查网络或代理后点「重试」）</string>
+    <string name="check_err_dns">解析不到 %1$s（DNS 没有解析出地址，检查网络或代理后点「重试」）</string>
+    <string name="check_err_connect">连不上 %1$s（网络通了但连接被拒，检查代理后点「重试」）</string>
+    <string name="check_err_timeout">请求超时（20 秒内没有响应，点「重试」再来一次）</string>
     <string name="fork_err_line">%1$s：%2$s</string>
     <string name="dl_update_short">更新</string>
     <string name="dl_install_full">下载并安装</string>
-    <string name="dl_downloading">下载中</string>
-    <string name="dl_paused_short">已暂停</string>
     <string name="dl_paused_full">已暂停 · 点我继续</string>
     <string name="dl_queued_short">等待</string>
     <string name="dl_queued_full">等待下载</string>
     <string name="dl_installing_short">安装中</string>
     <string name="dl_installing_full">安装中…</string>
-    <string name="dl_install">安装</string>
     <string name="dl_downloaded_full">已下载 · 点我安装</string>
     <string name="dl_failed_full">下载失败 · 重试</string>
     <string name="copy">复制</string>
@@ -391,7 +383,6 @@
     <string name="updates_search_hint">搜索应用名或包名</string>
 
     <!-- i18n batch 2.9.7 -->
-    <string name="settings_section_store">商店</string>
     <string name="settings_section_general">通用</string>
     <string name="config_backup">配置备份</string>
     <string name="config_backup_summary">导出跟踪清单和设置到「下载/AppMarket」，格式与 G-Update 备份互通。</string>

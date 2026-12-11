@@ -52,7 +52,7 @@ import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
 import com.app.market.resources.nav_software
 import com.app.market.resources.nav_search
-import com.app.market.resources.nav_settings
+import com.app.market.resources.settings
 import com.app.market.resources.nav_today
 import com.app.market.resources.nav_updates
 import com.app.market.ui.component.FloatingBottomBar
@@ -415,7 +415,7 @@ private val MainTab.labelRes
         MainTab.Today -> Res.string.nav_today
         MainTab.Software -> Res.string.nav_software
         MainTab.Search -> Res.string.nav_search
-        MainTab.Settings -> Res.string.nav_settings
+        MainTab.Settings -> Res.string.settings
     }
 
 @Composable

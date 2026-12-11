@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.app.market.resources.Res
 import com.app.market.resources.about_open_source_licenses
-import com.app.market.resources.about_title
+import com.app.market.resources.about
 import com.app.market.resources.app_name
 import com.app.market.resources.back
 import com.app.market.resources.ic_launcher
@@ -118,7 +118,7 @@ fun AboutScreen(
         topBar = {
             BlurredBar(backdrop = backdrop, blurActive = blurActive) {
                 SmallTopAppBar(
-                    title = stringResource(Res.string.about_title),
+                    title = stringResource(Res.string.about),
                     scrollBehavior = scrollBehavior,
                     color = if (blurActive || !collapsed) Color.Transparent else colorScheme.surface,
                     titleColor = colorScheme.onSurface.copy(

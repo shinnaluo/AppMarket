@@ -67,8 +67,8 @@ import com.app.market.resources.Res
 import com.app.market.resources.app_list_permission_refresh_hint
 import com.app.market.resources.app_list_permission_required
 import com.app.market.resources.back
-import com.app.market.resources.collapse_change_log
-import com.app.market.resources.expand_change_log
+import com.app.market.resources.collapse
+import com.app.market.resources.expand
 import com.app.market.resources.go_to_settings
 import com.app.market.resources.ignore_once
 import com.app.market.resources.ignore_permanent
@@ -82,7 +82,7 @@ import com.app.market.resources.num_updates_pending
 import com.app.market.resources.update
 import com.app.market.resources.update_all
 import com.app.market.resources.update_check_failed
-import com.app.market.resources.updates_title
+import com.app.market.resources.tab_app_updates
 import com.app.market.resources.version_transition
 import com.app.market.resources.version_transition_label
 import com.app.market.ui.component.AppActionButton
@@ -466,7 +466,7 @@ private fun UpdatesHeader(onBack: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = stringResource(Res.string.updates_title),
+                text = stringResource(Res.string.tab_app_updates),
                 color = MiuixTheme.colorScheme.onSurface,
                 style = MiuixTheme.textStyles.title1.copy(lineHeight = 40.sp),
             )
@@ -602,7 +602,7 @@ private fun UpdateItemRow(
                         ),
                     )
                     Text(
-                        text = stringResource(Res.string.expand_change_log),
+                        text = stringResource(Res.string.expand),
                         modifier = Modifier.background(MiuixTheme.colorScheme.surfaceContainer),
                         color = MiuixTheme.colorScheme.primary,
                         style = changeLogStyle,
@@ -638,7 +638,7 @@ private fun UpdateItemRow(
                     )
                 }
                 Text(
-                    text = stringResource(Res.string.collapse_change_log),
+                    text = stringResource(Res.string.collapse),
                     modifier = Modifier.clickable(interactionSource = null, indication = null) {
                         expanded = false
                     },

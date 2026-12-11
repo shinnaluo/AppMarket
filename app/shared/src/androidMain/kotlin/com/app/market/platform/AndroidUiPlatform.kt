@@ -16,6 +16,8 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.widget.Toast
 import com.app.market.domain.model.market.AppSource
+import com.app.market.ui.component.HintBus
+import com.app.market.ui.component.HintHostAttached
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -84,21 +86,24 @@ class AndroidUiPlatform(
         }
 
 
-    override fun showCheckProgress(title: String, text: String, done: Int, total: Int) {
+    override fun showCheckProgress(title: String, text: String, done: Int, total: Int, session: String) {
         // 检测一开始就把进程提到前台：用户随时可能切出去或锁屏，
         // 普通后台进程会被系统限网，DNS 一失败整页都是「网络不可达」
-        if (done <= 0) CheckForegroundService.start(context, title, text)
+        if (done <= 0) CheckForegroundService.start(context, session, title, text)
         runCatching { CheckProgressNotifier.progress(context, title, text, done, total) }
     }
 
-    override fun showCheckResult(title: String, text: String, autoHideSeconds: Int) {
-        CheckForegroundService.stop(context)
+    override fun showCheckResult(title: String, text: String, autoHideSeconds: Int, session: String) {
+        CheckForegroundService.stop(context, session)
         runCatching { CheckProgressNotifier.result(context, title, text, autoHideSeconds) }
     }
 
-    override fun clearCheckProgress() {
-        CheckForegroundService.stop(context)
-        runCatching { CheckProgressNotifier.cancel(context) }
+    override fun clearCheckProgress(session: String) {
+        CheckForegroundService.stop(context, session)
+        // 另一边还在检测就别撤进度通知，否则两个页面会互相把对方的提示抹掉
+        if (!CheckForegroundService.isRunningExcept(session)) {
+            runCatching { CheckProgressNotifier.cancel(context) }
+        }
     }
 
     override suspend fun readLastCrash(): String? = withContext(Dispatchers.IO) {
@@ -146,7 +151,11 @@ class AndroidUiPlatform(
     }
 
     override fun showToast(message: String) {
-        if (Looper.myLooper() == Looper.getMainLooper()) {
+        // 统一走应用内提示条（HintHost 在 App 根部渲染）：19 处 showToast 一次收口，
+        // 不再一半是系统 Toast、一半是浮层/对话框。没有宿主时退回系统 Toast 兜底。
+        if (HintHostAttached.attached) {
+            HintBus.show(message)
+        } else if (Looper.myLooper() == Looper.getMainLooper()) {
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         } else {
             Handler(Looper.getMainLooper()).post {

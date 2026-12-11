@@ -9,7 +9,7 @@ import com.app.market.resources.collapse
 import com.app.market.resources.config_backup
 import com.app.market.resources.config_backup_summary
 import com.app.market.resources.current_version
-import com.app.market.resources.dl_downloading
+import com.app.market.resources.downloading_short
 import com.app.market.resources.dl_install_full
 import com.app.market.resources.expand
 import com.app.market.resources.export_config
@@ -49,7 +49,7 @@ import com.app.market.resources.pref_wifi_only_summary
 import com.app.market.resources.pref_wifi_only_title
 import com.app.market.resources.processing
 import com.app.market.resources.settings_section_general
-import com.app.market.resources.settings_section_store
+import com.app.market.resources.nav_today
 import com.app.market.resources.tab_app_updates
 
 import androidx.compose.foundation.background
@@ -103,7 +103,6 @@ import com.app.market.resources.filter_quick_games_summary
 import com.app.market.resources.filter_reservation_apps
 import com.app.market.resources.filter_reservation_apps_summary
 import com.app.market.resources.focus_notification_optimization
-import com.app.market.resources.general
 import com.app.market.resources.home_page
 import com.app.market.resources.home_page_summary
 import com.app.market.resources.ignored_apps
@@ -117,8 +116,7 @@ import com.app.market.resources.installer_section_summary
 import com.app.market.resources.manual_update
 import com.app.market.resources.manual_update_summary
 import com.app.market.resources.nav_search
-import com.app.market.resources.nav_settings
-import com.app.market.resources.nav_today
+import com.app.market.resources.settings
 import com.app.market.resources.nav_updates
 import com.app.market.resources.remove_search_ads
 import com.app.market.resources.remove_search_ads_summary
@@ -217,7 +215,7 @@ fun SettingsTab(
             searchCapabilities.supportsComments ||
             searchCapabilities.supportsSameDeveloperApps
 
-    MainTabScaffold(title = stringResource(Res.string.nav_settings)) { topPadding, backdropModifier, scrollBehavior ->
+    MainTabScaffold(title = stringResource(Res.string.settings)) { topPadding, backdropModifier, scrollBehavior ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().then(backdropModifier).scrollEndHaptic().overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -226,7 +224,7 @@ fun SettingsTab(
                 bottom = bottomPadding + PageVerticalPadding,
             ),
         ) {
-            item { SectionTitle(text = stringResource(Res.string.settings_section_store)) }
+            item { SectionTitle(text = stringResource(Res.string.nav_today)) }
             item {
                 // 一个分类一整块卡，不再按功能切成好几张，滚动时不再出现断裂的圆角块
                 val updateSourceOptions = AppSource.entries.filter { it.capabilities.supportsUpdates }
@@ -566,7 +564,7 @@ private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUp
                 Text(
                     text = when {
                         downloadState?.phase == com.app.market.domain.model.download.DownloadPhase.DOWNLOADING ->
-                            stringResource(Res.string.dl_downloading) + " ${downloadState?.progress ?: 0}%"
+                            stringResource(Res.string.downloading_short) + " ${downloadState?.progress ?: 0}%"
                         else -> stringResource(Res.string.dl_install_full) + " ${item.tag}"
                     },
                     style = MiuixTheme.textStyles.footnote1,

@@ -54,8 +54,8 @@ import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.domain.model.market.isDownloadBlocked
 import com.app.market.resources.Res
-import com.app.market.resources.collapse_change_log
-import com.app.market.resources.expand_change_log
+import com.app.market.resources.collapse
+import com.app.market.resources.expand
 import com.app.market.resources.ignore_once
 import com.app.market.resources.ignore_permanent
 import com.app.market.resources.no_change_log
@@ -486,8 +486,8 @@ private fun UpdateChangeLogText(
     val style = MiuixTheme.textStyles.body2
     val bodyColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val actionColor = MiuixTheme.colorScheme.primary
-    val expandText = stringResource(Res.string.expand_change_log)
-    val collapseText = stringResource(Res.string.collapse_change_log)
+    val expandText = stringResource(Res.string.expand)
+    val collapseText = stringResource(Res.string.collapse)
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val widthPx = with(LocalDensity.current) { maxWidth.roundToPx() }

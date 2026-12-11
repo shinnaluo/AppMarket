@@ -38,12 +38,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.update.UpdateHistoryEntry
 import com.app.market.resources.Res
 import com.app.market.resources.cancel
-import com.app.market.resources.collapse_change_log
+import com.app.market.resources.collapse
 import com.app.market.resources.confirm
 import com.app.market.resources.date_full
 import com.app.market.resources.date_today
 import com.app.market.resources.date_yesterday
-import com.app.market.resources.expand_change_log
+import com.app.market.resources.expand
 import com.app.market.resources.no_update_history
 import com.app.market.resources.update_history
 import com.app.market.resources.update_history_clear
@@ -286,7 +286,7 @@ private fun HistoryRow(
                             ),
                         )
                         Text(
-                            text = stringResource(Res.string.expand_change_log),
+                            text = stringResource(Res.string.expand),
                             modifier = Modifier.background(MiuixTheme.colorScheme.surfaceContainer),
                             color = MiuixTheme.colorScheme.primary,
                             style = changeLogStyle,
@@ -296,7 +296,7 @@ private fun HistoryRow(
             }
             if (expanded) {
                 Text(
-                    text = stringResource(Res.string.collapse_change_log),
+                    text = stringResource(Res.string.collapse),
                     modifier = Modifier
                         .align(Alignment.End)
                         .clickable(interactionSource = null, indication = null) {

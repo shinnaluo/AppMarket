@@ -6,7 +6,6 @@
     <string name="nav_updates">Updates</string>
     <string name="nav_software">Software</string>
     <string name="nav_search">Search</string>
-    <string name="nav_settings">Settings</string>
 
     <!-- Common -->
     <string name="back">Back</string>
@@ -46,7 +45,6 @@
     <string name="reserve">Pre-order</string>
 
     <!-- Updates -->
-    <string name="updates_title">App updates</string>
     <string name="check_updates">Check updates</string>
     <string name="available_updates">Available updates</string>
     <string name="num_updates_pending">%1$d updates pending</string>
@@ -59,14 +57,11 @@
     <string name="app_list_permission_required">App list access is required to check for updates</string>
     <string name="app_list_permission_refresh_hint">If permission has already been granted, pull down to refresh and load the app list.</string>
     <string name="no_change_log">No changelog provided</string>
-    <string name="expand_change_log">Expand</string>
     <string name="version_transition_label">Version:</string>
     <string name="version_transition">%1$s → %2$s</string>
-    <string name="collapse_change_log">Collapse</string>
 
     <!-- Search -->
     <string name="search_hint">Search apps</string>
-    <string name="search_button">Search</string>
     <string name="no_results">No results</string>
     <string name="search_failed">Search failed</string>
     <string name="search_history">Search history</string>
@@ -74,7 +69,6 @@
 
     <!-- Settings -->
     <string name="settings">Settings</string>
-    <string name="general">General</string>
     <string name="theme">Theme</string>
     <string name="theme_summary">Appearance and navigation behavior</string>
     <string name="theme_enable_blur">Blur</string>
@@ -202,7 +196,6 @@
     <string name="detail_failed">Failed to load detail</string>
     <string name="preview">Preview</string>
     <string name="video_play">Play video</string>
-    <string name="video_pause">Pause</string>
     <string name="video_close">Close</string>
     <string name="video_mute">Mute</string>
     <string name="video_unmute">Unmute</string>
@@ -240,7 +233,6 @@
     <!-- About -->
     <string name="about">About</string>
     <string name="about_summary">Version info and project link</string>
-    <string name="about_title">About</string>
     <string name="about_open_source_licenses">Open source licenses</string>
 
     <!-- Update history -->
@@ -364,17 +356,17 @@
     <string name="fork_err_network">Network unreachable</string>
     <string name="fork_err_other">Compare failed</string>
     <string name="fork_err_network_line">Network unreachable: %1$s</string>
+    <string name="check_err_dns">Cannot resolve %1$s (DNS lookup failed — check network or proxy, then retry)</string>
+    <string name="check_err_connect">Cannot reach %1$s (connection refused — check proxy, then retry)</string>
+    <string name="check_err_timeout">Request timed out (no response in 20 seconds — tap Retry)</string>
     <string name="fork_err_line">%1$s: %2$s</string>
     <string name="dl_update_short">Update</string>
     <string name="dl_install_full">Download &amp; install</string>
-    <string name="dl_downloading">Downloading</string>
-    <string name="dl_paused_short">Paused</string>
     <string name="dl_paused_full">Paused · tap to resume</string>
     <string name="dl_queued_short">Queued</string>
     <string name="dl_queued_full">Waiting to download</string>
     <string name="dl_installing_short">Installing</string>
     <string name="dl_installing_full">Installing…</string>
-    <string name="dl_install">Install</string>
     <string name="dl_downloaded_full">Downloaded · tap to install</string>
     <string name="dl_failed_full">Download failed · retry</string>
     <string name="copy">Copy</string>
@@ -390,7 +382,6 @@
     <string name="updates_search_hint">Search app name or package</string>
 
     <!-- i18n batch 2.9.7 -->
-    <string name="settings_section_store">Store</string>
     <string name="settings_section_general">General</string>
     <string name="config_backup">Config backup</string>
     <string name="config_backup_summary">Exports tracked repos and settings to Downloads/AppMarket; the format is compatible with G-Update backups.</string>

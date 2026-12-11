@@ -76,11 +76,11 @@ interface UiPlatform {
      * 检测进度常驻通知（HyperOS 上会以胶囊 / 超级岛形式挂在状态栏）。
      * [total] 为 0 表示还不知道总数，走不确定进度。
      */
-    fun showCheckProgress(title: String, text: String, done: Int = 0, total: Int = 0) {}
+    fun showCheckProgress(title: String, text: String, done: Int = 0, total: Int = 0, session: String = "default") {}
 
     /** 检测结束：更新成结果通知（[updates] 个可更新 / [forks] 个可快进）。 */
-    fun showCheckResult(title: String, text: String, autoHideSeconds: Int = 3) {}
+    fun showCheckResult(title: String, text: String, autoHideSeconds: Int = 3, session: String = "default") {}
 
     /** 收掉进度通知（没有结果可报时用）。 */
-    fun clearCheckProgress() {}
+    fun clearCheckProgress(session: String = "default") {}
 }

@@ -4,14 +4,14 @@ import com.app.market.resources.Res
 import org.jetbrains.compose.resources.stringResource
 import com.app.market.resources.copy
 import com.app.market.resources.dl_downloaded_full
-import com.app.market.resources.dl_downloading
+import com.app.market.resources.downloading_short
 import com.app.market.resources.dl_failed_full
-import com.app.market.resources.dl_install
+import com.app.market.resources.install
 import com.app.market.resources.dl_install_full
 import com.app.market.resources.dl_installing_full
 import com.app.market.resources.dl_installing_short
 import com.app.market.resources.dl_paused_full
-import com.app.market.resources.dl_paused_short
+import com.app.market.resources.download_paused
 import com.app.market.resources.dl_queued_full
 import com.app.market.resources.dl_queued_short
 import com.app.market.resources.dl_update_short
@@ -96,12 +96,12 @@ internal fun downloadLabel(state: DownloadState?, compact: Boolean = false): Str
     state == null -> if (compact) stringResource(Res.string.dl_update_short) else stringResource(Res.string.dl_install_full)
     state.phase == DownloadPhase.DOWNLOADING -> {
         val pct = state.progress ?: 0
-        if (compact) "$pct%" else stringResource(Res.string.dl_downloading) + " $pct%"
+        if (compact) "$pct%" else stringResource(Res.string.downloading_short) + " $pct%"
     }
-    state.phase == DownloadPhase.PAUSED -> if (compact) stringResource(Res.string.dl_paused_short) else stringResource(Res.string.dl_paused_full)
+    state.phase == DownloadPhase.PAUSED -> if (compact) stringResource(Res.string.download_paused) else stringResource(Res.string.dl_paused_full)
     state.phase == DownloadPhase.QUEUED -> if (compact) stringResource(Res.string.dl_queued_short) else stringResource(Res.string.dl_queued_full)
     state.phase == DownloadPhase.INSTALLING -> if (compact) stringResource(Res.string.dl_installing_short) else stringResource(Res.string.dl_installing_full)
-    state.phase == DownloadPhase.DOWNLOADED -> if (compact) stringResource(Res.string.dl_install) else stringResource(Res.string.dl_downloaded_full)
+    state.phase == DownloadPhase.DOWNLOADED -> if (compact) stringResource(Res.string.install) else stringResource(Res.string.dl_downloaded_full)
     state.phase == DownloadPhase.FAILED -> if (compact) stringResource(Res.string.retry) else stringResource(Res.string.dl_failed_full)
     else -> if (compact) stringResource(Res.string.dl_update_short) else stringResource(Res.string.dl_install_full)
 }

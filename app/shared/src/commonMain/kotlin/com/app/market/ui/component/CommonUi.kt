@@ -124,3 +124,22 @@ fun PrimaryPillButton(
         colors = ButtonDefaults.buttonColorsPrimary(),
     )
 }
+/**
+ * 统一错误行：整宽、红色 footnote1、左右 20dp。
+ *
+ * 以前 Fork 卡是「红字 + 下面四个按钮」、GitHub 卡是另一套字号缩进、
+ * 设置页校验结果又是蓝字，同一类失败在三个页面三种长相。
+ * 现在所有「这句操作失败了」都走这里，颜色也只认主题的 error。
+ */
+@Composable
+fun ErrorLine(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = MiuixTheme.textStyles.footnote1,
+        color = MiuixTheme.colorScheme.error,
+        modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
+    )
+}

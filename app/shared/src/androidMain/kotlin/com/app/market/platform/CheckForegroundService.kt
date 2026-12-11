@@ -30,6 +30,12 @@ class CheckForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // 一次检测 = 一个会话。多个检测可能同时在跑（比如「应用更新」与「Fork 跟进」），
+        // 只有全部会话都结束，服务才真正退出；否则先结束的那个会把还在跑的另一个一起停掉，
+        // 进程瞬间退回 cached，DNS 又开始解析失败——正是「切后台就红一片」的复现路径。
+        intent?.getStringExtra(EXTRA_SESSION)?.takeIf { it.isNotBlank() }?.let { session ->
+            synchronized(sessions) { sessions += session }
+        }
         val title = intent?.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "GitHub" }
         val text = intent?.getStringExtra(EXTRA_TEXT).orEmpty()
         val notification = CheckProgressNotifier.busy(this, title, text)
@@ -64,6 +70,7 @@ class CheckForegroundService : Service() {
         }
         // 合规通知跟着服务一起消失，进度/结果那条不受影响
         CheckProgressNotifier.cancelBusy(this)
+        synchronized(sessions) { sessions.clear() }
         super.onDestroy()
     }
 
@@ -86,14 +93,20 @@ class CheckForegroundService : Service() {
     companion object {
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_TEXT = "text"
+        private const val EXTRA_SESSION = "session"
 
         /** 对齐 G-Update 的 8 分钟看门狗。 */
         private const val WATCHDOG_MS = 8L * 60L * 1000L
 
+        /** 正在跑的检测会话（更新页 / Fork 页 / 定时检查各算一个）。 */
+        private val sessions = mutableSetOf<String>()
+
         /** 开始/更新一轮检测：应用在前台时由用户操作触发，符合前台服务的启动限制。 */
-        fun start(context: Context, title: String, text: String) {
+        fun start(context: Context, session: String, title: String, text: String) {
+            synchronized(sessions) { sessions += session }
             runCatching {
                 val intent = Intent(context, CheckForegroundService::class.java)
+                    .putExtra(EXTRA_SESSION, session)
                     .putExtra(EXTRA_TITLE, title)
                     .putExtra(EXTRA_TEXT, text)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -104,8 +117,16 @@ class CheckForegroundService : Service() {
             }
         }
 
-        fun stop(context: Context) {
-            runCatching { context.stopService(Intent(context, CheckForegroundService::class.java)) }
+        /** 结束一个会话：还有别的检测在跑就不停服务，只是把这一路摘掉。 */
+        fun stop(context: Context, session: String) {
+            val idle = synchronized(sessions) {
+                sessions -= session
+                sessions.isEmpty()
+            }
+            if (idle) runCatching { context.stopService(Intent(context, CheckForegroundService::class.java)) }
         }
+
+        /** 除了 [session] 之外还有没有别的检测在跑：用来决定要不要撤掉进度通知。 */
+        fun isRunningExcept(session: String): Boolean = synchronized(sessions) { sessions.any { it != session } }
     }
 }

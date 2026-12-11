@@ -348,11 +348,11 @@ class GithubForkViewModel(
             _uiState.update { it.copy(loading = true, error = null) }
             val checkTitle = getString(Res.string.fork_check_title)
             val progressPrefix = getString(Res.string.fork_progress_prefix)
-            uiPlatform.showCheckProgress(checkTitle, getString(Res.string.fork_comparing), 0, 0)
+            uiPlatform.showCheckProgress(checkTitle, getString(Res.string.fork_comparing), 0, 0, SESSION)
             var reported = false
             try {
                 repo.forks { done, total ->
-                    uiPlatform.showCheckProgress(checkTitle, "$progressPrefix $done/$total", done, total)
+                    uiPlatform.showCheckProgress(checkTitle, "$progressPrefix $done/$total", done, total, SESSION)
                 }
                     .onSuccess { forks ->
                         val sorted = forks.sortedForDisplay()
@@ -372,6 +372,7 @@ class GithubForkViewModel(
                                 getString(Res.string.fork_summary_identical, sorted.size)
                             },
                             6,
+                            SESSION,
                         )
                         // 列表里直接带上打包状态，不用再手动点「刷新打包状态」
                         if (sorted.isNotEmpty()) refreshPackages()
@@ -386,13 +387,26 @@ class GithubForkViewModel(
                     }
             } finally {
                 _uiState.update { it.copy(loading = false) }
-                if (!reported) uiPlatform.clearCheckProgress()
+                if (!reported) uiPlatform.clearCheckProgress(SESSION)
             }
         }
     }
 
+    /** 用户中途取消：停掉这一轮，进度通知立刻收掉，列表保持上一次结果。 */
+    fun cancelCheck() {
+        job?.cancel()
+        job = null
+        _uiState.update { it.copy(loading = false) }
+        uiPlatform.clearCheckProgress(SESSION)
+    }
+
     fun openUrl(url: String) {
         uiPlatform.openUrl(url)
+    }
+
+    private companion object {
+        /** 检测会话名：前台服务按会话计数，两个页面同时检测不会互相停掉对方。 */
+        const val SESSION = "github-fork"
     }
 
     /**

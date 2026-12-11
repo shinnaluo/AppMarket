@@ -2,6 +2,7 @@ package com.app.market.data.remote.github
 
 import com.app.market.data.local.PreferencesDataSource
 import com.app.market.data.local.preferences.GithubPreferenceKeys
+import com.app.market.domain.model.github.CheckFailure
 import com.app.market.domain.model.github.PackStatus
 import com.app.market.domain.model.github.GithubFork
 import com.app.market.domain.repository.GithubForkRepository
@@ -65,6 +66,13 @@ internal class GithubForkRepositoryImpl(
 
     private val _token = MutableStateFlow("")
     override val token: StateFlow<String> = _token.asStateFlow()
+
+    /** 带 HTTP 状态码的失败：由 [describeFailure] 归类，不让界面去猜字符串。 */
+    private class GithubHttpFailure(
+        val status: Int,
+        val rateLimited: Boolean,
+        override val message: String,
+    ) : Exception(message)
 
     init {
         scope.launch {
@@ -171,7 +179,7 @@ internal class GithubForkRepositoryImpl(
             parentBranch = fork.parentBranch,
         )
         withTimeoutOrNull(20_000) { compare(head) }
-            ?: fork.copy(error = "对比超时")
+            ?: fork.copy(error = CheckFailure.format(CheckFailure.TIMEOUT, ""))
     }
 
     override suspend fun saveCachedForks(forks: List<GithubFork>) {
@@ -268,23 +276,32 @@ internal class GithubForkRepositoryImpl(
         var cause: Throwable? = error
         var depth = 0
         while (cause != null && depth < 8) {
+            if (cause is GithubHttpFailure) {
+                val kind = when {
+                    cause.status == 401 -> CheckFailure.AUTH
+                    cause.status == 403 && cause.rateLimited -> CheckFailure.RATE_LIMIT
+                    cause.status == 404 -> CheckFailure.NOT_FOUND
+                    else -> CheckFailure.UNKNOWN
+                }
+                return CheckFailure.format(kind, cause.message.orEmpty())
+            }
             when (cause::class.simpleName) {
                 "UnknownHostException", "UnresolvedAddressException" ->
-                    return "解析不到 api.github.com"
+                    return CheckFailure.format(CheckFailure.DNS, "api.github.com")
                 "ConnectException", "ConnectTimeoutException", "NoRouteToHostException" ->
-                    return "连不上 api.github.com"
+                    return CheckFailure.format(CheckFailure.CONNECT, "api.github.com")
                 "SocketTimeoutException", "HttpRequestTimeoutException", "TimeoutCancellationException" ->
-                    return "请求超时"
+                    return CheckFailure.format(CheckFailure.TIMEOUT, "")
             }
             cause = cause.cause
             depth++
         }
-        return error.message?.take(120)?.takeIf { it.isNotBlank() } ?: "对比失败"
+        return CheckFailure.format(CheckFailure.UNKNOWN, error.message?.take(120).orEmpty())
     }
 
     /** 这批里有没有因为「根本没网」而失败的：有的话值得再跑一轮。 */
     private fun GithubFork.looksLikeNetworkFailure(): Boolean =
-        error?.let { it.contains("解析不到") || it.contains("连不上") || it.contains("超时") } == true
+        error?.let { CheckFailure.isNetwork(it) } == true
 
     /**
      * 快进：和 G-Update 一样，把 fork 的分支指针直接挪到上游最新提交，
@@ -451,14 +468,20 @@ internal class GithubForkRepositoryImpl(
             val detail = runCatching {
                 (json.parseToJsonElement(text).jsonObject["message"] as? JsonPrimitive)?.content
             }.getOrNull()
-            error(
-                when (status) {
+            // 403 有两种：真限流（配额用尽）和权限不够。用 GitHub 自己给的表头区分，
+            // 不再靠中文文案里有没有「限流」两个字去猜。
+            val rateLimited = status == 403 &&
+                response.headers["X-RateLimit-Remaining"]?.trim() == "0"
+            throw GithubHttpFailure(
+                status = status,
+                rateLimited = rateLimited,
+                message = when (status) {
                     401 -> "令牌无效或已过期"
                     403 -> detail?.takeIf { it.isNotBlank() }?.let { "GitHub 拒绝：$it" }
                         ?: "GitHub 接口限流，稍后再试"
                     404 -> "找不到资源（可能没有该仓库权限，或 Fork 已删除）"
                     else -> "HTTP $status" + (detail?.let { " · $it" } ?: "")
-                }
+                },
             )
         }
         return text

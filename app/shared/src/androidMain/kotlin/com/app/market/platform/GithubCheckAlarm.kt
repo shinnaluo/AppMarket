@@ -88,12 +88,17 @@ class GithubCheckReceiver : BroadcastReceiver() {
                     power?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "AppMarket:check")
                         ?.apply { setReferenceCounted(false); acquire(WATCHDOG_MS) }
                 }.getOrNull()
+                // 和前台检测走同一套前台服务：唤醒锁只保证 CPU 不睡，
+                // 进程仍算 cached，系统照样会掐网。被系统拒（Android 12+ 部分机型不允许
+                // 从闹钟广播起前台服务）时退回只靠唤醒锁，并在结果通知里提示放开后台运行。
+                CheckForegroundService.start(appContext, SESSION, "GitHub 检测中", "后台定时检测")
                 CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                     try {
                         runCheck(appContext)
                     } catch (_: Throwable) {
                         // 后台任务失败不该影响系统，静默收尾
                     } finally {
+                        CheckForegroundService.stop(appContext, SESSION)
                         runCatching { if (lock?.isHeld == true) lock.release() }
                         pending.finish()
                     }
@@ -112,13 +117,16 @@ class GithubCheckReceiver : BroadcastReceiver() {
                 .xiaomiIslandOptimizationEnabled()
         }.getOrDefault(false)
         CheckProgressNotifier.setLiveUpdateEnabled(island)
-        CheckProgressNotifier.progress(
-            context,
-            "GitHub 检测中",
-            "后台检测，共 $trackedCount 项",
-            0,
-            trackedCount,
-        )
+        // 用户正在页面上手动检测时，别用后台这条进度把人家那条盖掉（同一个通知 id）
+        if (!CheckForegroundService.isRunningExcept(SESSION)) {
+            CheckProgressNotifier.progress(
+                context,
+                "GitHub 检测中",
+                "后台检测，共 $trackedCount 项",
+                0,
+                trackedCount,
+            )
+        }
         val items = repo.checkAll()
         repo.markChecked()
         val updates = items.filter { it.hasUpdate }.map { it.app.label.ifBlank { it.app.repo } }
@@ -147,6 +155,9 @@ class GithubCheckReceiver : BroadcastReceiver() {
     companion object {
         /** 点通知要带着这个标记打开 GitHub 页。 */
         const val EXTRA_OPEN_GITHUB = "com.app.market.extra.OPEN_GITHUB"
+
+        /** 定时检测的会话名：与手动检测分开计数，互不干扰。 */
+        private const val SESSION = "alarm"
     }
 }
 

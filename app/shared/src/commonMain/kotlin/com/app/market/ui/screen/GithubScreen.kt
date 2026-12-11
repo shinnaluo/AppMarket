@@ -125,6 +125,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.app.market.ui.util.relativeCheckedAt
 import com.app.market.ui.component.PrimaryPillButton
 import com.app.market.ui.component.EmptyHint
+import com.app.market.ui.component.ErrorLine
 import com.app.market.ui.component.AppCompactButton
 import com.app.market.ui.component.AppQuietButton
 import com.app.market.ui.component.AppShapes
@@ -154,10 +155,7 @@ fun SoftwareTab(
     LaunchedEffect(tab, autoRefresh) {
         if (!autoRefresh) return@LaunchedEffect
         when (tab) {
-            1 -> {
-                githubViewModel.check()
-                forkViewModel.refresh()
-            }
+            1 -> githubViewModel.check()
             2 -> forkViewModel.refresh()
         }
     }
@@ -169,34 +167,31 @@ fun SoftwareTab(
             val busy = when (tab) {
                 0 -> updatesState.loading
                 1 -> githubState.loading
-                else -> githubState.loading || forkState.loading
+                else -> forkState.loading
             }
-            val canCancel = tab == 0 && busy
+            // 三个子页都能中途取消：以前只有「应用更新」能停，GitHub / Fork 跑起来只能干等
             val label = when {
-                canCancel -> stringResource(Res.string.check_cancel)
-                busy -> stringResource(Res.string.checking_ellipsis)
+                busy -> stringResource(Res.string.check_cancel)
                 tab == 2 -> stringResource(Res.string.refresh)
                 else -> stringResource(Res.string.check_updates)
             }
             Text(
                 text = label,
                 fontWeight = FontWeight.Bold,
-                color = if (busy && !canCancel) {
-                    MiuixTheme.colorScheme.onSurfaceVariantSummary
-                } else {
-                    MiuixTheme.colorScheme.primary
-                },
+                color = MiuixTheme.colorScheme.primary,
                 modifier = Modifier
                     .clickable(interactionSource = null, indication = null) {
                         when {
-                            canCancel -> updatesViewModel.cancelCheck()
-                            busy -> Unit
+                            busy -> when (tab) {
+                                0 -> updatesViewModel.cancelCheck()
+                                1 -> githubViewModel.cancelCheck()
+                                else -> forkViewModel.cancelCheck()
+                            }
+                            // 一次操作只触发一路检测：以前点「检查更新」会同时打 GitHub 更新 + Fork 两批请求，
+                            // 既是功能重复，也是两个前台服务会话互相踩的源头
                             tab == 0 -> updatesViewModel.runCheck()
                             tab == 1 -> githubViewModel.check()
-                            else -> {
-                                githubViewModel.check()
-                                forkViewModel.refresh()
-                            }
+                            else -> forkViewModel.refresh()
                         }
                     }
                     .padding(horizontal = 12.dp),
@@ -231,13 +226,10 @@ fun SoftwareTab(
                     }
                     1 -> PullToRefresh(
                         isRefreshing = githubState.loading,
-                        onRefresh = {
-                            githubViewModel.check()
-                            forkViewModel.refresh()
-                        },
+                        onRefresh = { githubViewModel.check() },
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        GithubUpdatesPane(githubViewModel, bottomPadding, scrollBehavior)
+                        GithubUpdatesPane(githubViewModel, forkViewModel, bottomPadding, scrollBehavior)
                     }
                     else -> PullToRefresh(
                         isRefreshing = forkState.loading,
@@ -285,12 +277,15 @@ private fun SubTabRow(
 @Composable
 private fun GithubUpdatesPane(
     viewModel: GithubUpdatesViewModel,
+    tokenViewModel: GithubForkViewModel,
     bottomPadding: Dp,
     scrollBehavior: ScrollBehavior,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val downloadStates by viewModel.downloadStates.collectAsStateWithLifecycle()
     val lastCheckedAt by viewModel.lastCheckedAt.collectAsStateWithLifecycle()
+    // 令牌没填就地显示输入框：不用跳设置页，也不至于被匿名配额卡成「检查失败」
+    val savedToken by tokenViewModel.token.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
     var repoInput by remember { mutableStateOf("") }
     var packageInput by remember { mutableStateOf("") }
@@ -394,12 +389,16 @@ private fun GithubUpdatesPane(
                         }
                     }
                     state.message?.let { message ->
-                        Text(
-                            text = message,
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.error,
-                        )
+                        ErrorLine(text = message)
                     }
+                }
+            }
+        }
+
+        if (savedToken.isBlank()) {
+            item(key = "token") {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    GithubTokenPreference(tokenViewModel)
                 }
             }
         }

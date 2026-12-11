@@ -170,6 +170,9 @@ class GithubUpdatesViewModel(
     private companion object {
         const val SELF_OWNER = "shinnaluo"
         const val SELF_REPO = "AppMarket"
+
+        /** 检测会话名：前台服务按会话计数，另一个页面同时检测时不会互相停掉。 */
+        const val SESSION = "github-updates"
     }
 
     /** 进入页面是否自动检查；默认关，设置页可开。 */
@@ -246,6 +249,7 @@ class GithubUpdatesViewModel(
                 getString(Res.string.github_check_start_line, trackedTotal.toString()),
                 0,
                 trackedTotal,
+                SESSION,
             )
             try {
                 val locals = runCatching {
@@ -261,6 +265,7 @@ class GithubUpdatesViewModel(
                                 .replace("{total}", total.toString()),
                             done,
                             total,
+                            SESSION,
                         )
                     }
                 }.getOrNull()
@@ -271,7 +276,7 @@ class GithubUpdatesViewModel(
                         it.copy(loading = false, message = getString(Res.string.github_check_kept_previous))
                     }
                     reported = true
-                    uiPlatform.clearCheckProgress()
+                    uiPlatform.clearCheckProgress(SESSION)
                     return@launch
                 }
                 val items = fresh.map { item ->
@@ -331,6 +336,7 @@ class GithubUpdatesViewModel(
                                 ),
                                 seen,
                                 inspectTotal,
+                                SESSION,
                             )
                             if (info == null) return@async item
                             item.copy(
@@ -371,6 +377,7 @@ class GithubUpdatesViewModel(
                         getString(Res.string.github_check_done_none, sorted.size.toString())
                     },
                     6,
+                    SESSION,
                 )
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
@@ -381,7 +388,7 @@ class GithubUpdatesViewModel(
                 }
             } finally {
                 _uiState.update { it.copy(loading = false) }
-                if (!reported) uiPlatform.clearCheckProgress()
+                if (!reported) uiPlatform.clearCheckProgress(SESSION)
             }
         }
     }
@@ -402,6 +409,14 @@ class GithubUpdatesViewModel(
             .thenByDescending { it.publishedAt }
             .thenBy { it.app.label.ifBlank { it.app.repo }.lowercase() }
     )
+
+    /** 取消这一轮检测：进度通知立刻收掉，列表保留上一次结果。 */
+    fun cancelCheck() {
+        checkJob?.cancel()
+        checkJob = null
+        _uiState.update { it.copy(loading = false) }
+        uiPlatform.clearCheckProgress(SESSION)
+    }
 
     /** [raw] 支持 "owner/repo" 或整条仓库链接。 */
     fun add(raw: String, packageName: String, label: String) {

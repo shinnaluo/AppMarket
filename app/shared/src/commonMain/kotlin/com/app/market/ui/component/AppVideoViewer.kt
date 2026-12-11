@@ -48,7 +48,7 @@ import com.app.market.resources.Res
 import com.app.market.resources.video_close
 import com.app.market.resources.video_load_failed
 import com.app.market.resources.video_mute
-import com.app.market.resources.video_pause
+import com.app.market.resources.download_pause
 import com.app.market.resources.video_play
 import com.app.market.resources.video_unmute
 import com.app.market.ui.util.animatedRect
@@ -217,7 +217,7 @@ private fun VideoPlaybackLayer(
                 Icon(
                     imageVector = if (playing) MiuixIcons.Pause else MiuixIcons.Play,
                     contentDescription = stringResource(
-                        if (playing) Res.string.video_pause else Res.string.video_play
+                        if (playing) Res.string.download_pause else Res.string.video_play
                     ),
                     tint = Color.White,
                 )

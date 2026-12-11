@@ -1,9 +1,11 @@
 package com.app.market
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
@@ -17,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -41,6 +44,7 @@ import com.app.market.resources.install_permission_settings_unavailable
 import com.app.market.resources.install_permission_title
 import com.app.market.resources.installer_delta_fallback_toast
 import com.app.market.ui.component.AppTextButton
+import com.app.market.ui.component.HintHost
 import com.app.market.ui.navigation.AppNavigation
 import com.app.market.ui.theme.LocalEnableBlur
 import com.app.market.ui.theme.LocalEnableFloatingBottomBar
@@ -115,30 +119,34 @@ fun App(
             LocalEnableFloatingBottomBarBlur provides enableFloatingBottomBarBlur,
             LocalEnableNavigationBadge provides enableNavigationBadge,
         ) {
-            AppNavigation(
-                externalDetailPackageName = externalDetailPackageName,
-                externalDetailQuery = externalDetailQuery,
-                onExternalDetailConsumed = onExternalDetailConsumed,
-                externalSearchKeyword = externalSearchKeyword,
-                onExternalSearchConsumed = onExternalSearchConsumed,
-                externalOpenDownloads = externalOpenDownloads,
-                onExternalDownloadsConsumed = onExternalDownloadsConsumed,
-            )
-            InstallFailureDialog(
-                show = failureMessage != null,
-                message = failureMessage ?: retainedFailureMessage,
-                onDismiss = downloads::consumePendingUserAction,
-            )
-            UnknownSourcesPermissionDialog(
-                show = pendingUserAction == InstallUserAction.GrantUnknownSourcesPermission,
-                onDismiss = downloads::consumePendingUserAction,
-                onOpenSettings = {
-                    downloads.consumePendingUserAction()
-                    if (!uiPlatform.openUnknownSourcesSettings()) {
-                        uiPlatform.showToast(settingsUnavailableMessage)
-                    }
-                },
-            )
+            Box(modifier = Modifier.fillMaxSize()) {
+                AppNavigation(
+                    externalDetailPackageName = externalDetailPackageName,
+                    externalDetailQuery = externalDetailQuery,
+                    onExternalDetailConsumed = onExternalDetailConsumed,
+                    externalSearchKeyword = externalSearchKeyword,
+                    onExternalSearchConsumed = onExternalSearchConsumed,
+                    externalOpenDownloads = externalOpenDownloads,
+                    onExternalDownloadsConsumed = onExternalDownloadsConsumed,
+                )
+                // 统一提示条：所有「操作结果」都从这里出，浮在导航栏之上
+                HintHost(modifier = Modifier.align(Alignment.BottomCenter))
+                InstallFailureDialog(
+                    show = failureMessage != null,
+                    message = failureMessage ?: retainedFailureMessage,
+                    onDismiss = downloads::consumePendingUserAction,
+                )
+                UnknownSourcesPermissionDialog(
+                    show = pendingUserAction == InstallUserAction.GrantUnknownSourcesPermission,
+                    onDismiss = downloads::consumePendingUserAction,
+                    onOpenSettings = {
+                        downloads.consumePendingUserAction()
+                        if (!uiPlatform.openUnknownSourcesSettings()) {
+                            uiPlatform.showToast(settingsUnavailableMessage)
+                        }
+                    },
+                )
+            }
         }
     }
 }
