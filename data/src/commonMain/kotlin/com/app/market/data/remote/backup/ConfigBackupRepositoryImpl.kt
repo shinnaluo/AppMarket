@@ -190,6 +190,12 @@ internal class ConfigBackupRepositoryImpl(
         put("enableNavigationBadge", theme.enableNavigationBadge.value)
         put("enablePredictiveBack", theme.enablePredictiveBack.value)
         put("pageScale", theme.pageScale.value)
+        // GitHub 检查 / 下载相关：以前只在设置页里，换机导入后要重设一遍
+        put("githubSearchEnabled", github.githubSearchEnabled.value)
+        put("githubAutoRefreshOnOpen", github.autoRefreshOnOpen.value)
+        put("githubWifiOnly", github.wifiOnly.value)
+        put("githubMirrorPrefix", github.mirrorPrefix.value)
+        put("githubCheckIntervalHours", github.checkIntervalHours.value)
     }
 
     private suspend fun importSettings(settings: JsonObject?): Int {
@@ -217,6 +223,13 @@ internal class ConfigBackupRepositoryImpl(
         settings.bool("filterReservationApps")?.let { updates.setFilterReservationApps(it); applied++ }
         settings.bool("showAppComments")?.let { updates.setShowAppComments(it); applied++ }
         settings.bool("showSameDeveloper")?.let { updates.setShowSameDeveloper(it); applied++ }
+        settings.bool("githubSearchEnabled")?.let { github.setGithubSearchEnabled(it); applied++ }
+        settings.bool("githubAutoRefreshOnOpen")?.let { github.setAutoRefreshOnOpen(it); applied++ }
+        settings.bool("githubWifiOnly")?.let { github.setWifiOnly(it); applied++ }
+        settings.str("githubMirrorPrefix")?.let { github.setMirrorPrefix(it); applied++ }
+        settings.str("githubCheckIntervalHours")?.takeIf { it.toIntOrNull() != null }?.let {
+            github.setCheckInterval(it.toInt()); applied++
+        }
         settings.bool("showPromotions")?.let { updates.setShowPromotions(it); applied++ }
         settings.bool("stripAppNameSubtitle")?.let { updates.setStripAppNameSubtitle(it); applied++ }
         settings.bool("enableFloatingBottomBar")?.let { theme.setEnableFloatingBottomBar(it); applied++ }

@@ -34,6 +34,9 @@ data class GithubUiState(
     val items: List<GithubUpdate> = emptyList(),
     val checked: Boolean = false,
     val message: String? = null,
+    /** 页面上的进度：已处理 / 总数，检测中才有意义。 */
+    val progressDone: Int = 0,
+    val progressTotal: Int = 0,
 )
 
 /** GitHub 页的「软件更新」子页：跟踪仓库的 Releases，和本机已装包对比给出可更新项。 */
@@ -171,13 +174,16 @@ class GithubUpdatesViewModel(
             val previous = _uiState.value.items
             _uiState.update { it.copy(loading = true, message = null) }
             var reported = false
-            uiPlatform.showCheckProgress("GitHub 检测中", "共 ${tracked.value.size} 项，结束后自动收起", 0, tracked.value.size)
+            val trackedTotal = tracked.value.size
+            _uiState.update { it.copy(progressDone = 0, progressTotal = trackedTotal) }
+            uiPlatform.showCheckProgress("GitHub 检测中", "共 $trackedTotal 项，结束后自动收起", 0, trackedTotal)
             try {
                 val locals = runCatching {
                     installed.installed().associateBy { it.packageName }
                 }.getOrDefault(emptyMap())
                 val fresh = runCatching {
                     repo.checkAll { done, total ->
+                        _uiState.update { it.copy(progressDone = done, progressTotal = total) }
                         uiPlatform.showCheckProgress("GitHub 检测中", "已完成 $done/$total 个仓库", done, total)
                     }
                 }.getOrNull()
@@ -238,6 +244,7 @@ class GithubUpdatesViewModel(
                                 }
                             }
                             val seen = inspectDone.updateAndGet { it + 1 }
+                            _uiState.update { it.copy(progressDone = seen, progressTotal = inspectTotal) }
                             uiPlatform.showCheckProgress(
                                 "GitHub 检测中",
                                 "已解析 $seen/$inspectTotal 个安装包",
@@ -331,6 +338,28 @@ class GithubUpdatesViewModel(
     /** 把该 Release 里第一个 APK 交给下载器，下完自动装。 */
     fun download(item: GithubUpdate) = downloadAsset(item, null)
 
+    /**
+     * 全部更新：把所有「可更新」的项一次排进下载队列。
+     * 走应用自己的队列而不是系统下载管理器，避免一口气弹十几条系统通知。
+     */
+    fun downloadAll() {
+        val targets = _uiState.value.items.filter {
+            it.hasUpdate && it.assets.any { asset -> asset.name.endsWith(".apk", ignoreCase = true) }
+        }
+        if (targets.isEmpty()) return
+        if (repo.wifiOnly.value && uiPlatform.isMeteredNetwork) {
+            _uiState.update { it.copy(message = "当前是移动网络，按设置不自动下载；连上 Wi-Fi 再试") }
+            return
+        }
+        var queued = 0
+        targets.forEach { item ->
+            val asset = item.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) } ?: return@forEach
+            enqueue(item, asset)
+            queued++
+        }
+        _uiState.update { it.copy(message = "已加入下载队列 $queued 个") }
+    }
+
     /** 指定资产下载；[asset] 为空时取第一个 apk。 */
     fun downloadAsset(item: GithubUpdate, asset: com.app.market.domain.model.github.GithubAsset?) {
         val picked = asset ?: item.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
@@ -365,6 +394,39 @@ class GithubUpdatesViewModel(
         if (uiPlatform.systemDownload(finalUrl, fileName, headers)) {
             uiPlatform.showToast("已交给系统下载，通知栏可看进度")
             return
+        }
+        downloads.start(
+            DownloadMeta(
+                appId = 0L,
+                packageName = item.app.packageName,
+                displayName = item.app.label,
+                versionName = item.tag,
+                versionCode = 0L,
+                url = com.app.market.domain.model.github.GithubMirror.route(rawUrl, if (useApi) "" else repo.mirrorPrefix.value),
+                size = picked.size,
+                changeLog = item.notes,
+                requestHeaders = headers,
+            ),
+        )
+    }
+
+    /** 直接排进应用内下载队列（批量更新用，不走系统下载管理器）。 */
+    private fun enqueue(item: GithubUpdate, picked: com.app.market.domain.model.github.GithubAsset) {
+        val token = repo.token.value
+        val useApi = token.isNotBlank() && picked.id > 0
+        val rawUrl = if (useApi) {
+            "https://api.github.com/repos/${item.app.owner}/${item.app.repo}/releases/assets/${picked.id}"
+        } else {
+            picked.url
+        }
+        val headers = if (useApi) {
+            mapOf(
+                "Accept" to "application/octet-stream",
+                "Authorization" to "Bearer $token",
+                "X-GitHub-Api-Version" to "2022-11-28",
+            )
+        } else {
+            emptyMap()
         }
         downloads.start(
             DownloadMeta(

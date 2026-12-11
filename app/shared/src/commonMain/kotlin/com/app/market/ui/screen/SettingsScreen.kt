@@ -170,7 +170,6 @@ fun SettingsTab(
         ) {
             item { SectionTitle(text = "商店") }
             item {
-                val sourceOptions = AppSource.entries
                 val updateSourceOptions = AppSource.entries.filter { it.capabilities.supportsUpdates }
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     if (appManagementSupported) {
@@ -188,62 +187,9 @@ fun SettingsTab(
                         onSelect = updatesViewModel::setSearchSource,
                         onMove = { from, to -> updatesViewModel.moveSearchSource(from, to) },
                     )
-                    GithubSearchSourcePreference(githubUpdatesViewModel)
-                    AutoRefreshOnOpenPreference(githubUpdatesViewModel)
                 }
             }
-            if (appManagementSupported) {
-                item { SectionTitle(text = "软件") }
-                item {
-                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                        SwitchPreference(
-                            title = stringResource(Res.string.show_system_apps),
-                            summary = stringResource(Res.string.show_system_apps_summary),
-                            checked = updatesState.showSystemUpdates,
-                            onCheckedChange = updatesViewModel::setShowSystemUpdates,
-                        )
-                        if (installerState.deltaUpdateSupported && selectedUpdateSource.capabilities.supportsDeltaUpdates) {
-                            SwitchPreference(
-                                title = stringResource(Res.string.installer_delta_update),
-                                summary = stringResource(Res.string.installer_delta_update_summary),
-                                checked = installerState.deltaUpdateEnabled,
-                                onCheckedChange = installerSettingsViewModel::setDeltaUpdateEnabled,
-                            )
-                            if (installerState.deltaUpdateEnabled) {
-                                SwitchPreference(
-                                    title = stringResource(Res.string.installer_delta_fallback_notice),
-                                    summary = stringResource(Res.string.installer_delta_fallback_notice_summary),
-                                    checked = installerState.deltaFallbackNoticeEnabled,
-                                    onCheckedChange = installerSettingsViewModel::setDeltaFallbackNoticeEnabled,
-                                )
-                            }
-                        }
-                        ArrowPreference(
-                            title = stringResource(Res.string.ignored_apps),
-                            summary = stringResource(Res.string.ignored_apps_summary),
-                            onClick = onNavigateIgnored,
-                        )
-                        ArrowPreference(
-                            title = stringResource(Res.string.manual_update),
-                            summary = stringResource(Res.string.manual_update_summary),
-                            onClick = onNavigateManualUpdate,
-                        )
-                        ArrowPreference(
-                            title = stringResource(Res.string.update_history),
-                            summary = stringResource(Res.string.update_history_summary),
-                            onClick = onNavigateUpdateHistory,
-                        )
-                    }
-                }
-                if (showSearchFilters) {
-                    item { SectionTitle(text = "商店") }
-                }
-            } else {
-                if (showSearchFilters) {
-                    item { SectionTitle(text = "商店") }
-                }
-            }
-            if (showSearchFilters) {
+            if (showSearchFilters || showDetailOptions) {
                 item {
                     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                         if (searchCapabilities.supportsSearchAdsFilter) {
@@ -270,13 +216,6 @@ fun SettingsTab(
                                 onCheckedChange = updatesViewModel::setFilterReservationApps,
                             )
                         }
-                    }
-                }
-            }
-            if (showDetailOptions) {
-                item { SectionTitle(text = "商店") }
-                item {
-                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                         if (searchCapabilities.supportsPromotions) {
                             SwitchPreference(
                                 title = stringResource(Res.string.show_promotions),
@@ -305,6 +244,34 @@ fun SettingsTab(
                 }
             }
             item { SectionTitle(text = "软件") }
+            if (appManagementSupported) {
+                item {
+                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                        SwitchPreference(
+                            title = stringResource(Res.string.show_system_apps),
+                            summary = stringResource(Res.string.show_system_apps_summary),
+                            checked = updatesState.showSystemUpdates,
+                            onCheckedChange = updatesViewModel::setShowSystemUpdates,
+                        )
+                        if (installerState.deltaUpdateSupported && selectedUpdateSource.capabilities.supportsDeltaUpdates) {
+                            SwitchPreference(
+                                title = stringResource(Res.string.installer_delta_update),
+                                summary = stringResource(Res.string.installer_delta_update_summary),
+                                checked = installerState.deltaUpdateEnabled,
+                                onCheckedChange = installerSettingsViewModel::setDeltaUpdateEnabled,
+                            )
+                            if (installerState.deltaUpdateEnabled) {
+                                SwitchPreference(
+                                    title = stringResource(Res.string.installer_delta_fallback_notice),
+                                    summary = stringResource(Res.string.installer_delta_fallback_notice_summary),
+                                    checked = installerState.deltaFallbackNoticeEnabled,
+                                    onCheckedChange = installerSettingsViewModel::setDeltaFallbackNoticeEnabled,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             item {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     ArrowPreference(
@@ -341,7 +308,31 @@ fun SettingsTab(
                     }
                 }
             }
-            item { SectionTitle(text = "Fork") }
+            if (appManagementSupported) {
+                item {
+                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                        ArrowPreference(
+                            title = stringResource(Res.string.ignored_apps),
+                            summary = stringResource(Res.string.ignored_apps_summary),
+                            onClick = onNavigateIgnored,
+                        )
+                        ArrowPreference(
+                            title = stringResource(Res.string.manual_update),
+                            summary = stringResource(Res.string.manual_update_summary),
+                            onClick = onNavigateManualUpdate,
+                        )
+                        ArrowPreference(
+                            title = stringResource(Res.string.update_history),
+                            summary = stringResource(Res.string.update_history_summary),
+                            onClick = onNavigateUpdateHistory,
+                        )
+                    }
+                }
+            }
+            item { SectionTitle(text = "GitHub") }
+            item {
+                GithubCheckSettingsCard(githubUpdatesViewModel)
+            }
             item {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     GithubTokenPreference(forkViewModel)
@@ -645,28 +636,59 @@ private fun CrashLogPreference() {
     }
 }
 
-/** 搜索来源排序里的 GitHub 行：开关控制搜索框右侧是否出现 GitHub 源。 */
+/** GitHub 相关的全部检查 / 下载 / 刷新设置，原来散在 GitHub 页和设置页两处，这里统一放一处。 */
 @Composable
-private fun GithubSearchSourcePreference(viewModel: com.app.market.viewmodel.GithubUpdatesViewModel) {
-    val enabled by viewModel.githubSearchEnabled.collectAsStateWithLifecycle()
-    SwitchPreference(
-        title = "GitHub",
-        summary = "开关后可在搜索框右侧切到 GitHub，搜到的仓库可直接加入更新跟踪",
-        checked = enabled,
-        onCheckedChange = viewModel::setGithubSearchEnabled,
-    )
-}
+private fun GithubCheckSettingsCard(viewModel: com.app.market.viewmodel.GithubUpdatesViewModel) {
+    val autoRefresh by viewModel.autoRefreshOnOpen.collectAsStateWithLifecycle()
+    val searchEnabled by viewModel.githubSearchEnabled.collectAsStateWithLifecycle()
+    val wifiOnly by viewModel.wifiOnly.collectAsStateWithLifecycle()
+    val mirror by viewModel.mirrorPrefix.collectAsStateWithLifecycle()
+    val interval by viewModel.checkIntervalHours.collectAsStateWithLifecycle()
+    val rate by viewModel.rate.collectAsStateWithLifecycle()
+    val proxies = com.app.market.domain.model.github.GithubMirror.proxies
+    val hours = listOf(0, 6, 12, 24)
 
-/** 进入 GitHub 软件更新 / Fork 跟进页时是否自动联网检查；默认关，只看上次结果。 */
-@Composable
-private fun AutoRefreshOnOpenPreference(viewModel: com.app.market.viewmodel.GithubUpdatesViewModel) {
-    val auto by viewModel.autoRefreshOnOpen.collectAsStateWithLifecycle()
-    SwitchPreference(
-        title = "进入页面自动刷新",
-        summary = "关闭时切到「GitHub 软件更新 / Fork 跟进」只显示上次结果，下拉或点右上角刷新才检查",
-        checked = auto,
-        onCheckedChange = viewModel::setAutoRefreshOnOpen,
-    )
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        SwitchPreference(
+            title = "进入页面自动刷新",
+            summary = "关闭时切到「GitHub 软件更新 / Fork 跟进」只显示上次结果，下拉或点右上角刷新才检查",
+            checked = autoRefresh,
+            onCheckedChange = viewModel::setAutoRefreshOnOpen,
+        )
+        SwitchPreference(
+            title = "搜索页显示 GitHub",
+            summary = "开关后可在搜索框右侧切到 GitHub，搜到的仓库可直接加入更新跟踪",
+            checked = searchEnabled,
+            onCheckedChange = viewModel::setGithubSearchEnabled,
+        )
+        SwitchPreference(
+            title = "仅 Wi-Fi 下载",
+            summary = "移动网络下不自动开始下载 Release 里的安装包",
+            checked = wifiOnly,
+            onCheckedChange = viewModel::setWifiOnly,
+        )
+        WindowDropdownPreference(
+            title = "下载加速",
+            summary = "下 GitHub 安装包时走的代理前缀",
+            items = proxies.map { it.second },
+            selectedIndex = proxies.indexOfFirst { it.first == mirror }.coerceAtLeast(0),
+            onSelectedIndexChange = { viewModel.setMirror(proxies[it].first) },
+        )
+        if (viewModel.backgroundCheckSupported) {
+            WindowDropdownPreference(
+                title = "后台检查",
+                summary = "定时静默检查已跟踪仓库和 fork，结果发一条通知",
+                items = listOf("关闭", "6 小时", "12 小时", "24 小时"),
+                selectedIndex = hours.indexOf(interval).coerceAtLeast(0),
+                onSelectedIndexChange = { viewModel.setCheckInterval(hours[it]) },
+            )
+        }
+        ArrowPreference(
+            title = "GitHub 额度",
+            summary = rate?.let { "剩余 ${it.remaining} / ${it.limit}" } ?: "点我查询当前令牌的剩余额度",
+            onClick = viewModel::refreshRate,
+        )
+    }
 }
 
 /** 备份区块的两列按钮：等宽居中，长文案不会像以前那样被挤成竖排。 */

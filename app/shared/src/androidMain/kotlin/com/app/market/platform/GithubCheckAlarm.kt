@@ -1,14 +1,10 @@
 package com.app.market.platform
 
 import android.app.AlarmManager
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import com.app.market.domain.repository.GithubForkRepository
 import com.app.market.domain.repository.GithubUpdateRepository
 import kotlinx.coroutines.CoroutineScope
@@ -107,7 +103,6 @@ class GithubCheckReceiver : BroadcastReceiver() {
     }
 
     private suspend fun runCheck(context: Context) {
-        NotificationChannels.ensure(context)
         val repo = org.koin.core.context.GlobalContext.get().get<GithubUpdateRepository>()
         val trackedCount = runCatching { repo.tracked.value.size }.getOrDefault(0)
         CheckProgressNotifier.progress(
@@ -143,39 +138,8 @@ class GithubCheckReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        /** 点通知要带着这个标记打开 GitHub 页。 */
         const val EXTRA_OPEN_GITHUB = "com.app.market.extra.OPEN_GITHUB"
-        const val NOTIFICATION_ID = 4201
-        const val ACTION_DISMISS = "com.app.market.action.DISMISS_GITHUB_NOTIFY"
-    }
-}
-
-/** 通知上的「关闭」按钮：直接撤掉这条通知。 */
-class GithubNotifyActionReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == GithubCheckReceiver.ACTION_DISMISS) {
-            runCatching {
-                NotificationManagerCompat.from(context).cancel(GithubCheckReceiver.NOTIFICATION_ID)
-            }
-        }
-    }
-}
-
-/** 通知渠道：更新提醒（低打扰，不响铃）。 */
-object NotificationChannels {
-    const val UPDATES = "github_updates"
-
-    fun ensure(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(UPDATES) != null) return
-        val channel = NotificationChannel(
-            UPDATES,
-            "GitHub 更新提醒",
-            NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            description = "后台检查到已跟踪仓库有新版本、或 fork 可快进时提醒"
-            setShowBadge(true)
-        }
-        manager.createNotificationChannel(channel)
     }
 }
 

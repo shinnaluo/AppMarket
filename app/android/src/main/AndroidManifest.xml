@@ -166,10 +166,6 @@
             android:exported="false" />
 
         <receiver
-            android:name="com.app.market.platform.GithubNotifyActionReceiver"
-            android:exported="false" />
-
-        <receiver
             android:name="com.app.market.platform.GithubCheckReceiver"
             android:exported="false">
             <intent-filter>

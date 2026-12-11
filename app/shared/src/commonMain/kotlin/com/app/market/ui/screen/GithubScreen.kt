@@ -229,7 +229,6 @@ private fun GithubUpdatesPane(
     val downloadStates by viewModel.downloadStates.collectAsStateWithLifecycle()
     val lastCheckedAt by viewModel.lastCheckedAt.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
     var repoInput by remember { mutableStateOf("") }
     var packageInput by remember { mutableStateOf("") }
     var labelInput by remember { mutableStateOf("") }
@@ -285,7 +284,11 @@ private fun GithubUpdatesPane(
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            text = if (state.loading) "检查中" else "空闲",
+                            text = when {
+                                !state.loading -> "空闲"
+                                state.progressTotal > 0 -> "${state.progressDone}/${state.progressTotal}"
+                                else -> "检查中"
+                            },
                             style = MiuixTheme.textStyles.footnote1,
                             color = if (state.loading) {
                                 MiuixTheme.colorScheme.primary
@@ -305,6 +308,28 @@ private fun GithubUpdatesPane(
                         selected = filter,
                         onSelect = { filter = it },
                     )
+                    if (updating > 0 && !state.loading) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "$updating 个可更新",
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "全部更新",
+                                style = MiuixTheme.textStyles.footnote1,
+                                fontWeight = FontWeight.Bold,
+                                color = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clickable { viewModel.downloadAll() }
+                                    .padding(vertical = 2.dp, horizontal = 4.dp),
+                            )
+                        }
+                    }
                     state.message?.let { message ->
                         Text(
                             text = message,
@@ -353,12 +378,6 @@ private fun GithubUpdatesPane(
                     color = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.clickable { showAdd = !showAdd },
                 )
-                Text(
-                    text = if (showSettings) "收起设置" else "下载与检查设置",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.clickable { showSettings = !showSettings },
-                )
             }
         }
 
@@ -403,75 +422,6 @@ private fun GithubUpdatesPane(
                                     showAdd = false
                                 }
                                 .padding(vertical = 6.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        if (showSettings) {
-            item(key = "settings") {
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        val wifiOnly by viewModel.wifiOnly.collectAsStateWithLifecycle()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "仅 Wi-Fi 下载",
-                                style = MiuixTheme.textStyles.footnote1,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = if (wifiOnly) "已开启" else "关闭",
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier.clickable { viewModel.setWifiOnly(!wifiOnly) },
-                            )
-                        }
-                        val mirror by viewModel.mirrorPrefix.collectAsStateWithLifecycle()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "下载加速",
-                                style = MiuixTheme.textStyles.footnote1,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                com.app.market.domain.model.github.GithubMirror.proxies.forEach { (prefix, label) ->
-                                    FilterChip(
-                                        text = label,
-                                        active = mirror == prefix,
-                                        onClick = { viewModel.setMirror(prefix) },
-                                    )
-                                }
-                            }
-                        }
-                        if (viewModel.backgroundCheckSupported) {
-                            val interval by viewModel.checkIntervalHours.collectAsStateWithLifecycle()
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "后台检查",
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(0 to "关闭", 6 to "6 小时", 12 to "12 小时", 24 to "24 小时").forEach { (hours, label) ->
-                                        FilterChip(
-                                            text = label,
-                                            active = interval == hours,
-                                            onClick = { viewModel.setCheckInterval(hours) },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        val rate by viewModel.rate.collectAsStateWithLifecycle()
-                        Text(
-                            text = rate?.let { "GitHub 额度 ${it.remaining}/${it.limit}" } ?: "GitHub 额度：点我查询",
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.clickable { viewModel.refreshRate() },
                         )
                     }
                 }
