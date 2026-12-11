@@ -224,6 +224,8 @@ private fun GithubUpdatesPane(
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
     var menuFor by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf<String?>(null) }
+    /** 打开的是哪个仓库的详情页（存 key，数据变化后仍能取到最新一条） */
+    var detailKey by remember { mutableStateOf<String?>(null) }
 
     val total = state.items.size
     val updating = state.items.count { it.hasUpdate }
@@ -242,6 +244,7 @@ private fun GithubUpdatesPane(
             "${item.app.owner}/${item.app.repo}".contains(key, true))
     }
 
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().scrollEndHaptic().overScrollVertical()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -494,12 +497,14 @@ private fun GithubUpdatesPane(
                     onToggleMenu = {
                         menuFor = if (menuFor == item.app.key) null else item.app.key
                     },
+                    onOpenDetail = { detailKey = item.app.key },
                     onOpen = viewModel::openUrl,
                     onRemove = viewModel::remove,
                     onDownload = {
                         val apks = item.assets.filter { it.name.endsWith(".apk", true) }
                         if (apks.size > 1) {
-                            picking = if (picking == item.app.key) null else item.app.key
+                            // 多个 APK 让用户自己挑：直接进详情页看安装包列表
+                            detailKey = item.app.key
                         } else {
                             viewModel.download(item)
                         }
@@ -517,6 +522,250 @@ private fun GithubUpdatesPane(
             }
         }
     }
+
+    // 详情页：点列表任意位置进来，盖住列表；数据仍取当前 state，检测刷新后自动跟着变
+    val detailItem = detailKey?.let { key -> state.items.firstOrNull { it.app.key == key } }
+    if (detailItem != null) {
+        GithubUpdateDetail(
+            item = detailItem,
+            downloadState = downloadStates[detailItem.app.packageName],
+            onBack = { detailKey = null },
+            onDownload = { viewModel.download(detailItem) },
+            onDownloadAsset = { asset -> viewModel.downloadAsset(detailItem, asset) },
+            onOpen = viewModel::openUrl,
+            onRemove = {
+                viewModel.remove(detailItem.app.key)
+                detailKey = null
+            },
+            onIgnore = { viewModel.ignoreTag(detailItem) },
+            onTogglePrerelease = { viewModel.setPreferPrerelease(detailItem, !detailItem.app.preferPrerelease) },
+            onToggleActions = { viewModel.setCheckActions(detailItem, !detailItem.app.checkActions) },
+        )
+    }
+    }
+}
+
+/** 单个跟踪项的详情页：版本对比、安装包、更新内容、开关与低频操作都放这里，列表只留结论。 */
+@Composable
+private fun GithubUpdateDetail(
+    item: GithubUpdate,
+    downloadState: DownloadState?,
+    onBack: () -> Unit,
+    onDownload: () -> Unit,
+    onDownloadAsset: (com.app.market.domain.model.github.GithubAsset) -> Unit,
+    onOpen: (String) -> Unit,
+    onRemove: () -> Unit,
+    onIgnore: () -> Unit,
+    onTogglePrerelease: () -> Unit,
+    onToggleActions: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MiuixTheme.colorScheme.surface),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "‹ 返回",
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.clickable { onBack() },
+            )
+            Spacer(Modifier.width(14.dp))
+            Text(
+                text = "应用详情",
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
+            item(key = "head") {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .background(MiuixTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = item.app.label.trim().take(1).ifBlank { "?" },
+                                    style = MiuixTheme.textStyles.title3,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = item.app.label.ifBlank { item.app.repo },
+                                    style = MiuixTheme.textStyles.title4,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = item.app.packageName.ifBlank { "${item.app.owner}/${item.app.repo}" },
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        Text(
+                            text = "仓库 ${item.app.owner}/${item.app.repo}",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.clickable { onOpen(item.app.repoUrl) },
+                        )
+                        Text(
+                            text = buildString {
+                                append(if (item.installedVersion.isBlank()) "本机未安装" else "本地 ${item.installedVersion}")
+                                if (item.tag.isNotEmpty()) append(" · 最新 ${item.tag}")
+                            },
+                            style = MiuixTheme.textStyles.body2,
+                        )
+                        Text(
+                            text = when {
+                                item.error != null -> item.error.orEmpty()
+                                item.tag.isEmpty() -> "该仓库还没有发布 Release"
+                                item.hasUpdate -> "可更新" + if (item.publishedAt.isNotEmpty()) " · ${item.publishedAt}" else ""
+                                item.upToDate -> "已是本地最新" + if (item.publishedAt.isNotEmpty()) " · ${item.publishedAt}" else ""
+                                else -> "本机版本未知"
+                            },
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = when {
+                                item.error != null -> MiuixTheme.colorScheme.error
+                                item.hasUpdate -> MiuixTheme.colorScheme.primary
+                                else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            },
+                        )
+                        if (item.remotePackage.isNotEmpty()) {
+                            Text(
+                                text = "远端包名 ${item.remotePackage} · versionCode ${item.remoteVersionCode}",
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = if (item.packageMismatch) {
+                                    MiuixTheme.colorScheme.error
+                                } else {
+                                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                },
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp)
+                                .background(
+                                    if (item.hasRelease) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer,
+                                    RoundedCornerShape(14.dp),
+                                )
+                                .clickable(enabled = item.hasRelease) { onDownload() }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (item.hasRelease) downloadLabel(downloadState) else "暂无安装包",
+                                fontWeight = FontWeight.Bold,
+                                color = if (item.hasRelease) {
+                                    MiuixTheme.colorScheme.onPrimary
+                                } else {
+                                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (item.assets.isNotEmpty()) {
+                item(key = "assets-title") {
+                    SectionTitle(text = "安装包 · ${item.assets.size} 个文件")
+                }
+                items(item.assets, key = { "asset-${it.name}-${it.url}" }) { asset ->
+                    AssetRow(
+                        asset = asset,
+                        onDownload = { onDownloadAsset(asset) },
+                        onOpen = onOpen,
+                    )
+                }
+            }
+
+            if (item.notes.isNotEmpty()) {
+                item(key = "notes-title") { SectionTitle(text = "更新内容") }
+                item(key = "notes") {
+                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                            MarkdownText(
+                                text = item.notes,
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "actions") {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        DetailActionRow(
+                            title = if (item.app.preferPrerelease) "预发布：开" else "预发布：关",
+                            color = MiuixTheme.colorScheme.onSurface,
+                            onClick = onTogglePrerelease,
+                        )
+                        DetailActionRow(
+                            title = if (item.app.checkActions) "构建跟踪：开" else "构建跟踪：关",
+                            color = MiuixTheme.colorScheme.onSurface,
+                            onClick = onToggleActions,
+                        )
+                        if (item.hasRelease) {
+                            DetailActionRow(
+                                title = "忽略 ${item.tag}",
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                onClick = onIgnore,
+                            )
+                        }
+                        if (item.releaseUrl.isNotEmpty()) {
+                            DetailActionRow(
+                                title = "打开 Release 页面",
+                                color = MiuixTheme.colorScheme.primary,
+                                onClick = { onOpen(item.releaseUrl) },
+                            )
+                        }
+                        DetailActionRow(
+                            title = "移除跟踪",
+                            color = MiuixTheme.colorScheme.error,
+                            onClick = onRemove,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailActionRow(
+    title: String,
+    color: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+) {
+    Text(
+        text = title,
+        style = MiuixTheme.textStyles.body2,
+        color = color,
+        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+    )
 }
 
 /** 统计格：数字在上、说明在下，等宽铺满一行；同时也是筛选按钮。 */
@@ -640,7 +889,6 @@ private fun GithubForkPane(
     val packing by viewModel.packing.collectAsStateWithLifecycle()
     var filter by remember { mutableIntStateOf(0) }
     var keyword by remember { mutableStateOf("") }
-    var confirming by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val fastForwardable = state.forks.count { it.canFastForward }
     val identical = state.forks.count { it.error == null && !it.canFastForward && it.behindBy == 0 && it.aheadBy == 0 }
@@ -751,18 +999,10 @@ private fun GithubForkPane(
                 GithubForkCard(
                     fork = fork,
                     busy = id in forwarding,
-                    confirming = id in confirming,
                     packing = id in packing,
                     onOpen = viewModel::openUrl,
                     onPackage = { viewModel.triggerPackage(fork) },
-                    onFastForward = {
-                        if (id in confirming) {
-                            confirming = confirming - id
-                            viewModel.fastForward(fork)
-                        } else {
-                            confirming = confirming + id
-                        }
-                    },
+                    onFastForward = { viewModel.fastForward(fork) },
                 )
             }
         } else if (state.checked && state.error == null) {
@@ -775,6 +1015,36 @@ private fun GithubForkPane(
                 )
             }
         }
+    }
+}
+
+private fun updatePillLabel(state: DownloadState?): String = when {
+    state == null -> "更新"
+    state.phase == DownloadPhase.DOWNLOADING -> "${state.progress ?: 0}%"
+    state.phase == DownloadPhase.PAUSED -> "已暂停"
+    state.phase == DownloadPhase.QUEUED -> "排队中"
+    state.phase == DownloadPhase.INSTALLING -> "安装中"
+    state.phase == DownloadPhase.DOWNLOADED -> "安装"
+    state.phase == DownloadPhase.FAILED -> "重试"
+    else -> "更新"
+}
+
+/** 主色小胶囊按钮：列表里一眼能看出是「点我下载/更新」 */
+@Composable
+private fun PrimaryPill(text: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .background(MiuixTheme.colorScheme.primary, RoundedCornerShape(50))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.footnote1,
+            fontWeight = FontWeight.Bold,
+            color = MiuixTheme.colorScheme.onPrimary,
+            maxLines = 1,
+        )
     }
 }
 
@@ -798,6 +1068,7 @@ private fun GithubUpdateCard(
     picking: Boolean,
     onToggleExpand: () -> Unit,
     onToggleMenu: () -> Unit,
+    onOpenDetail: () -> Unit,
     onPick: (com.app.market.domain.model.github.GithubAsset) -> Unit,
     onOpen: (String) -> Unit,
     onRemove: (String) -> Unit,
@@ -808,9 +1079,14 @@ private fun GithubUpdateCard(
     onTogglePrerelease: () -> Unit,
     onToggleActions: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clickable { onOpenDetail() },
+    ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-            // 第一行：头像 + 名称/包名 + 状态图标 + 更多 + 展开
+            // 第一行：头像 + 名称/包名 + 下载按钮 + 更多 + 展开
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
@@ -840,12 +1116,11 @@ private fun GithubUpdateCard(
                         maxLines = 1,
                     )
                 }
+                // 有更新时直接给一个「更新」按钮（原来那个圆形上箭头像上传，还点了没反应）
                 when {
-                    item.hasUpdate -> Icon(
-                        imageVector = MiuixIcons.Update,
-                        contentDescription = "有更新",
-                        tint = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
+                    item.hasUpdate -> PrimaryPill(
+                        text = updatePillLabel(downloadState),
+                        onClick = onDownload,
                     )
                     item.upToDate -> Icon(
                         imageVector = MiuixIcons.Ok,
@@ -859,12 +1134,6 @@ private fun GithubUpdateCard(
                     contentDescription = "更多操作",
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(start = 10.dp).size(20.dp).clickable { onToggleMenu() },
-                )
-                Icon(
-                    imageVector = if (expanded) MiuixIcons.ExpandLess else MiuixIcons.ExpandMore,
-                    contentDescription = if (expanded) "收起" else "展开",
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(start = 12.dp).size(20.dp).clickable { onToggleExpand() },
                 )
             }
 
@@ -1083,7 +1352,6 @@ private fun formatSize(bytes: Long): String = when {
 private fun GithubForkCard(
     fork: GithubFork,
     busy: Boolean,
-    confirming: Boolean,
     packing: Boolean,
     onOpen: (String) -> Unit,
     onPackage: () -> Unit,
@@ -1114,31 +1382,28 @@ private fun GithubForkCard(
                     else -> MiuixTheme.colorScheme.onSurface
                 },
             )
-                        if (fork.packStatus != null) {
-                    Text(
-                        text = "打包：${fork.packStatus}",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = when (fork.packStatus) {
-                            "成功" -> MiuixTheme.colorScheme.primary
-                            "失败" -> MiuixTheme.colorScheme.error
-                            else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        },
-                        modifier = Modifier.clickable(enabled = fork.packUrl != null) {
-                            fork.packUrl?.let(onOpen)
-                        },
-                    )
-                }
+                        // 打包状态常驻这一行：不用点「刷新打包状态」也能看到最近一次运行结果
+            val packText = fork.packStatus ?: "未运行"
+            Text(
+                text = "打包：$packText",
+                style = MiuixTheme.textStyles.footnote1,
+                color = when (fork.packStatus) {
+                    "成功" -> MiuixTheme.colorScheme.primary
+                    "失败" -> MiuixTheme.colorScheme.error
+                    null -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    else -> MiuixTheme.colorScheme.primary
+                },
+                modifier = Modifier.clickable(enabled = fork.packUrl != null) {
+                    fork.packUrl?.let(onOpen)
+                },
+            )
 Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(top = 6.dp)) {
                 if (fork.canFastForward) {
                     Text(
-                        text = when {
-                            busy -> "快进中…"
-                            confirming -> "再点确认快进"
-                            else -> "快进更新"
-                        },
+                        text = if (busy) "快进中…" else "快进更新",
                         style = MiuixTheme.textStyles.footnote1,
                         fontWeight = FontWeight.Bold,
-                        color = if (confirming) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
+                        color = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.clickable(enabled = !busy) { onFastForward() },
                     )
                 }

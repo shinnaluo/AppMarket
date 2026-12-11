@@ -55,16 +55,13 @@ internal object CheckProgressNotifier {
         post(context, builder.build())
     }
 
+    /**
+     * 检测结束：直接把进度通知撤掉，不再留一条「打开 / 关闭」的结果卡，
+     * 结果由页面里的提示与 toast 表达，和 G-Update 结束即消失的观感一致。
+     */
+    @Suppress("UNUSED_PARAMETER")
     fun result(context: Context, title: String, text: String, autoHideSeconds: Int) {
-        ensureChannel(context)
-        val notification = base(context)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setOngoing(false)
-            .setAutoCancel(true)
-            .setTimeoutAfter(autoHideSeconds.coerceAtLeast(1) * 1000L)
-            .build()
-        post(context, notification)
+        cancel(context)
     }
 
     fun cancel(context: Context) {

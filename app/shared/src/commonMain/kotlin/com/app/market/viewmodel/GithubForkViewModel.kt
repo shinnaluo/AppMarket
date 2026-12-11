@@ -120,12 +120,36 @@ class GithubForkViewModel(
             _actionMessage.value = "正在快进 $id…"
             val result = repo.fastForward(fork)
             _forwarding.value = _forwarding.value - id
-            _actionMessage.value = result.fold(
-                onSuccess = { "已把 $id 快进到上游最新提交" },
-                onFailure = { "快进 $id 失败：${it.message}" },
+            result.fold(
+                onSuccess = {
+                    _actionMessage.value = "已把 $id 快进到上游最新提交"
+                    markForwarded(fork)
+                },
+                onFailure = { _actionMessage.value = "快进 $id 失败：${it.message}" },
             )
-            refresh()
         }
+    }
+
+    /**
+     * 快进成功后直接把本地这条记录判定成「与上游一致」。
+     *
+     * 不再立刻整轮 refresh：GitHub 的 compare 结果有缓存，紧接着回读经常还是
+     * 「落后 2 个提交」，看着像没生效。写操作已经成功，以本地为准更可靠。
+     */
+    private fun markForwarded(fork: GithubFork) {
+        val id = "${fork.owner}/${fork.repo}"
+        _uiState.update { state ->
+            state.copy(
+                forks = state.forks.map { current ->
+                    if ("${current.owner}/${current.repo}" == id) {
+                        current.copy(behindBy = 0, aheadBy = 0, status = "identical", error = null)
+                    } else {
+                        current
+                    }
+                }.sortedForDisplay(),
+            )
+        }
+        viewModelScope.launch { runCatching { repo.saveCachedForks(_uiState.value.forks) } }
     }
 
     /** 把所有「可快进」的 fork 依次推上去。 */
@@ -142,11 +166,16 @@ class GithubForkViewModel(
                 val id = "${fork.owner}/${fork.repo}"
                 _forwarding.value = _forwarding.value + id
                 _actionMessage.value = "快进中 ${ok + failed + 1}/${targets.size}：$id"
-                repo.fastForward(fork).fold(onSuccess = { ok++ }, onFailure = { failed++ })
+                repo.fastForward(fork).fold(
+                    onSuccess = {
+                        ok++
+                        markForwarded(fork)
+                    },
+                    onFailure = { failed++ },
+                )
                 _forwarding.value = _forwarding.value - id
             }
             _actionMessage.value = "快进完成：成功 $ok，失败 $failed"
-            refresh()
         }
     }
 
@@ -188,11 +217,11 @@ class GithubForkViewModel(
         job?.cancel()
         job = viewModelScope.launch {
             _uiState.update { it.copy(loading = true, error = null) }
-            uiPlatform.showCheckProgress("检查 Fork 跟进", "正在对比 fork 与上游…", 0, 0)
+            uiPlatform.showCheckProgress("Fork 检测中", "正在对比 fork 与上游…", 0, 0)
             var reported = false
             try {
                 repo.forks { done, total ->
-                    uiPlatform.showCheckProgress("检查 Fork 跟进", "已完成 $done/$total 个 fork", done, total)
+                    uiPlatform.showCheckProgress("Fork 检测中", "已完成 $done/$total 个 fork", done, total)
                 }
                     .onSuccess { forks ->
                         val sorted = forks.sortedForDisplay()
@@ -204,11 +233,12 @@ class GithubForkViewModel(
                         runCatching { repo.saveCachedForks(sorted) }
                         reported = true
                         val ahead = sorted.count { it.canFastForward }
-                        uiPlatform.showCheckResult(
-                            "Fork 检查完成",
-                            if (ahead > 0) "$ahead 个 fork 可快进" else "${sorted.size} 个 fork 都已一致",
-                            3,
+                        uiPlatform.clearCheckProgress()
+                        uiPlatform.showToast(
+                            if (ahead > 0) "检测完成：$ahead 个 fork 可快进" else "检测完成：${sorted.size} 个 fork 都已一致",
                         )
+                        // 列表里直接带上打包状态，不用再手动点「刷新打包状态」
+                        if (sorted.isNotEmpty()) refreshPackages()
                     }
                     .onFailure { error ->
                         _uiState.value = GithubForkUiState(

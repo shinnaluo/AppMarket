@@ -95,7 +95,7 @@ class GithubUpdatesViewModel(
         _selfUpdate.value?.let { downloadAsset(it, it.assets.firstOrNull { a -> a.name.endsWith(".apk", true) }) }
     }
 
-    private val inspectSemaphore = Semaphore(3)
+    private val inspectSemaphore = Semaphore(4)
 
     /** 单个 APK 超过这个大小就不解析了，避免为了一次检查下几百兆。 */
     private val MAX_INSPECT_BYTES = 80L * 1024 * 1024
@@ -165,14 +165,14 @@ class GithubUpdatesViewModel(
             val previous = _uiState.value.items
             _uiState.update { it.copy(loading = true, message = null) }
             var reported = false
-            uiPlatform.showCheckProgress("检查 GitHub 更新", "正在检查已跟踪仓库…", 0, tracked.value.size)
+            uiPlatform.showCheckProgress("GitHub 检测中", "共 ${tracked.value.size} 项，检测完自动收起", 0, tracked.value.size)
             try {
                 val locals = runCatching {
                     installed.installed().associateBy { it.packageName }
                 }.getOrDefault(emptyMap())
                 val fresh = runCatching {
                     repo.checkAll { done, total ->
-                        uiPlatform.showCheckProgress("检查 GitHub 更新", "已完成 $done/$total 个仓库", done, total)
+                        uiPlatform.showCheckProgress("GitHub 检测中", "已完成 $done/$total 个仓库", done, total)
                     }
                 }.getOrNull()
                 if (fresh == null) {
@@ -233,8 +233,8 @@ class GithubUpdatesViewModel(
                             }
                             val seen = inspectDone.updateAndGet { it + 1 }
                             uiPlatform.showCheckProgress(
-                                "检查 GitHub 更新",
-                                if (info != null) "已解析 $seen/$inspectTotal 个安装包" else "已完成 $seen/$inspectTotal 个仓库",
+                                "GitHub 检测中",
+                                "已解析 $seen/$inspectTotal 个安装包",
                                 seen,
                                 inspectTotal,
                             )
@@ -265,10 +265,9 @@ class GithubUpdatesViewModel(
                 runCatching { repo.saveCachedUpdates(sorted) }
                 reported = true
                 val updates = sorted.count { it.hasUpdate }
-                uiPlatform.showCheckResult(
-                    "GitHub 检查完成",
-                    if (updates > 0) "$updates 个仓库有新版本" else "${sorted.size} 个仓库都已是最新",
-                    3,
+                uiPlatform.clearCheckProgress()
+                uiPlatform.showToast(
+                    if (updates > 0) "检测完成：$updates 个可更新" else "检测完成：${sorted.size} 个都已最新",
                 )
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error

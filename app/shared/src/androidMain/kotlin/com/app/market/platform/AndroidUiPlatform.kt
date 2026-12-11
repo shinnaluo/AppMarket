@@ -39,6 +39,14 @@ class AndroidUiPlatform(
      */
     override suspend fun inspectApk(url: String, headers: Map<String, String>): ApkManifestInfo? =
         withContext(Dispatchers.IO) {
+            // 先走 Range：只取 zip 目录 + AndroidManifest.xml，几十 KB 就能拿到包名/版本号。
+            ApkRemoteManifest.read(url, headers)?.takeIf { it.packageName.isNotEmpty() }
+                ?: inspectApkByDownload(url, headers)
+        }
+
+    /** 兜底：Range 走不通（服务端不支持、zip 结构异常）时把整包下来读清单。 */
+    private suspend fun inspectApkByDownload(url: String, headers: Map<String, String>): ApkManifestInfo? =
+        withContext(Dispatchers.IO) {
             runCatching {
                 val dir = File(context.cacheDir, "gh-apk-inspect").apply { mkdirs() }
                 val file = File(dir, url.hashCode().toUInt().toString() + ".apk")
