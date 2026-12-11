@@ -106,6 +106,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import kotlin.math.roundToInt
+import com.app.market.ui.component.EmptyHint
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -585,12 +586,13 @@ private fun GithubSearchResults(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 2.dp),
             ) {
-                SelectChip("有 apk", state.apkOnly) { onApkOnlyChange(!state.apkOnly) }
-                SelectChip("近 30 天更新", state.recentOnly) { onRecentOnlyChange(!state.recentOnly) }
+                SelectChip("有 apk", state.apkOnly, onClick = { onApkOnlyChange(!state.apkOnly) })
+                SelectChip("近 30 天更新", state.recentOnly, onClick = { onRecentOnlyChange(!state.recentOnly) })
                 SelectChip(
                     text = if (state.language.isBlank()) "语言：全部" else "语言：${state.language}",
                     active = state.language.isNotBlank(),
-                ) { onLanguageCycle() }
+                    onClick = { onLanguageCycle() },
+                )
                 if (filtering) {
                     Text(
                         text = "显示 ${visible.size}/${state.items.size}",

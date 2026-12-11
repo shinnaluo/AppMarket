@@ -248,7 +248,7 @@ private fun UpdatesCardList(
             }
             val key = keyword.trim()
             byFilter && (key.isEmpty() ||
-                appDisplayName(app).contains(key, true) ||
+                app.displayName.contains(key, true) ||
                 app.packageName.contains(key, true))
         }
     }

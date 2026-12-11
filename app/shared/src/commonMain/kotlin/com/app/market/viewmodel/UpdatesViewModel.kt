@@ -17,6 +17,7 @@ import com.app.market.platform.UiPlatform
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -24,7 +25,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 @Immutable
 data class UpdatesUiState(
@@ -52,6 +54,7 @@ private data class RawUpdates(
     val errorMessage: String? = null,
 )
 
+@OptIn(ExperimentalTime::class)
 class UpdatesViewModel(
     private val sources: MarketSourceRepository,
     private val prefs: UpdatePreferencesRepository,
