@@ -107,11 +107,13 @@ class GithubDiscoverViewModel(
         viewModelScope.launch {
             val semaphore = Semaphore(4)
             coroutineScope {
-                pending.map { repo ->
+                pending.map { item ->
                     async {
                         semaphore.withPermit {
-                            val known = repo.hasApkRelease(repo.owner, repo.name).getOrNull() ?: false
-                            _uiState.update { it.copy(apkState = it.apkState + (repo.fullName to known)) }
+                            val known = this@GithubDiscoverViewModel.repo
+                                .hasApkRelease(item.owner, item.name)
+                                .getOrNull() ?: false
+                            _uiState.update { it.copy(apkState = it.apkState + (item.fullName to known)) }
                         }
                     }
                 }.awaitAll()
