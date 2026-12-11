@@ -105,6 +105,13 @@ class GithubCheckReceiver : BroadcastReceiver() {
     private suspend fun runCheck(context: Context) {
         val repo = org.koin.core.context.GlobalContext.get().get<GithubUpdateRepository>()
         val trackedCount = runCatching { repo.tracked.value.size }.getOrDefault(0)
+        // 跟设置页的「小米超级岛优化」开关联动：关着就只发普通通知
+        val island = runCatching {
+            org.koin.core.context.GlobalContext.get()
+                .get<com.app.market.domain.repository.InstallerPreferencesRepository>()
+                .xiaomiIslandOptimizationEnabled()
+        }.getOrDefault(false)
+        CheckProgressNotifier.setLiveUpdateEnabled(island)
         CheckProgressNotifier.progress(
             context,
             "GitHub 检测中",

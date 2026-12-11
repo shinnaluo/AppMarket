@@ -216,6 +216,16 @@ internal class UpdatePreferencesRepositoryImpl(
         }
     }
 
+    override suspend fun restoreIgnores(permanent: List<IgnoredUpdate>, once: List<IgnoredUpdate>) = ignoreMutex.withLock {
+        if (permanent.isEmpty() && once.isEmpty()) return@withLock
+        val currentPermanent = readIgnored(UpdatePreferenceKeys.PermanentIgnores)
+        val mergedPermanent = (currentPermanent + permanent).distinctBy { it.packageName }
+        val permanentNames = mergedPermanent.map { it.packageName }.toSet()
+        val currentOnce = readIgnored(UpdatePreferenceKeys.OnceIgnores).filterNot { it.packageName in permanentNames }
+        val mergedOnce = (currentOnce + once).filterNot { it.packageName in permanentNames }.distinctBy { it.packageName }
+        persistIgnores(mergedPermanent, mergedOnce)
+    }
+
     override suspend fun removePermanent(packageName: String) = ignoreMutex.withLock {
         val permanent = readIgnored(UpdatePreferenceKeys.PermanentIgnores).filterNot { it.packageName == packageName }
         persistIgnores(permanent, readIgnored(UpdatePreferenceKeys.OnceIgnores))

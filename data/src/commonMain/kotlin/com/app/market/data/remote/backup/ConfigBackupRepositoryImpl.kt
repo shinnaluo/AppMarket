@@ -2,11 +2,15 @@ package com.app.market.data.remote.backup
 
 import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.market.AppSource
+import com.app.market.domain.model.update.IgnoredUpdate
+import com.app.market.domain.model.update.UpdateHistoryEntry
 import com.app.market.domain.repository.BackupImportResult
 import com.app.market.domain.repository.ConfigBackupRepository
 import com.app.market.domain.repository.GithubForkRepository
 import com.app.market.domain.repository.GithubUpdateRepository
+import com.app.market.domain.repository.SearchHistoryRepository
 import com.app.market.domain.repository.ThemePreferencesRepository
+import com.app.market.domain.repository.UpdateHistoryRepository
 import com.app.market.domain.repository.UpdatePreferencesRepository
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
@@ -17,6 +21,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -35,6 +40,8 @@ internal class ConfigBackupRepositoryImpl(
     private val fork: GithubForkRepository,
     private val updates: UpdatePreferencesRepository,
     private val theme: ThemePreferencesRepository,
+    private val searchHistory: SearchHistoryRepository,
+    private val updateHistory: UpdateHistoryRepository,
 ) : ConfigBackupRepository {
 
     override suspend fun export(includeToken: Boolean): String {
@@ -54,6 +61,12 @@ internal class ConfigBackupRepositoryImpl(
                     put("itemCount", items.size)
                     put("items", buildJsonArray { items.forEach { add(itemJson(it)) } })
                 },
+            )
+            put("ignored", ignoredJson())
+            put("searchHistory", buildJsonArray { searchHistory.load().forEach { add(JsonPrimitive(it)) } })
+            put(
+                "updateHistory",
+                buildJsonArray { updateHistory.entries.value.forEach { add(historyJson(it)) } },
             )
             if (includeToken) {
                 val token = fork.token.value
@@ -120,6 +133,7 @@ internal class ConfigBackupRepositoryImpl(
         }
 
         val appliedSettings = importSettings(root["settings"] as? JsonObject)
+        val appliedExtra = importLists(holder, root)
 
         var tokenApplied = false
         val token = root.str("token")
@@ -130,7 +144,7 @@ internal class ConfigBackupRepositoryImpl(
         return BackupImportResult(
             tracked = imported,
             skipped = skipped,
-            settings = appliedSettings,
+            settings = appliedSettings + appliedExtra,
             token = tokenApplied,
         )
     }
@@ -173,6 +187,106 @@ internal class ConfigBackupRepositoryImpl(
                 },
             )
         }
+    }
+
+    private fun ignoredJson(): JsonObject = buildJsonObject {
+        put("permanent", buildJsonArray { updates.permanentIgnores.value.forEach { add(ignoreJson(it)) } })
+        put("once", buildJsonArray { updates.onceIgnores.value.forEach { add(ignoreJson(it)) } })
+    }
+
+    private fun ignoreJson(item: IgnoredUpdate): JsonObject = buildJsonObject {
+        put("appId", item.appId)
+        put("packageName", item.packageName)
+        put("displayName", item.displayName)
+        put("versionName", item.versionName)
+        put("versionCode", item.versionCode)
+        put("icon", item.icon)
+        put("isSystemApp", item.isSystemApp)
+        put("source", item.source?.name ?: "")
+    }
+
+    private fun historyJson(item: UpdateHistoryEntry): JsonObject = buildJsonObject {
+        put("appId", item.appId)
+        put("packageName", item.packageName)
+        put("displayName", item.displayName)
+        put("versionName", item.versionName)
+        put("versionCode", item.versionCode)
+        put("previousVersionName", item.previousVersionName)
+        put("icon", item.icon)
+        put("changeLog", item.changeLog)
+        put("installedAt", item.installedAt)
+        put("source", item.source?.name ?: "")
+    }
+
+    private fun parseIgnored(array: JsonArray?): List<IgnoredUpdate> {
+        if (array == null) return emptyList()
+        return array.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val pkg = obj.str("packageName")
+            if (pkg.isBlank()) return@mapNotNull null
+            IgnoredUpdate(
+                appId = obj.str("appId").toLongOrNull() ?: 0L,
+                packageName = pkg,
+                displayName = obj.str("displayName"),
+                versionName = obj.str("versionName"),
+                versionCode = obj.str("versionCode").toLongOrNull() ?: 0L,
+                icon = obj.str("icon"),
+                isSystemApp = obj.bool("isSystemApp") ?: false,
+                source = AppSource.entries.firstOrNull { it.name == obj.str("source") },
+            )
+        }
+    }
+
+    private fun parseHistory(array: JsonArray?): List<UpdateHistoryEntry> {
+        if (array == null) return emptyList()
+        return array.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val pkg = obj.str("packageName")
+            if (pkg.isBlank()) return@mapNotNull null
+            UpdateHistoryEntry(
+                appId = obj.str("appId").toLongOrNull() ?: 0L,
+                packageName = pkg,
+                displayName = obj.str("displayName"),
+                versionName = obj.str("versionName"),
+                versionCode = obj.str("versionCode").toLongOrNull() ?: 0L,
+                previousVersionName = obj.str("previousVersionName"),
+                icon = obj.str("icon"),
+                changeLog = obj.str("changeLog"),
+                installedAt = obj.str("installedAt").toLongOrNull() ?: 0L,
+                source = AppSource.entries.firstOrNull { it.name == obj.str("source") },
+            )
+        }
+    }
+
+    /** 忽略清单 / 搜索历史 / 更新历史：老备份里没有这几段就跳过。 */
+    private suspend fun importLists(holder: JsonObject, root: JsonObject): Int {
+        var applied = 0
+        val ignored = holder["ignored"] as? JsonObject ?: root["ignored"] as? JsonObject
+        if (ignored != null) {
+            val permanent = parseIgnored(ignored["permanent"] as? JsonArray)
+            val once = parseIgnored(ignored["once"] as? JsonArray)
+            if (permanent.isNotEmpty() || once.isNotEmpty()) {
+                updates.restoreIgnores(permanent, once)
+                applied += permanent.size + once.size
+            }
+        }
+        val searchArray = (holder["searchHistory"] as? JsonArray) ?: (root["searchHistory"] as? JsonArray)
+        if (searchArray != null) {
+            searchArray.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                .filter { it.isNotBlank() }
+                .asReversed()
+                .forEach { searchHistory.add(it) }
+            if (searchArray.isNotEmpty()) applied += searchArray.size
+        }
+        val historyArray = (holder["updateHistory"] as? JsonArray) ?: (root["updateHistory"] as? JsonArray)
+        if (historyArray != null) {
+            val items = parseHistory(historyArray)
+            if (items.isNotEmpty()) {
+                updateHistory.restore(items)
+                applied += items.size
+            }
+        }
+        return applied
     }
 
     private fun settingsJson(): JsonObject = buildJsonObject {

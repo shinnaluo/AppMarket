@@ -78,6 +78,7 @@ import com.app.market.ui.component.AdaptiveTopAppBar
 import com.app.market.ui.component.AppRow
 import com.app.market.ui.component.LoadingBox
 import com.app.market.ui.component.PageVerticalPadding
+import com.app.market.ui.component.SelectChip
 import com.app.market.ui.component.blur.BlurredBar
 import com.app.market.ui.component.blur.rememberBlurBackdrop
 import com.app.market.ui.model.AppActionKind
@@ -544,25 +545,6 @@ private fun SourceMenuItem(label: String, active: Boolean, onClick: () -> Unit) 
     )
 }
 
-@Composable
-private fun FilterChip(text: String, active: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .background(
-                color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer,
-                shape = RoundedCornerShape(50),
-            )
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-    ) {
-        Text(
-            text = text,
-            style = MiuixTheme.textStyles.footnote1,
-            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-            color = if (active) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
-        )
-    }
-}
 
 /** GitHub 源的结果列表：仓库卡 + 加入更新跟踪 + 加载更多。 */
 @OptIn(ExperimentalLayoutApi::class)
@@ -603,9 +585,9 @@ private fun GithubSearchResults(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 2.dp),
             ) {
-                FilterChip("有 apk", state.apkOnly) { onApkOnlyChange(!state.apkOnly) }
-                FilterChip("近 30 天更新", state.recentOnly) { onRecentOnlyChange(!state.recentOnly) }
-                FilterChip(
+                SelectChip("有 apk", state.apkOnly) { onApkOnlyChange(!state.apkOnly) }
+                SelectChip("近 30 天更新", state.recentOnly) { onRecentOnlyChange(!state.recentOnly) }
+                SelectChip(
                     text = if (state.language.isBlank()) "语言：全部" else "语言：${state.language}",
                     active = state.language.isNotBlank(),
                 ) { onLanguageCycle() }

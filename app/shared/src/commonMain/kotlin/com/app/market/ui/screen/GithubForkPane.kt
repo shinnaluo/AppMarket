@@ -66,25 +66,6 @@ import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-@Composable
-private fun FilterChip(text: String, active: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .background(
-                color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer,
-                shape = RoundedCornerShape(50),
-            )
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-    ) {
-        Text(
-            text = text,
-            style = MiuixTheme.textStyles.footnote1,
-            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-            color = if (active) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
-        )
-    }
-}
 
 @Composable
 internal fun GithubForkPane(
@@ -130,11 +111,9 @@ internal fun GithubForkPane(
     ) {
         if (savedToken.isBlank()) {
             item {
-                Text(
+                EmptyHint(
                     text = "还没填 GitHub 令牌，去「设置 · Fork」里填一次即可。",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalPadding = 24,
                 )
             }
         }
@@ -164,7 +143,7 @@ internal fun GithubForkPane(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             filters.forEachIndexed { index, (label, count) ->
-                                FilterChip(
+                                SelectChip(
                                     text = if (count > 0) "$label $count" else label,
                                     active = filter == index,
                                     onClick = { viewModel.setFilter(index) },
@@ -211,20 +190,16 @@ internal fun GithubForkPane(
             }
         } else if (!state.checked && state.error == null && savedToken.isNotBlank() && !state.loading) {
             item {
-                Text(
+                EmptyHint(
                     text = "下拉刷新或点右上角刷新，对比一次 fork 与上游。",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalPadding = 24,
                 )
             }
         } else if (state.checked && state.error == null) {
             item {
-                Text(
+                EmptyHint(
                     text = "没有找到 fork 仓库。",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalPadding = 24,
                 )
             }
         }

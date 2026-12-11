@@ -278,7 +278,7 @@ private fun GithubUpdatesPane(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = relativeTime(lastCheckedAt),
+                            text = relativeCheckedAt(lastCheckedAt),
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.weight(1f),
@@ -430,20 +430,16 @@ private fun GithubUpdatesPane(
 
         if (total == 0 && state.checked) {
             item {
-                Text(
+                EmptyHint(
                     text = "还没有跟踪任何仓库。添加后这里会列出各仓库最新 Release。",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalPadding = 24,
                 )
             }
         } else if (total == 0 && !state.checked && !state.loading) {
             item {
-                Text(
+                EmptyHint(
                     text = "下拉刷新或点右上角刷新，检查一次更新。",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalPadding = 24,
                 )
             }
         } else {
@@ -583,24 +579,6 @@ private fun updatePillLabel(state: DownloadState?): String = when {
     else -> "更新"
 }
 
-/** 主色小胶囊按钮：列表里一眼能看出是「点我下载/更新」 */
-@Composable
-private fun PrimaryPill(text: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .background(MiuixTheme.colorScheme.primary, RoundedCornerShape(50))
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-    ) {
-        Text(
-            text = text,
-            style = MiuixTheme.textStyles.footnote1,
-            fontWeight = FontWeight.Bold,
-            color = MiuixTheme.colorScheme.onPrimary,
-            maxLines = 1,
-        )
-    }
-}
 
 @Composable
 private fun GithubUpdateCard(
@@ -661,7 +639,7 @@ private fun GithubUpdateCard(
                 }
                 // 有更新时直接给一个「更新」按钮（原来那个圆形上箭头像上传，还点了没反应）
                 when {
-                    item.hasUpdate -> PrimaryPill(
+                    item.hasUpdate -> PrimaryPillButton(
                         text = updatePillLabel(downloadState),
                         onClick = onDownload,
                     )
@@ -895,17 +873,5 @@ fun GithubTokenPreference(viewModel: GithubForkViewModel) {
     }
 }
 
-/** 「3 分钟前 / 7 小时前 / 2 天前」；从没检查过就说还没检查。 */
-private fun relativeTime(atMillis: Long): String {
-    if (atMillis <= 0L) return "还没检查过"
-    val diff = (Clock.System.now().toEpochMilliseconds() - atMillis).coerceAtLeast(0L)
-    val minutes = diff / 60_000
-    return when {
-        minutes < 1 -> "刚刚检查"
-        minutes < 60 -> "${minutes} 分钟前检查"
-        minutes < 60 * 24 -> "${minutes / 60} 小时前检查"
-        else -> "${minutes / (60 * 24)} 天前检查"
-    }
-}
 
 

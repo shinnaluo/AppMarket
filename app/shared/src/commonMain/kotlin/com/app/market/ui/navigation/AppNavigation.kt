@@ -159,6 +159,8 @@ fun AppNavigation(
                             )
                         )
                     },
+                    onIgnoreVersion = { updatesViewModel.ignoreOnce(it) },
+                    onOpenUpdateHistory = { navigator.push(Route.UpdateHistory) },
                     onBack = { navigator.pop() },
                 )
             }

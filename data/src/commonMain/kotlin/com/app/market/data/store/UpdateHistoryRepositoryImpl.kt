@@ -65,6 +65,17 @@ internal class UpdateHistoryRepositoryImpl(
         _entries.value = updated
     }
 
+    override suspend fun restore(entries: List<UpdateHistoryEntry>) = serialized {
+        if (entries.isEmpty()) return@serialized
+        ensureLoaded()
+        val merged = (entries + _entries.value)
+            .distinctBy { it.packageName + "@" + it.versionCode + "@" + it.installedAt }
+            .sortedByDescending { it.installedAt }
+            .take(MAX_SIZE)
+        write(HistoryPreferenceKeys.Updates, merged)
+        _entries.value = merged
+    }
+
     override suspend fun removePending(packageName: String) = serialized {
         val pending = read(HistoryPreferenceKeys.PendingUpdates)
         val remaining = pending.filterNot { it.packageName == packageName }

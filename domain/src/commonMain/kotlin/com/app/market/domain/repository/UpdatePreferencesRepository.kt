@@ -46,6 +46,8 @@ interface UpdatePreferencesRepository {
     fun isIgnored(app: MarketAppInfo): Boolean
     suspend fun ignoreOnce(app: MarketAppInfo)
     suspend fun ignorePermanently(app: MarketAppInfo)
+    /** 从备份恢复忽略清单（与现有条目按包名合并）。 */
+    suspend fun restoreIgnores(permanent: List<IgnoredUpdate>, once: List<IgnoredUpdate>) = Unit
     suspend fun removePermanent(packageName: String)
     suspend fun removeOnce(packageName: String)
     suspend fun currentRemoveSearchAds(): Boolean

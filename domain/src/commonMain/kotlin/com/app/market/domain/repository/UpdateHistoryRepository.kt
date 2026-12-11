@@ -11,4 +11,7 @@ interface UpdateHistoryRepository {
     suspend fun removePending(packageName: String)
     suspend fun pendingEntries(): List<UpdateHistoryEntry>
     suspend fun clear()
+
+    /** 从备份恢复更新历史（合并去重，按时间倒序）。 */
+    suspend fun restore(entries: List<UpdateHistoryEntry>) = Unit
 }

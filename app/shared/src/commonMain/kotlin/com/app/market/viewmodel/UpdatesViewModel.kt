@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
 
 @Immutable
 data class UpdatesUiState(
@@ -35,6 +36,10 @@ data class UpdatesUiState(
     val filterQuickGames: Boolean = false,
     val filterReservationApps: Boolean = false,
     val updates: List<MarketAppInfo> = emptyList(),
+    /** 上次检查完成的时间；0 表示还没检查过。 */
+    val lastCheckedAt: Long = 0,
+    /** 检查失败时的原始原因，界面可展开看。 */
+    val errorMessage: String? = null,
 )
 
 /** Raw (unfiltered) update-check result. The visible [UpdatesUiState] is derived from this + prefs. */
@@ -43,6 +48,8 @@ private data class RawUpdates(
     val checkFailed: Boolean = false,
     val appListPermissionRequired: Boolean = false,
     val all: List<MarketAppInfo> = emptyList(),
+    val lastCheckedAt: Long = 0,
+    val errorMessage: String? = null,
 )
 
 class UpdatesViewModel(
@@ -87,6 +94,21 @@ class UpdatesViewModel(
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.Eagerly, UpdatesUiState(loading = true))
+
+    /** 更新页的筛选档位与搜索词，放 ViewModel 里，切到别的 tab 再回来还保留。 */
+    private val _filter = MutableStateFlow(0)
+    val filter: StateFlow<Int> = _filter.asStateFlow()
+
+    private val _keyword = MutableStateFlow("")
+    val keyword: StateFlow<String> = _keyword.asStateFlow()
+
+    fun setFilter(index: Int) {
+        _filter.value = index
+    }
+
+    fun setKeyword(value: String) {
+        _keyword.value = value
+    }
 
     private val pendingDownloads = mutableSetOf<String>()
     private var initialCheckStarted = false
@@ -186,6 +208,8 @@ class UpdatesViewModel(
                         checkFailed = false,
                         appListPermissionRequired = false,
                         all = finalUpdates,
+                        lastCheckedAt = Clock.System.now().toEpochMilliseconds(),
+                        errorMessage = null,
                     )
                 }
                 // The persisted cache predates source-aware rows and is Xiaomi-only.
@@ -194,8 +218,15 @@ class UpdatesViewModel(
                 _raw.update { it.copy(loading = false, checkFailed = false, appListPermissionRequired = true) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Throwable) {
-                _raw.update { it.copy(loading = false, checkFailed = true, appListPermissionRequired = false) }
+            } catch (e: Throwable) {
+                _raw.update {
+                    it.copy(
+                        loading = false,
+                        checkFailed = true,
+                        appListPermissionRequired = false,
+                        errorMessage = e.message ?: "检查更新失败",
+                    )
+                }
             }
         }
     }
@@ -253,6 +284,8 @@ class UpdatesViewModel(
             filterQuickGames = filterGames,
             filterReservationApps = filterReservations,
             updates = visible,
+            lastCheckedAt = raw.lastCheckedAt,
+            errorMessage = raw.errorMessage,
         )
     }
 }

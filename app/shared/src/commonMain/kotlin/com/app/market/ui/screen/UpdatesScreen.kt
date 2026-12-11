@@ -6,6 +6,8 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.download.DownloadState
+import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
@@ -73,11 +76,14 @@ import com.app.market.ui.component.AppActionButton
 import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.AppIcon
 import com.app.market.ui.component.CardSegmentContainer
+import com.app.market.ui.component.EmptyHint
 import com.app.market.ui.component.LoadingBox
 import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
+import com.app.market.ui.component.SelectChip
 import com.app.market.ui.model.AppActionKind
 import com.app.market.ui.util.appDisplayName
+import com.app.market.ui.util.relativeCheckedAt
 import com.app.market.ui.util.formatSize
 import com.app.market.viewmodel.UpdatesViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -88,6 +94,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -107,6 +114,8 @@ fun UpdatesTab(
     val uiPlatform = koinInject<UiPlatform>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val downloadStates = viewModel.downloadStates.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val keyword by viewModel.keyword.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
 
     val content: @Composable (Dp, Modifier, ScrollBehavior) -> Unit =
@@ -140,18 +149,45 @@ fun UpdatesTab(
                     uiPlatform = uiPlatform,
                 )
 
-                UpdatesContent.Error -> UpdatesHint(
-                    stringResource(Res.string.update_check_failed),
-                    listPadding
-                )
+                // 失败态给出原因和重试入口，不再只有一句「检查失败」
+                UpdatesContent.Error -> Column(
+                    modifier = Modifier.fillMaxSize().padding(listPadding),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    EmptyHint(stringResource(Res.string.update_check_failed), verticalPadding = 8)
+                    state.errorMessage?.let { reason ->
+                        Text(
+                            text = reason,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                        )
+                    }
+                    Text(
+                        text = "重试",
+                        style = MiuixTheme.textStyles.body2,
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(top = 12.dp)
+                            .clickable(interactionSource = null, indication = null) { viewModel.runCheck() }
+                            .padding(8.dp),
+                    )
+                }
 
-                UpdatesContent.Empty -> UpdatesHint(
-                    stringResource(Res.string.no_updates),
-                    listPadding
+                UpdatesContent.Empty -> EmptyHint(
+                    text = stringResource(Res.string.no_updates),
+                    modifier = Modifier.padding(listPadding),
+                    verticalPadding = 32,
                 )
 
                 UpdatesContent.Cards -> UpdatesCardList(
                     updates = state.updates,
+                    lastCheckedAt = state.lastCheckedAt,
+                    filter = filter,
+                    keyword = keyword,
                     downloadStates = downloadStates,
                     listState = listState,
                     listPadding = listPadding,
@@ -180,8 +216,12 @@ private enum class UpdatesContent { Loading, PermissionRequired, Error, Empty, C
 
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun UpdatesCardList(
     updates: List<MarketAppInfo>,
+    lastCheckedAt: Long,
+    filter: Int,
+    keyword: String,
     downloadStates: State<Map<String, DownloadState>>,
     listState: LazyListState,
     listPadding: PaddingValues,
@@ -190,6 +230,28 @@ private fun UpdatesCardList(
     modifier: Modifier
 ) {
     val updateActionText = stringResource(Res.string.update)
+    val activePhases = remember {
+        setOf(
+            DownloadPhase.QUEUED,
+            DownloadPhase.DOWNLOADING,
+            DownloadPhase.PAUSED,
+            DownloadPhase.INSTALLING,
+        )
+    }
+    val visible = remember(updates, filter, keyword, downloadStates.value) {
+        updates.filter { app ->
+            val byFilter = when (filter) {
+                1 -> app.isSystemApp
+                2 -> !app.isSystemApp
+                3 -> downloadStates.value[app.packageName]?.phase in activePhases
+                else -> true
+            }
+            val key = keyword.trim()
+            byFilter && (key.isEmpty() ||
+                appDisplayName(app).contains(key, true) ||
+                app.packageName.contains(key, true))
+        }
+    }
     val totalUpdateSize = remember(updates) {
         updates.sumOf { app -> app.deltaSize.takeIf { it > 0 } ?: app.apkSize }
     }
@@ -225,6 +287,12 @@ private fun UpdatesCardList(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             style = MiuixTheme.textStyles.body2.copy(lineHeight = 18.sp),
                         )
+                        Text(
+                            text = relativeCheckedAt(lastCheckedAt),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = MiuixTheme.textStyles.footnote1,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
                     }
                     AppButton(
                         text = stringResource(Res.string.update_all),
@@ -235,16 +303,44 @@ private fun UpdatesCardList(
                         colors = ButtonDefaults.buttonColorsPrimary(),
                     )
                 }
+                // 数量和筛选放同一组：点哪一档就按哪一档筛，和 GitHub 页保持一致
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val systemCount = updates.count { it.isSystemApp }
+                    val activeCount = updates.count { downloadStates.value[it.packageName]?.phase in activePhases }
+                    listOf(
+                        "全部 ${updates.size}",
+                        "系统 $systemCount",
+                        "用户 ${updates.size - systemCount}",
+                        "下载中 $activeCount",
+                    ).forEachIndexed { index, label ->
+                        SelectChip(
+                            text = label,
+                            active = filter == index,
+                            onClick = { viewModel.setFilter(index) },
+                        )
+                    }
+                }
+                TextField(
+                    value = keyword,
+                    onValueChange = viewModel::setKeyword,
+                    label = "搜索应用名或包名",
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                )
             }
         }
-        itemsIndexed(updates, key = { _, app -> app.packageName }) { index, app ->
+        itemsIndexed(visible, key = { _, app -> app.packageName }) { index, app ->
             val packageName = app.packageName
             val downloadState by remember(packageName) {
                 derivedStateOf { downloadStates.value[packageName] }
             }
             CardSegmentContainer(
                 isFirst = index == 0,
-                isLast = index == updates.lastIndex,
+                isLast = index == visible.lastIndex,
                 modifier = Modifier.animateItem(placementSpec = null),
                 horizontalPadding = 0.dp,
             ) {
