@@ -27,6 +27,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import org.jetbrains.compose.resources.getString
+import com.app.market.resources.download_failed
+import com.app.market.resources.Res
 
 const val APP_NOT_LISTED_MESSAGE = "应用商店尚未收录此应用"
 
@@ -173,7 +176,7 @@ class AppDetailViewModel(
             try {
                 runCatchingCancellable { downloadMeta(app, app.actionKind() == AppActionKind.UPDATE) }
                     .onSuccess { downloads.start(it) }
-                    .onFailure { uiPlatform.showToast(it.message ?: "Download failed") }
+                    .onFailure { uiPlatform.showToast(it.message ?: getString(Res.string.download_failed)) }
             } finally {
                 pendingDownloads.remove(app.packageName)
             }
@@ -187,7 +190,7 @@ class AppDetailViewModel(
             try {
                 runCatchingCancellable { downloadMeta(app, update = false) }
                     .onSuccess { downloads.start(it, installAfterDownload = false) }
-                    .onFailure { uiPlatform.showToast(it.message ?: "Download failed") }
+                    .onFailure { uiPlatform.showToast(it.message ?: getString(Res.string.download_failed)) }
             } finally {
                 pendingDownloads.remove(app.packageName)
             }

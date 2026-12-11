@@ -13,6 +13,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import com.app.market.resources.delete_failed
+import com.app.market.resources.load_failed
+import com.app.market.resources.Res
 
 data class SavedPackagesUiState(
     val loading: Boolean = false,
@@ -39,7 +43,7 @@ class SavedPackagesViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true) }
             val packages = runCatchingCancellable { service.list() }
-                .onFailure { uiPlatform.showToast(it.message ?: "Load failed") }
+                .onFailure { uiPlatform.showToast(it.message ?: getString(Res.string.load_failed)) }
                 .getOrDefault(emptyList())
             _uiState.update { it.copy(loading = false, packages = packages) }
         }
@@ -76,7 +80,7 @@ class SavedPackagesViewModel(
             runCatchingCancellable { service.delete(pkg.id) }
                 .onSuccess { refresh() }
                 .onFailure {
-                    uiPlatform.showToast(it.message ?: "Delete failed")
+                    uiPlatform.showToast(it.message ?: getString(Res.string.delete_failed))
                     refresh()
                 }
         }

@@ -28,6 +28,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import org.jetbrains.compose.resources.getString
+import com.app.market.resources.download_failed
+import com.app.market.resources.Res
 
 @Immutable
 data class UpdatesUiState(
@@ -262,7 +265,7 @@ class UpdatesViewModel(
                     sources.downloadUpdateMeta(app.source, app)
                 }
                     .onSuccess { downloads.start(it) }
-                    .onFailure { uiPlatform.showToast(it.message ?: "Download failed") }
+                    .onFailure { uiPlatform.showToast(it.message ?: getString(Res.string.download_failed)) }
             } finally {
                 pendingDownloads.remove(app.packageName)
             }

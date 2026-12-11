@@ -27,6 +27,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import org.jetbrains.compose.resources.getString
+import com.app.market.resources.handed_to_system_downloader
+import com.app.market.resources.link_copied
+import com.app.market.resources.Res
 
 @Immutable
 data class GithubUiState(
@@ -407,7 +411,7 @@ class GithubUpdatesViewModel(
         val finalUrl = com.app.market.domain.model.github.GithubMirror.route(rawUrl, if (useApi) "" else repo.mirrorPrefix.value)
         val fileName = picked.name.ifBlank { "${item.app.repo}-${item.tag}.apk" }
         if (uiPlatform.systemDownload(finalUrl, fileName, headers)) {
-            uiPlatform.showToast("已交给系统下载，通知栏可看进度")
+            viewModelScope.launch { uiPlatform.showToast(getString(Res.string.handed_to_system_downloader)) }
             return
         }
         downloads.start(
@@ -491,6 +495,16 @@ class GithubUpdatesViewModel(
         }
     }
 
+    /** 撤销「忽略此版本」：仓库维度记空串即清除。 */
+    fun cancelIgnoreTag(item: GithubUpdate) {
+        viewModelScope.launch {
+            repo.ignoreTag(item.app.key, "")
+            _uiState.update { state ->
+                state.copy(items = state.items.map { if (it.app.key == item.app.key) it.copy(app = it.app.copy(ignoredTag = "")) else it })
+            }
+        }
+    }
+
     fun ignoreTag(item: GithubUpdate) {
         viewModelScope.launch {
             repo.ignoreTag(item.app.key, item.tag)
@@ -503,7 +517,7 @@ class GithubUpdatesViewModel(
     /** 复制资产直链（可用于外部下载器）。 */
     fun copyText(text: String) {
         uiPlatform.copyToClipboard(text)
-        uiPlatform.showToast("已复制链接")
+        viewModelScope.launch { uiPlatform.showToast(getString(Res.string.link_copied)) }
     }
 
     fun openUrl(url: String) {

@@ -10,9 +10,11 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
-/** 大小标签：不足 1000MB 显示 "12.3MB"，否则 "1.5GB"；非正数返回空串。 */
+/** 大小标签：不足 1MB 用 B/KB，不足 1000MB 显示 "12.3MB"，否则 "1.5GB"；非正数返回空串。 */
 fun formatSize(size: Long): String {
     if (size <= 0) return ""
+    if (size < 1024) return "${size}B"
+    if (size < 1024 * 1024) return "${size / 1024}KB"
     val mb = size / 1024.0 / 1024.0
     val scaledMb = round(mb * 10).toLong()
     if (scaledMb < 10_000) return "${scaledMb / 10}.${scaledMb % 10}MB"

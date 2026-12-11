@@ -252,7 +252,7 @@ internal fun GithubUpdateDetail(
                         )
                         if (item.hasRelease) {
                             DetailActionRow(
-                                title = "忽略 ${item.tag}",
+                                title = if (item.ignored) "取消忽略 ${item.tag}" else "忽略 ${item.tag}",
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 onClick = onIgnore,
                             )

@@ -66,6 +66,7 @@ import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.app.market.ui.component.AppShapes
+import com.app.market.ui.util.formatSize
 
 /**
  * 下载按钮文案的唯一实现：列表胶囊传 [compact] = true 用短文案，详情用长文案。
@@ -133,10 +134,4 @@ internal fun AssetRow(
     }
 }
 
-private fun formatSize(bytes: Long): String = when {
-    bytes <= 0L -> ""
-    bytes >= 1024 * 1024 -> "${bytes / (1024 * 1024)}.${(bytes % (1024 * 1024)) * 10 / (1024 * 1024)} MB"
-    bytes >= 1024 -> "${bytes / 1024} KB"
-    else -> "$bytes B"
-}
 

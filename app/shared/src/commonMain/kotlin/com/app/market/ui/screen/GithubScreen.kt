@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +68,9 @@ import com.app.market.ui.util.relativeCheckedAt
 import com.app.market.ui.component.PrimaryPillButton
 import com.app.market.ui.component.EmptyHint
 import com.app.market.ui.component.AppShapes
+import com.app.market.resources.Res
+import com.app.market.resources.update_all
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * 「软件」页，页内三级切换：应用更新（本地已装应用）/ GitHub 软件更新 / Fork 跟进。
@@ -317,7 +319,7 @@ private fun GithubUpdatesPane(
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = "全部更新",
+                                text = stringResource(Res.string.update_all),
                                 style = MiuixTheme.textStyles.footnote1,
                                 fontWeight = FontWeight.Bold,
                                 color = MiuixTheme.colorScheme.primary,
@@ -481,7 +483,7 @@ private fun GithubUpdatesPane(
                     },
                     onDownloadAsset = { asset -> viewModel.downloadAsset(item, asset) },
                     onCopyAsset = viewModel::copyText,
-                    onIgnore = { viewModel.ignoreTag(item) },
+                    onIgnore = { if (item.ignored) viewModel.cancelIgnoreTag(item) else viewModel.ignoreTag(item) },
                     onTogglePrerelease = { viewModel.setPreferPrerelease(item, !item.app.preferPrerelease) },
                     onToggleActions = { viewModel.setCheckActions(item, !item.app.checkActions) },
                 )
@@ -503,7 +505,7 @@ private fun GithubUpdatesPane(
                 viewModel.remove(detailItem.app.key)
                 detailKey = null
             },
-            onIgnore = { viewModel.ignoreTag(detailItem) },
+            onIgnore = { if (detailItem.ignored) viewModel.cancelIgnoreTag(detailItem) else viewModel.ignoreTag(detailItem) },
             onTogglePrerelease = { viewModel.setPreferPrerelease(detailItem, !detailItem.app.preferPrerelease) },
             onToggleActions = { viewModel.setCheckActions(detailItem, !detailItem.app.checkActions) },
         )
@@ -599,7 +601,7 @@ private fun GithubUpdateCard(
                 Box(
                     modifier = Modifier
                         .size(38.dp)
-                        .background(MiuixTheme.colorScheme.surfaceContainer, RoundedCornerShape(10.dp)),
+                        .background(MiuixTheme.colorScheme.surfaceContainer, AppShapes.Small),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -692,7 +694,7 @@ private fun GithubUpdateCard(
                 ) {
                     if (item.hasRelease) {
                         Text(
-                            text = "忽略此版本",
+                            text = if (item.ignored) "取消忽略" else "忽略此版本",
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.clickable { onIgnore() },

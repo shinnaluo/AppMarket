@@ -65,6 +65,9 @@ import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.app.market.resources.Res
+import com.app.market.resources.fork_search_hint
+import org.jetbrains.compose.resources.stringResource
 import com.app.market.ui.component.SelectChip
 import com.app.market.ui.component.EmptyHint
 
@@ -155,7 +158,7 @@ internal fun GithubForkPane(
                         TextField(
                             value = keyword,
                             onValueChange = viewModel::setKeyword,
-                            label = "搜索 fork 或上游仓库名",
+                            label = stringResource(Res.string.fork_search_hint),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )

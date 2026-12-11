@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import com.app.market.resources.download_failed
+import com.app.market.resources.Res
 
 @Immutable
 data class HistoricalVersionsUiState(
@@ -102,7 +105,7 @@ class HistoricalVersionsViewModel(
     fun download(version: HistoricalVersion) {
         runCatching { wandoujia.historicalDownloadMeta(version) }
             .onSuccess { downloads.start(it, installAfterDownload = false) }
-            .onFailure { uiPlatform.showToast(it.message ?: "Download failed") }
+            .onFailure { uiPlatform.showToast(it.message ?: getString(Res.string.download_failed)) }
     }
 
     fun pause(version: HistoricalVersion) {

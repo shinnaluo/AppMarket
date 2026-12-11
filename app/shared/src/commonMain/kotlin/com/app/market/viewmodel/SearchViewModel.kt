@@ -26,6 +26,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import com.app.market.resources.download_failed
+import com.app.market.resources.Res
 
 /** 每个来源独立翻页，各自的结尾位置可能不同。 */
 @Immutable
@@ -391,7 +394,7 @@ class SearchViewModel(
                     }
                 }
                     .onSuccess { downloads.start(it) }
-                    .onFailure { uiPlatform.showToast(it.message ?: "Download failed") }
+                    .onFailure { uiPlatform.showToast(it.message ?: getString(Res.string.download_failed)) }
             } finally {
                 pendingDownloads.remove(app.packageName)
             }
