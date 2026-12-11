@@ -101,6 +101,8 @@ fun UpdatesTab(
     onOpenDetail: (MarketAppInfo) -> Unit,
     /** true 时不建自己的 Scaffold，供「软件」页内嵌使用。 */
     embedded: Boolean = false,
+    /** 内嵌时用外层 Scaffold 的滚动行为，避免每帧新建导致列表滚不动。 */
+    scrollBehavior: ScrollBehavior? = null,
 ) {
     val uiPlatform = koinInject<UiPlatform>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -156,7 +158,7 @@ fun UpdatesTab(
                     viewModel = viewModel,
                     onOpenDetail = onOpenDetail,
                     modifier = Modifier
-                        .fillMaxHeight()
+                        .fillMaxSize()
                         .scrollEndHaptic()
                         .overScrollVertical()
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
@@ -166,7 +168,7 @@ fun UpdatesTab(
     }
 
     if (embedded) {
-        content(0.dp, Modifier, MiuixScrollBehavior())
+        content(0.dp, Modifier, scrollBehavior ?: MiuixScrollBehavior())
     } else {
         MainTabScaffold(title = stringResource(Res.string.nav_updates)) { topPadding, backdropModifier, scrollBehavior ->
             content(topPadding, backdropModifier, scrollBehavior)
