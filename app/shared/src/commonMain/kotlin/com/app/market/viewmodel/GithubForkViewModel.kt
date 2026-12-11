@@ -261,18 +261,22 @@ class GithubForkViewModel(
     }
 
     /**
-     * 列表顺序：可快进（落后上游）→ 已一致 → 检查失败；可快进的按落后提交数倒序，
-     * 同数量按仓库名兜底，保证每次刷新的顺序固定。
+     * 列表顺序：
+     * 1) 需要跟进的（落后上游，含可快进和需手动合并）在最前，按落后提交数从多到少；
+     * 2) 不需要跟进的（已一致、领先上游）在后，按领先上游提交数从多到少；
+     * 3) 检查失败的垫底；
+     * 同一档内再按仓库名兜底，保证每次刷新的顺序固定。
      */
     private fun List<GithubFork>.sortedForDisplay(): List<GithubFork> = sortedWith(
         compareBy<GithubFork> { fork ->
             when {
                 fork.error != null -> 2
-                fork.canFastForward -> 0
+                fork.behindBy > 0 -> 0
                 else -> 1
             }
         }
-            .thenByDescending { it.behindBy }
+            .thenByDescending { if (it.error == null && it.behindBy > 0) it.behindBy else 0 }
+            .thenByDescending { if (it.error == null && it.behindBy <= 0) it.aheadBy else 0 }
             .thenBy { "${it.owner}/${it.repo}".lowercase() }
     )
 }
