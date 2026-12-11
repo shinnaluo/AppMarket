@@ -121,23 +121,18 @@ data class GithubRepoSummary(
     val language: String = "",
     val updatedAt: String = "",
     val archived: Boolean = false,
+    /** 最近一次 Release 里带不带 apk（已知才有值，未知时按 false 处理）。 */
+    val hasApk: Boolean = false,
+    /** updatedAt 是否在最近 30 天内。 */
+    val updatedRecent: Boolean = false,
+    /** 「像应用」的粗打分，见 [StarClassifier]。 */
+    val appScore: Int = 0,
 ) {
     val fullName: String get() = "$owner/$name"
     val repoUrl: String get() = "https://github.com/$owner/$name"
 
-    /**
-     * 粗判「这看起来是个能装的 App」：语言是移动端常用语言，且描述里没有
-     * library/sdk/plugin/theme 这类明显是库的词。命中不了的仍然显示，只用于筛选。
-     */
-    val looksLikeApp: Boolean
-        get() {
-            val text = (description + " " + name).lowercase()
-            val libraryWords = listOf("library", "sdk", "plugin", "framework", "theme", "template", "api wrapper")
-            if (libraryWords.any(text::contains)) return false
-            val appLanguages = setOf("kotlin", "java", "dart", "swift", "c#", "javascript", "typescript", "rust")
-            if (language.lowercase() in appLanguages) return true
-            return archived.not() && stars >= 50 && text.contains("app")
-        }
+    /** 这看起来是个能装的 App（按语言、描述、apk 综合判定）。 */
+    val looksLikeApp: Boolean get() = StarClassifier.looksLikeApp(appScore)
 }
 
 /**

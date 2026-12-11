@@ -6,7 +6,6 @@ import com.app.market.data.install.BackgroundLaunchBlockedException
 import com.app.market.data.install.DeltaFallbackBus
 import com.app.market.data.install.RemotePackageDownloader
 import com.app.market.data.install.platform.InstallResultHandler
-import com.app.market.data.install.KeepAliveService
 import com.app.market.data.install.platform.InstallTaskLauncher
 import com.app.market.data.install.platform.InstallTaskProcessor
 import com.app.market.data.install.platform.PackageChangeHandler
@@ -284,12 +283,8 @@ internal class AndroidDownloadDataSource(
                         errorMessage = "",
                     )
                 }
-                // 下载期间挂前台服务，防止切后台被冻结后网络断掉
-                KeepAliveService.begin(
-                    context = context.applicationContext,
-                    label = record.request.displayName.ifBlank { record.request.packageName },
-                    detail = "正在下载 / 安装",
-                )
+                // 下载与安装都跑在 InstallForegroundService 里：同一个前台服务、同一条常驻通知，
+                // 这里不再额外挂保活服务，否则通知栏会出现两条并排的进度通知
                 val events = if (record.installAfterDownload) {
                     installer.install(record.request)
                 } else {
@@ -299,7 +294,6 @@ internal class AndroidDownloadDataSource(
                     handleEvent(taskId, record, event)
                 }
             } finally {
-                KeepAliveService.end(context.applicationContext)
                 if (needsSlot) downloadSlots.release()
             }
             confirmInstall(taskId)

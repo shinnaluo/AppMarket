@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -44,6 +45,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
@@ -310,7 +312,9 @@ fun SearchTab(
                     onTrack = githubViewModel::track,
                     onLoadMore = githubViewModel::loadMore,
                     onCheckApk = githubViewModel::checkApk,
-                    onAppOnlyChange = githubViewModel::setAppOnly,
+                    onApkOnlyChange = githubViewModel::setApkOnly,
+                    onRecentOnlyChange = githubViewModel::setRecentOnly,
+                    onLanguageCycle = githubViewModel::cycleLanguage,
                 )
             } else Crossfade(
                 targetState = state.loading && state.results.isEmpty(),
@@ -505,7 +509,28 @@ private fun SearchResultsList(
     }
 }
 
+@Composable
+private fun FilterChip(text: String, active: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .background(
+                color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer,
+                shape = RoundedCornerShape(50),
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.footnote1,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+            color = if (active) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
+        )
+    }
+}
+
 /** GitHub 源的结果列表：仓库卡 + 加入更新跟踪 + 加载更多。 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GithubSearchResults(
     state: com.app.market.viewmodel.GithubDiscoverUiState,
@@ -514,9 +539,12 @@ private fun GithubSearchResults(
     onTrack: (com.app.market.domain.model.github.GithubRepoSummary) -> Unit,
     onLoadMore: () -> Unit,
     onCheckApk: (com.app.market.domain.model.github.GithubRepoSummary) -> Unit,
-    onAppOnlyChange: (Boolean) -> Unit,
+    onApkOnlyChange: (Boolean) -> Unit,
+    onRecentOnlyChange: (Boolean) -> Unit,
+    onLanguageCycle: () -> Unit,
 ) {
-    val visible = if (state.appOnly) state.items.filter { it.looksLikeApp } else state.items
+    val visible = state.visible
+    val filtering = state.apkOnly || state.recentOnly || state.language.isNotBlank()
     LazyColumn(
         modifier = modifier,
         contentPadding = contentPadding,
@@ -535,18 +563,23 @@ private fun GithubSearchResults(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "只看像应用的",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.clickable { onAppOnlyChange(!state.appOnly) },
-                )
-                if (state.appOnly) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
+                FilterChip("有 apk", state.apkOnly) { onApkOnlyChange(!state.apkOnly) }
+                FilterChip("近 30 天更新", state.recentOnly) { onRecentOnlyChange(!state.recentOnly) }
+                FilterChip(
+                    text = if (state.language.isBlank()) "语言：全部" else "语言：${state.language}",
+                    active = state.language.isNotBlank(),
+                ) { onLanguageCycle() }
+                if (filtering) {
                     Text(
-                        text = "已过滤（${state.items.size - visible.size} 个被隐藏）",
+                        text = "显示 ${visible.size}/${state.items.size}",
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 2.dp, top = 4.dp),
                     )
                 }
             }
@@ -573,6 +606,7 @@ private fun GithubSearchResults(
                             repo.language.takeIf { it.isNotBlank() },
                             repo.updatedAt.takeIf { it.isNotBlank() }?.let { "更新 $it" },
                             if (repo.archived) "已归档" else null,
+                            if (repo.looksLikeApp) "像应用" else null,
                         ).joinToString(" · "),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -591,17 +625,18 @@ private fun GithubSearchResults(
                             .clickable(enabled = repo.fullName !in state.tracked) { onTrack(repo) }
                             .padding(top = 4.dp),
                     )
-                    val apk = state.apkState[repo.fullName]
+                    val known = state.apkState[repo.fullName] ?: repo.hasApk
                     Text(
-                        text = when (apk) {
-                            null -> if (repo.fullName in state.apkState) "查询中…" else "查安装包"
-                            true -> "有 apk"
-                            false -> "无 apk"
+                        text = when {
+                            repo.fullName !in state.apkState && !repo.hasApk -> "查安装包"
+                            repo.fullName in state.apkState && state.apkState[repo.fullName] == null -> "查询中…"
+                            known -> "有 apk"
+                            else -> "无 apk"
                         },
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier
-                            .clickable(enabled = apk == null) { onCheckApk(repo) }
+                            .clickable(enabled = state.apkState[repo.fullName] == null) { onCheckApk(repo) }
                             .padding(top = 4.dp),
                     )
                     }

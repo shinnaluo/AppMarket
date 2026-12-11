@@ -22,4 +22,12 @@ object GithubPreferenceKeys {
 
     /** Fork 跟进用的 GitHub 令牌（PAT，仅本地保存）。 */
     val Token = StringPreferenceKey(NS, "token")
+
+    /**
+     * 用户「忽略此版本」记下的 tag，键形如 `ignored/{owner}/{repo}`。
+     *
+     * 按仓库而不是按跟踪项存：同一个仓库换个包名再跟踪、或者先从发现页忽略，
+     * 都不该把这条记录丢掉。
+     */
+    fun ignoredTag(owner: String, repo: String) = StringPreferenceKey(NS, "ignored/$owner/$repo")
 }

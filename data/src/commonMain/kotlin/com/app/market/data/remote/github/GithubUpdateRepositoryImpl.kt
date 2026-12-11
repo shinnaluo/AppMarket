@@ -7,6 +7,7 @@ import com.app.market.domain.model.github.GithubRateLimit
 import com.app.market.domain.model.github.GithubRepoSummary
 import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.github.GithubUpdate
+import com.app.market.domain.model.github.StarClassifier
 import com.app.market.domain.repository.GithubUpdateRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -14,7 +15,9 @@ import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -108,8 +111,31 @@ internal class GithubUpdateRepositoryImpl(
     }
 
     override suspend fun ignoreTag(key: String, tag: String) {
-        persist(_tracked.value.map { if (it.key == key) it.copy(ignoredTag = tag) else it })
+        // 记在仓库维度上（ignored/{owner}/{repo}），换包名重新跟踪也不会丢；
+        // 跟踪项里的 ignoredTag 同步保留，兼容旧备份与旧读数
+        val repoKey = key.substringBefore("#")
+        val owner = repoKey.substringBefore("/")
+        val repo = repoKey.substringAfter("/", "")
+        if (owner.isNotBlank() && repo.isNotBlank()) {
+            preferences.put(GithubPreferenceKeys.ignoredTag(owner, repo), tag)
+        }
+        persist(
+            _tracked.value.map {
+                if (it.key == key) it.copy(ignoredTag = tag)
+                else if (owner.isNotBlank() && repo.isNotBlank() && it.owner == owner && it.repo == repo) {
+                    it.copy(ignoredTag = tag)
+                } else {
+                    it
+                }
+            },
+        )
     }
+
+    /** 仓库维度记下的忽略版本；没有则回落到跟踪项里的值。 */
+    private suspend fun ignoredTagOf(app: GithubTrackedApp): String =
+        preferences.read(GithubPreferenceKeys.ignoredTag(app.owner, app.repo))
+            ?.takeIf { it.isNotBlank() }
+            ?: app.ignoredTag
 
     /** ETag 缓存：仓库没发新版时 GitHub 回 304，省流量也省额度。 */
     private val cache = mutableMapOf<String, Pair<String, GithubUpdate>>()
@@ -151,11 +177,17 @@ internal class GithubUpdateRepositoryImpl(
     override suspend fun hasApkRelease(owner: String, repo: String): Result<Boolean> = runCatching {
         val json = requestGet("https://api.github.com/repos/$owner/$repo/releases?per_page=1")
         val latest = json.jsonArray.firstOrNull() as? JsonObject ?: return@runCatching false
-        (latest["assets"] as? JsonArray)
+        val result = (latest["assets"] as? JsonArray)
             ?.mapNotNull { it as? JsonObject }
             ?.any { it.optString("name").endsWith(".apk", ignoreCase = true) }
             ?: false
+        // 查过就记住，下次搜索直接用，不再为同一个仓库重复花额度
+        apkCache["$owner/$repo"] = result
+        result
     }
+
+    /** 已知「有没有 apk」的仓库（本次进程内查过的）。 */
+    private val apkCache = mutableMapOf<String, Boolean>()
 
     override val wifiOnly: StateFlow<Boolean> = preferences
         .observe(GithubPreferenceKeys.WifiOnly)
@@ -229,15 +261,40 @@ internal class GithubUpdateRepositoryImpl(
         val owner = ownerObj?.optString("login").orEmpty()
         val name = obj.optString("name")
         if (owner.isBlank() || name.isBlank()) return@mapNotNull null
+        val description = obj.optString("description")
+        val language = obj.optString("language")
+        val updatedAt = obj.optString("updated_at").take(10)
+        val archived = obj.optString("archived").toBooleanStrictOrNull() ?: false
+        val stars = obj.optString("stargazers_count").toIntOrNull() ?: 0
+        val hasApk = apkCache["$owner/$name"] ?: false
+        val updatedRecent = isUpdatedRecent(updatedAt)
         GithubRepoSummary(
             owner = owner,
             name = name,
-            description = obj.optString("description"),
-            stars = obj.optString("stargazers_count").toIntOrNull() ?: 0,
-            language = obj.optString("language"),
-            updatedAt = obj.optString("updated_at").take(10),
-            archived = obj.optString("archived").toBooleanStrictOrNull() ?: false,
+            description = description,
+            stars = stars,
+            language = language,
+            updatedAt = updatedAt,
+            archived = archived,
+            hasApk = hasApk,
+            updatedRecent = updatedRecent,
+            appScore = StarClassifier.score(
+                name = name,
+                description = description,
+                language = language,
+                hasApk = hasApk,
+                updatedRecent = updatedRecent,
+                archived = archived,
+                stars = stars,
+            ),
         )
+    }
+
+    /** updated_at 是 `yyyy-MM-dd`；解析不出来就当作不是最近更新，只影响筛选，不影响展示。 */
+    private fun isUpdatedRecent(updatedAt: String): Boolean {
+        if (updatedAt.length < 10) return false
+        val instant = runCatching { Instant.parse("${updatedAt.take(10)}T00:00:00Z") }.getOrNull() ?: return false
+        return instant >= Clock.System.now() - 30.days
     }
 
     override suspend fun markChecked() {
@@ -285,7 +342,7 @@ internal class GithubUpdateRepositoryImpl(
             cached?.first?.takeIf { it.isNotBlank() }?.let { header(HttpHeaders.IfNoneMatch, it) }
         }
         if (response.status.value == 304 && cached != null) {
-            return cached.second.copy(app = app)
+            return cached.second.copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
         }
         when (response.status.value) {
             404 -> return GithubUpdate(app, error = "仓库不存在或没有发布 Release")
@@ -316,7 +373,9 @@ internal class GithubUpdateRepositoryImpl(
             assets = readAssets(picked["assets"] as? JsonArray),
         )
         response.headers[HttpHeaders.ETag]?.let { cache[app.key] = it to latest }
-        return if (app.checkActions) latest.withLatestRun(fetchRun(app)) else latest
+        val resolved = if (app.checkActions) latest.withLatestRun(fetchRun(app)) else latest
+        // 忽略记录可能来自别的入口（发现页 / 换过包名），以仓库维度记下的 tag 为准
+        return resolved.copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
     }
 
     /** 最新一次 Actions 构建；失败不影响 Release 结果。 */
