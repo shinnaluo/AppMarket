@@ -1,12 +1,22 @@
 package com.app.market.ui.util
 
+import androidx.compose.runtime.Composable
 import com.app.market.domain.model.market.MarketAppInfo
+import com.app.market.resources.Res
+import com.app.market.resources.count_scale_1_threshold
+import com.app.market.resources.count_scale_1_unit
+import com.app.market.resources.count_scale_2_threshold
+import com.app.market.resources.count_scale_2_unit
+import com.app.market.resources.count_scale_3_threshold
+import com.app.market.resources.count_scale_3_unit
+import com.app.market.resources.install_count
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import kotlin.math.round
 import kotlin.time.Clock
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -26,20 +36,53 @@ private const val WAN = 10_000L
 private const val YI = 100_000_000L
 
 /**
- * 人类可读的计数：低于一万显示原值，一万及以上用「万」，一亿及以上用「亿」，
- * 例如 50000 -> "5万"、123456 -> "12.3万"、250000000 -> "2.5亿"。非正数返回空串。
+ * 缩放计数并接上本地化的单位。阈值和单位都由资源给出，中文走「万 / 亿」，
+ * 英文走「K / M / B」，各自保持本语言的进位习惯。
  */
-fun formatCount(count: Long): String = when {
-    count <= 0 -> ""
-    count < WAN -> count.toString()
-    count < YI -> oneDecimal(count, WAN) + "万"
-    else -> oneDecimal(count, YI) + "亿"
+internal fun scaledCount(count: Long, thresholds: List<Long>, units: List<String>): String {
+    if (count <= 0) return ""
+    var tier = -1
+    for (index in thresholds.indices) {
+        if (index < units.size && count >= thresholds[index]) tier = index else break
+    }
+    if (tier < 0) return count.toString()
+    return oneDecimal(count, thresholds[tier]) + units[tier]
 }
 
+/** 人类可读的计数，带当前语言的单位；非正数返回空串。 */
+@Composable
+fun formatCount(count: Long): String = scaledCount(
+    count,
+    listOf(
+        stringResource(Res.string.count_scale_1_threshold).toLongOrNull() ?: WAN,
+        stringResource(Res.string.count_scale_2_threshold).toLongOrNull() ?: YI,
+        stringResource(Res.string.count_scale_3_threshold).toLongOrNull() ?: YI,
+    ),
+    listOf(
+        stringResource(Res.string.count_scale_1_unit),
+        stringResource(Res.string.count_scale_2_unit),
+        stringResource(Res.string.count_scale_3_unit),
+    ),
+)
+
 /** 「今日」应用卡片副标题，优先展示商店分类和安装次数。 */
-fun MarketAppInfo.todayAppSummary(): String = buildList {
+@Composable
+fun MarketAppInfo.todayAppSummary(): String {
+    val installs = formatCount(downloadCount)
+        .takeIf(String::isNotBlank)
+        ?.let { stringResource(Res.string.install_count, it) }
+    return summaryJoin(category, installs, publisherName, packageName)
+}
+
+/** 分类 / 安装量两段拼成副标题，都缺时回落到发行方或包名。 */
+internal fun summaryJoin(
+    category: String,
+    installs: String?,
+    publisherName: String,
+    packageName: String,
+): String = buildList {
     category.trim().takeIf(String::isNotBlank)?.let(::add)
-    formatCount(downloadCount).takeIf(String::isNotBlank)?.let { add("${it}次安装") }
+    installs?.takeIf(String::isNotBlank)?.let(::add)
 }.joinToString(" | ").ifBlank { publisherName.ifBlank { packageName } }
 
 /** 今日奖项标签：标题已经是应用名时不重复显示应用名。 */

@@ -49,7 +49,7 @@ class AppDetailExternalLookupTest {
             )
         }
 
-        assertEquals(APP_NOT_LISTED_MESSAGE, error.message)
+        assertEquals(APP_NOT_LISTED_CODE, error.message)
     }
 
     @Test

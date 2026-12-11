@@ -70,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.github.GithubFork
+import com.app.market.domain.model.github.PackStatus
 import com.app.market.ui.component.MarkdownText
 import com.app.market.viewmodel.GithubDiscoverViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -100,6 +101,11 @@ import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.app.market.resources.Res
+import com.app.market.resources.pack_state_unknown
+import com.app.market.resources.pack_state_failed
+import com.app.market.resources.pack_state_success
+import com.app.market.resources.pack_state_running
+import com.app.market.resources.pack_state_queued
 import com.app.market.resources.fork_search_hint
 import org.jetbrains.compose.resources.stringResource
 import com.app.market.ui.component.SelectChip
@@ -281,13 +287,14 @@ private fun GithubForkCard(
                 },
             )
                         // 打包状态常驻这一行：不用点「刷新打包状态」也能看到最近一次运行结果
-            val packText = fork.packStatus ?: stringResource(Res.string.fork_pack_not_run)
+            val packText = fork.packStatus?.let { packStateLabel(it) }
+                ?: stringResource(Res.string.fork_pack_not_run)
             Text(
                 text = stringResource(Res.string.fork_pack_line, packText),
                 style = MiuixTheme.textStyles.footnote1,
                 color = when (fork.packStatus) {
-                    "成功" -> MiuixTheme.colorScheme.primary
-                    "失败" -> MiuixTheme.colorScheme.error
+                    PackStatus.SUCCESS -> MiuixTheme.colorScheme.primary
+                    PackStatus.FAILED -> MiuixTheme.colorScheme.error
                     null -> MiuixTheme.colorScheme.onSurfaceVariantSummary
                     else -> MiuixTheme.colorScheme.primary
                 },
@@ -351,6 +358,15 @@ Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.pad
  * 把 compare 失败的原因归成几类，先说结论再给原文：
  * 限流、令牌、仓库不存在、超时、其他网络问题。
  */
+@Composable
+private fun packStateLabel(code: String): String = when (code) {
+    PackStatus.QUEUED -> stringResource(Res.string.pack_state_queued)
+    PackStatus.RUNNING -> stringResource(Res.string.pack_state_running)
+    PackStatus.SUCCESS -> stringResource(Res.string.pack_state_success)
+    PackStatus.FAILED -> stringResource(Res.string.pack_state_failed)
+    else -> stringResource(Res.string.pack_state_unknown)
+}
+
 @Composable
 private fun forkErrorHeadline(raw: String): String {
     val text = raw.lowercase()

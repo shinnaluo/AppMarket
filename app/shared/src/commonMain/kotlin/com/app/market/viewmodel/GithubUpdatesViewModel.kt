@@ -28,9 +28,27 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.jetbrains.compose.resources.getString
+import com.app.market.resources.Res
+import com.app.market.resources.github_check_assets_line
+import com.app.market.resources.github_check_done_none
+import com.app.market.resources.github_check_done_some
+import com.app.market.resources.github_check_done_title
+import com.app.market.resources.github_check_failed
+import com.app.market.resources.github_check_kept_previous
+import com.app.market.resources.github_check_repos_line
+import com.app.market.resources.github_check_running_title
+import com.app.market.resources.github_check_start_line
+import com.app.market.resources.github_metered_download
+import com.app.market.resources.github_metered_download_hint
+import com.app.market.resources.github_need_package_name
+import com.app.market.resources.github_package_mismatch
+import com.app.market.resources.github_queued_count
+import com.app.market.resources.github_release_no_apk
+import com.app.market.resources.github_repo_already_tracked
+import com.app.market.resources.github_repo_format_hint
 import com.app.market.resources.handed_to_system_downloader
 import com.app.market.resources.link_copied
-import com.app.market.resources.Res
+import com.app.market.resources.unknown_error
 
 @Immutable
 data class GithubUiState(
@@ -78,7 +96,7 @@ class GithubUpdatesViewModel(
     private var checkJob: kotlinx.coroutines.Job? = null
 
     /** 应用自更新：查本仓库（fork）的 Release，和自己已装版本比。 */
-    val appVersionName: String = uiPlatform.appVersionName.ifBlank { "未知" }
+    val appVersionName: String = uiPlatform.appVersionName
 
     private val _selfUpdate = MutableStateFlow<GithubUpdate?>(null)
     val githubSearchEnabled: StateFlow<Boolean> = repo.githubSearchEnabled
@@ -195,7 +213,15 @@ class GithubUpdatesViewModel(
             var reported = false
             val trackedTotal = tracked.value.size
             _uiState.update { it.copy(progressDone = 0, progressTotal = trackedTotal) }
-            uiPlatform.showCheckProgress("GitHub 检测中", "共 $trackedTotal 项，结束后自动收起", 0, trackedTotal)
+            val checkingTitle = getString(Res.string.github_check_running_title)
+            // 仓库进度回调不是 inline 的，只能在进入检测前先把文案模板取好
+            val reposTemplate = getString(Res.string.github_check_repos_line)
+            uiPlatform.showCheckProgress(
+                checkingTitle,
+                getString(Res.string.github_check_start_line, trackedTotal.toString()),
+                0,
+                trackedTotal,
+            )
             try {
                 val locals = runCatching {
                     installed.installed().associateBy { it.packageName }
@@ -203,14 +229,21 @@ class GithubUpdatesViewModel(
                 val fresh = runCatching {
                     repo.checkAll { done, total ->
                         _uiState.update { it.copy(progressDone = done, progressTotal = total) }
-                        uiPlatform.showCheckProgress("GitHub 检测中", "已完成 $done/$total 个仓库", done, total)
+                        uiPlatform.showCheckProgress(
+                            checkingTitle,
+                            reposTemplate
+                                .replace("{done}", done.toString())
+                                .replace("{total}", total.toString()),
+                            done,
+                            total,
+                        )
                     }
                 }.getOrNull()
                 if (fresh == null) {
                     // 整轮检测失败（网络/限流）时不动列表：上一次的结果继续留在页面上，
                     // 只把失败原因挂出来，避免用户一刷新就白屏。
                     _uiState.update {
-                        it.copy(loading = false, message = "检测失败，已保留上次结果")
+                        it.copy(loading = false, message = getString(Res.string.github_check_kept_previous))
                     }
                     reported = true
                     uiPlatform.clearCheckProgress()
@@ -265,8 +298,12 @@ class GithubUpdatesViewModel(
                             val seen = inspectDone.updateAndGet { it + 1 }
                             _uiState.update { it.copy(progressDone = seen, progressTotal = inspectTotal) }
                             uiPlatform.showCheckProgress(
-                                "GitHub 检测中",
-                                "已解析 $seen/$inspectTotal 个安装包",
+                                checkingTitle,
+                                getString(
+                                    Res.string.github_check_assets_line,
+                                    seen.toString(),
+                                    inspectTotal.toString(),
+                                ),
                                 seen,
                                 inspectTotal,
                             )
@@ -279,7 +316,11 @@ class GithubUpdatesViewModel(
                                     item.app.packageName.isNotEmpty() &&
                                     info.packageName != item.app.packageName
                                 ) {
-                                    "发布的包名是 ${info.packageName}，和跟踪的 ${item.app.packageName} 不是同一个包"
+                                    getString(
+                                        Res.string.github_package_mismatch,
+                                        info.packageName,
+                                        item.app.packageName,
+                                    )
                                 } else {
                                     item.error
                                 },
@@ -298,14 +339,21 @@ class GithubUpdatesViewModel(
                 reported = true
                 val updates = sorted.count { it.hasUpdate }
                 uiPlatform.showCheckResult(
-                    "GitHub 检测完成",
-                    if (updates > 0) "全部 ${sorted.size} · $updates 个可更新" else "全部 ${sorted.size} 都已最新",
+                    getString(Res.string.github_check_done_title),
+                    if (updates > 0) {
+                        getString(Res.string.github_check_done_some, sorted.size.toString(), updates.toString())
+                    } else {
+                        getString(Res.string.github_check_done_none, sorted.size.toString())
+                    },
                     6,
                 )
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (error: Throwable) {
-                _uiState.update { it.copy(loading = false, message = "检测失败：${error.message ?: "未知错误"}") }
+                val reason = error.message ?: getString(Res.string.unknown_error)
+                _uiState.update {
+                    it.copy(loading = false, message = getString(Res.string.github_check_failed, reason))
+                }
             } finally {
                 _uiState.update { it.copy(loading = false) }
                 if (!reported) uiPlatform.clearCheckProgress()
@@ -332,17 +380,21 @@ class GithubUpdatesViewModel(
 
     /** [raw] 支持 "owner/repo" 或整条仓库链接。 */
     fun add(raw: String, packageName: String, label: String) {
-        val (owner, name) = repo.parseRepoUrl(raw) ?: run {
-            _uiState.update { it.copy(message = "仓库格式应为 owner/repo 或 GitHub 链接") }
-            return
-        }
-        if (packageName.isBlank()) {
-            _uiState.update { it.copy(message = "需要填写已安装应用的包名") }
-            return
-        }
+        val parsed = repo.parseRepoUrl(raw)
         viewModelScope.launch {
+            if (parsed == null) {
+                _uiState.update { it.copy(message = getString(Res.string.github_repo_format_hint)) }
+                return@launch
+            }
+            if (packageName.isBlank()) {
+                _uiState.update { it.copy(message = getString(Res.string.github_need_package_name)) }
+                return@launch
+            }
+            val (owner, name) = parsed
             val ok = repo.add(owner, name, packageName.trim(), label.trim())
-            _uiState.update { it.copy(message = if (ok) null else "该仓库已在跟踪列表里") }
+            _uiState.update {
+                it.copy(message = if (ok) null else getString(Res.string.github_repo_already_tracked))
+            }
             if (ok) check()
         }
     }
@@ -367,7 +419,9 @@ class GithubUpdatesViewModel(
         }
         if (targets.isEmpty()) return
         if (repo.wifiOnly.value && uiPlatform.isMeteredNetwork) {
-            _uiState.update { it.copy(message = "当前是移动网络，按设置不自动下载；连上 Wi-Fi 再试") }
+            viewModelScope.launch {
+                _uiState.update { it.copy(message = getString(Res.string.github_metered_download)) }
+            }
             return
         }
         var queued = 0
@@ -376,18 +430,24 @@ class GithubUpdatesViewModel(
             enqueue(item, asset)
             queued++
         }
-        _uiState.update { it.copy(message = "已加入下载队列 $queued 个") }
+        viewModelScope.launch {
+            _uiState.update { it.copy(message = getString(Res.string.github_queued_count, queued.toString())) }
+        }
     }
 
     /** 指定资产下载；[asset] 为空时取第一个 apk。 */
     fun downloadAsset(item: GithubUpdate, asset: com.app.market.domain.model.github.GithubAsset?) {
         val picked = asset ?: item.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
         if (picked == null) {
-            _uiState.update { it.copy(message = "这条 Release 没有 APK 资源") }
+            viewModelScope.launch {
+                _uiState.update { it.copy(message = getString(Res.string.github_release_no_apk)) }
+            }
             return
         }
         if (repo.wifiOnly.value && uiPlatform.isMeteredNetwork) {
-            _uiState.update { it.copy(message = "当前是移动网络，按设置不自动下载；连上 Wi-Fi 再点，或到 GitHub 页关掉「仅 Wi-Fi」") }
+            viewModelScope.launch {
+                _uiState.update { it.copy(message = getString(Res.string.github_metered_download_hint)) }
+            }
             return
         }
         val token = repo.token.value

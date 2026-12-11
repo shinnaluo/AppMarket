@@ -173,16 +173,18 @@ class DeviceProfileViewModel(
         _showSaveTemplateDialog.value = appSource
     }
 
-    fun defaultTemplateName(): String {
+    /** [base] 是当前语言的「模板」词干，编号从 1 起找第一个没被占用的。 */
+    fun defaultTemplateName(base: String): String {
+        val stem = base.ifBlank { "Template" }
         val used = _templates.value.mapTo(mutableSetOf()) { it.name }
         var index = 1
-        while ("模板$index" in used) index++
-        return "模板$index"
+        while ("$stem$index" in used) index++
+        return "$stem$index"
     }
 
     fun saveTemplate(name: String, appSource: AppSource) = mutate {
         val profile = _profiles.value[appSource] ?: return@mutate
-        store.saveTemplate(name.ifBlank { defaultTemplateName() }, profile, appSource)
+        store.saveTemplate(name, profile, appSource)
         edited.remove(appSource)
         refreshAll()
         _showSaveTemplateDialog.value = null

@@ -40,6 +40,7 @@ import com.app.market.domain.model.profile.ProfileTemplate
 import com.app.market.domain.model.profile.SamsungStoreRegion
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
+import com.app.market.resources.device_template_default
 import com.app.market.resources.cancel
 import com.app.market.resources.delete
 import com.app.market.resources.device_profile
@@ -212,12 +213,16 @@ fun DeviceProfileScreen(
         }
     }
 
+    val templateNameBase = stringResource(Res.string.device_template_default)
     SaveTemplateDialog(
         show = showSaveTemplateDialog != null,
-        defaultName = viewModel.defaultTemplateName(),
+        defaultName = viewModel.defaultTemplateName(templateNameBase),
         onDismiss = { viewModel.setShowSaveTemplateDialog(null) },
         onSave = { name ->
-            showSaveTemplateDialog?.let { viewModel.saveTemplate(name, it) }
+            // 名字被清空时用同样的规则补一个不重复的默认名
+            showSaveTemplateDialog?.let {
+                viewModel.saveTemplate(name.ifBlank { viewModel.defaultTemplateName(templateNameBase) }, it)
+            }
             uiPlatform.showToast(savedMsg)
         },
     )

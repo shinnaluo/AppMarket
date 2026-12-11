@@ -1,6 +1,12 @@
 package com.app.market.viewmodel
 
 import com.app.market.resources.Res
+import com.app.market.resources.pack_state_failed
+import com.app.market.resources.pack_state_success
+import com.app.market.resources.fork_err_http
+import com.app.market.resources.fork_err_no_workflow
+import com.app.market.resources.fork_err_forbidden
+import com.app.market.resources.fork_err_token
 import org.jetbrains.compose.resources.getString
 import com.app.market.resources.fork_check_done
 import com.app.market.resources.fork_check_failed
@@ -32,6 +38,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.app.market.domain.model.github.GithubFork
+import com.app.market.domain.model.github.PackStatus
 import com.app.market.domain.repository.GithubForkRepository
 import com.app.market.platform.UiPlatform
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -114,7 +121,9 @@ class GithubForkViewModel(
             val result = repo.triggerPackage(fork)
             _actionMessage.value = result.fold(
                 onSuccess = { getString(Res.string.fork_pack_triggered, id) },
-                onFailure = { getString(Res.string.fork_pack_trigger_failed, id, it.message.orEmpty()) },
+                onFailure = {
+                    getString(Res.string.fork_pack_trigger_failed, id, packFailureReason(it.message.orEmpty()))
+                },
             )
             if (result.isSuccess) {
                 for (round in 1..6) {
@@ -132,8 +141,11 @@ class GithubForkViewModel(
                         )
                     }
                     val status = refreshed.packStatus
-                    if (status == "成功" || status == "失败") {
-                        _actionMessage.value = getString(Res.string.fork_pack_result, id, status.orEmpty())
+                    if (status == PackStatus.SUCCESS || status == PackStatus.FAILED) {
+                        val label = getString(
+                            if (status == PackStatus.SUCCESS) Res.string.pack_state_success else Res.string.pack_state_failed,
+                        )
+                        _actionMessage.value = getString(Res.string.fork_pack_result, id, label)
                         break
                     }
                     if (round == 6) {
@@ -143,6 +155,15 @@ class GithubForkViewModel(
             }
             _packing.value = _packing.value - id
         }
+    }
+
+    /** 触发失败的原因编码翻成当前语言的短句，未知就原样给出。 */
+    private suspend fun packFailureReason(raw: String): String = when {
+        raw.startsWith("http_401") -> getString(Res.string.fork_err_token)
+        raw.startsWith("http_403") -> getString(Res.string.fork_err_forbidden)
+        raw.startsWith("http_404") -> getString(Res.string.fork_err_no_workflow)
+        raw.startsWith("http_") -> getString(Res.string.fork_err_http, raw.removePrefix("http_"))
+        else -> raw
     }
 
     /** 只刷新打包状态，不触发。 */

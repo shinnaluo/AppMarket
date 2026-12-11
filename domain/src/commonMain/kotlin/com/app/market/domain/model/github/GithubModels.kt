@@ -85,6 +85,15 @@ data class GithubUpdate(
 }
 
 /** 一个 fork 与其上游的对比结果。status: ahead(落后上游) / behind(领先上游) / identical / diverged。 */
+/** 打包（Actions 运行）状态的稳定编码，跨层传递一律用它。 */
+object PackStatus {
+    const val QUEUED = "queued"
+    const val RUNNING = "running"
+    const val SUCCESS = "success"
+    const val FAILED = "failed"
+    const val UNKNOWN = "unknown"
+}
+
 data class GithubFork(
     val owner: String,
     val repo: String,
@@ -96,7 +105,10 @@ data class GithubFork(
     val aheadBy: Int = 0,
     val status: String = "",
     val error: String? = null,
-    /** 该仓库最近一次 Actions 运行的状态文案（排队/运行中/成功/失败），未跑过为 null。 */
+    /**
+     * 该仓库最近一次 Actions 运行的状态编码：queued / running / success / failed，
+     * 及拿不到结论时的原始值；未跑过为 null。文案由界面层翻译。
+     */
     val packStatus: String? = null,
     val packUrl: String? = null,
 ) {
@@ -106,7 +118,7 @@ data class GithubFork(
         get() = "https://github.com/$parentOwner/$parentRepo/compare/$parentBranch...$owner:$branch"
 
     /** 正在打包 */
-    val packing: Boolean get() = packStatus == "排队中" || packStatus == "运行中"
+    val packing: Boolean get() = packStatus == PackStatus.QUEUED || packStatus == PackStatus.RUNNING
 
     /** 落后且没有自己的提交 → 可快进。 */
     val canFastForward: Boolean get() = error == null && behindBy > 0 && aheadBy == 0

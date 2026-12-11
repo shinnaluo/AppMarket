@@ -2,6 +2,7 @@ package com.app.market.data.remote.github
 
 import com.app.market.data.local.PreferencesDataSource
 import com.app.market.data.local.preferences.GithubPreferenceKeys
+import com.app.market.domain.model.github.PackStatus
 import com.app.market.domain.model.github.GithubFork
 import com.app.market.domain.repository.GithubForkRepository
 import io.ktor.client.HttpClient
@@ -353,19 +354,21 @@ internal class GithubForkRepositoryImpl(
         }
     }
 
+    /** Actions 运行状态归一成稳定编码，界面按当前语言翻译。 */
     private fun describeRun(status: String?, conclusion: String?): String = when {
-        status == "queued" -> "排队中"
-        status == "in_progress" -> "运行中"
-        status == "completed" && conclusion == "success" -> "成功"
-        status == "completed" -> "失败"
-        else -> status ?: "未知"
+        status == "queued" -> "queued"
+        status == "in_progress" -> "running"
+        status == "completed" && conclusion == "success" -> PackStatus.SUCCESS
+        status == "completed" -> PackStatus.FAILED
+        else -> status ?: PackStatus.UNKNOWN
     }
 
+    /** HTTP 错误给稳定编码，界面层翻成当前语言。 */
     private fun describeHttp(code: Int): String = when (code) {
-        401 -> "令牌无效（401）"
-        403 -> "没有权限触发工作流（403）"
-        404 -> "仓库里找不到打包工作流"
-        else -> "打包失败（HTTP $code）"
+        401 -> "http_401"
+        403 -> "http_403"
+        404 -> "http_404"
+        else -> "http_$code"
     }
 
     private suspend fun getBody(url: String): String {

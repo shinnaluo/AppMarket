@@ -31,7 +31,8 @@ import org.jetbrains.compose.resources.getString
 import com.app.market.resources.download_failed
 import com.app.market.resources.Res
 
-const val APP_NOT_LISTED_MESSAGE = "应用商店尚未收录此应用"
+/** 详情加载不到时抛的错误码，由界面层翻译成当前语言的提示。 */
+const val APP_NOT_LISTED_CODE = "app_not_listed"
 
 @Immutable
 data class AppDetailUiState(
@@ -92,7 +93,7 @@ class AppDetailViewModel(
                 throw error
             } catch (error: Throwable) {
                 _uiState.update {
-                    it.copy(loading = false, errorMessage = error.message ?: APP_NOT_LISTED_MESSAGE)
+                    it.copy(loading = false, errorMessage = error.message ?: APP_NOT_LISTED_CODE)
                 }
             }
         }
@@ -226,7 +227,7 @@ internal suspend fun loadRequestedDetail(
 ): AppDetail {
     val detail = market.appDetail(appId.coerceAtLeast(0L), packageName, externalQuery)
     if (detail.app.appId <= 0L || detail.app.packageName.isBlank()) {
-        error(APP_NOT_LISTED_MESSAGE)
+        error(APP_NOT_LISTED_CODE)
     }
     return detail
 }

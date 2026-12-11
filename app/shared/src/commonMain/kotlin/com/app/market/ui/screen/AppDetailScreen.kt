@@ -104,6 +104,7 @@ import com.app.market.domain.model.market.isReservation
 import com.app.market.platform.ImageSaveResult
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
+import com.app.market.resources.app_not_listed
 import com.app.market.resources.age_rating
 import com.app.market.resources.app_detail
 import com.app.market.resources.app_info
@@ -163,6 +164,7 @@ import com.app.market.ui.util.installActionText
 import com.app.market.ui.util.localDateOf
 import com.app.market.ui.util.splitAppDisplayName
 import com.app.market.ui.util.topRegionLuminance
+import com.app.market.viewmodel.APP_NOT_LISTED_CODE
 import com.app.market.viewmodel.AppDetailViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -444,7 +446,7 @@ fun AppDetailScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = state.errorMessage,
+                                text = detailErrorMessage(state.errorMessage),
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 style = MiuixTheme.textStyles.main,
                                 textAlign = TextAlign.Center,
@@ -1049,3 +1051,8 @@ private fun AppDetailHeading(
 }
 
 /** 顶栏与展开头部共用的 ⋮ 菜单按钮，弹窗锚定在按钮处。 */
+
+/** 详情加载失败时的提示：错误码走资源，其它（网络/解析报错原文）原样显示。 */
+@Composable
+private fun detailErrorMessage(raw: String): String =
+    if (raw == APP_NOT_LISTED_CODE) stringResource(Res.string.app_not_listed) else raw

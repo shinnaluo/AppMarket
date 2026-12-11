@@ -80,6 +80,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.market.AppSource
 import com.app.market.domain.model.preference.HomePage
 import com.app.market.resources.Res
+import com.app.market.resources.app_version_unknown
 import com.app.market.resources.about
 import com.app.market.resources.about_summary
 import com.app.market.resources.app_detail
@@ -593,7 +594,10 @@ private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUp
     ) {
         Text(text = stringResource(Res.string.tab_app_updates), style = MiuixTheme.textStyles.body1)
         Text(
-            text = stringResource(Res.string.current_version, viewModel.appVersionName),
+            text = stringResource(
+                Res.string.current_version,
+                viewModel.appVersionName.ifBlank { stringResource(Res.string.app_version_unknown) },
+            ),
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
