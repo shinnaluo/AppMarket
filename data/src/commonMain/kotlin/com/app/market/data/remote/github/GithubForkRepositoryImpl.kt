@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -165,7 +166,15 @@ internal class GithubForkRepositoryImpl(
             }
         }
         preferences.put(GithubPreferenceKeys.ForksCache, payload.toString())
+        preferences.put(
+            GithubPreferenceKeys.ForkLastCheck,
+            Clock.System.now().toEpochMilliseconds().toString(),
+        )
     }
+
+    override suspend fun lastCheckedAt(): Long = runCatching {
+        preferences.read(GithubPreferenceKeys.ForkLastCheck)?.toLongOrNull() ?: 0L
+    }.getOrDefault(0L)
 
     private suspend fun forkHeadOf(repo: JsonObject): ForkHead? {
         val owner = (repo["owner"] as? JsonObject)?.optString("login").orEmpty()

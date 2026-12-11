@@ -71,6 +71,9 @@ import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.github.GithubFork
 import com.app.market.domain.model.github.PackStatus
+import com.app.market.ui.util.relativeCheckedAt
+import com.app.market.ui.component.AppCompactButton
+import com.app.market.ui.component.AppQuietButton
 import com.app.market.ui.component.MarkdownText
 import com.app.market.viewmodel.GithubDiscoverViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -181,11 +184,21 @@ internal fun GithubForkPane(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = stringResource(Res.string.tab_fork_follow),
-                            style = MiuixTheme.textStyles.body1,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        // 上次对比时间跟「GitHub 软件更新」页同一个位置：标题右侧一行淡色小字
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(Res.string.tab_fork_follow),
+                                style = MiuixTheme.textStyles.body1,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = relativeCheckedAt(state.lastCheckedAt),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             filters.forEachIndexed { index, (label, count) ->
                                 SelectChip(
@@ -302,52 +315,45 @@ private fun GithubForkCard(
                     fork.packUrl?.let(onOpen)
                 },
             )
-Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(top = 6.dp)) {
+Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
                 if (fork.canFastForward) {
-                    Text(
+                    AppCompactButton(
                         text = if (busy) stringResource(Res.string.fork_ff_running) else stringResource(Res.string.fork_ff_action),
-                        style = MiuixTheme.textStyles.footnote1,
-                        fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier.clickable(enabled = !busy) { onFastForward() },
+                        enabled = !busy,
+                        onClick = onFastForward,
                     )
                 }
-                Text(
+                AppCompactButton(
                     text = if (packing || fork.packing) {
                             stringResource(Res.string.fork_packing)
                         } else {
                             stringResource(Res.string.fork_pack)
                         },
-                    style = MiuixTheme.textStyles.footnote1,
-                    fontWeight = FontWeight.Bold,
-                    color = MiuixTheme.colorScheme.primary,
-                    modifier = Modifier.clickable(enabled = !packing && !fork.packing) { onPackage() },
+                    enabled = !packing && !fork.packing,
+                    onClick = onPackage,
                 )
                 if (fork.error != null) {
-                    Text(
+                    AppCompactButton(
                         text = if (busy) {
                             stringResource(Res.string.fork_retrying)
                         } else {
                             stringResource(Res.string.retry)
                         },
-                        style = MiuixTheme.textStyles.footnote1,
-                        fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.error,
-                        modifier = Modifier.clickable(enabled = !busy) { onRetry() },
+                        enabled = !busy,
+                        onClick = onRetry,
                     )
                 }
-                Text(
+                AppQuietButton(
                     text = stringResource(Res.string.fork_compare),
-                    style = MiuixTheme.textStyles.footnote1,
-                    fontWeight = FontWeight.Bold,
-                    color = MiuixTheme.colorScheme.primary,
-                    modifier = Modifier.clickable { onOpen(fork.compareUrl) },
+                    onClick = { onOpen(fork.compareUrl) },
                 )
-                Text(
+                AppQuietButton(
                     text = stringResource(Res.string.fork_open),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.clickable { onOpen(fork.repoUrl) },
+                    onClick = { onOpen(fork.repoUrl) },
                 )
             }
         }

@@ -125,6 +125,8 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.app.market.ui.util.relativeCheckedAt
 import com.app.market.ui.component.PrimaryPillButton
 import com.app.market.ui.component.EmptyHint
+import com.app.market.ui.component.AppCompactButton
+import com.app.market.ui.component.AppQuietButton
 import com.app.market.ui.component.AppShapes
 import com.app.market.resources.Res
 import com.app.market.resources.update_all
@@ -919,19 +921,9 @@ fun GithubTokenPreference(viewModel: GithubForkViewModel) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(Res.string.save),
-                fontWeight = FontWeight.Bold,
-                color = MiuixTheme.colorScheme.primary,
-                modifier = Modifier.clickable { viewModel.saveToken(draft) }.padding(vertical = 6.dp),
-            )
-            Text(
-                text = stringResource(Res.string.clear),
-                fontWeight = FontWeight.Bold,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.clickable { viewModel.clearToken() }.padding(vertical = 6.dp),
-            )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            AppCompactButton(text = stringResource(Res.string.save), onClick = { viewModel.saveToken(draft) })
+            AppQuietButton(text = stringResource(Res.string.clear), onClick = { viewModel.clearToken() })
         }
         val hint = when {
             message != null -> message!!

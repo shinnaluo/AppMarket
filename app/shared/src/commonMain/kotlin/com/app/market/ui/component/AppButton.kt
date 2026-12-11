@@ -229,6 +229,26 @@ private fun appTintedButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
     contentColor = MiuixTheme.colorScheme.primary,
 )
 
+/** 次要操作：跟主按钮同尺寸同圆角的淡底按钮，避免裸蓝字看起来像正文。 */
+@Composable
+fun AppQuietButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    AppCompactButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            color = tintedContainerColor(),
+            contentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        ),
+    )
+}
+
 @Composable
 fun AppActionButton(
     packageName: String,

@@ -145,6 +145,8 @@ import com.app.market.resources.update_source
 import com.app.market.resources.update_source_summary
 import com.app.market.resources.xiaomi_island_optimization
 import com.app.market.resources.xiaomi_island_optimization_summary
+import com.app.market.ui.component.AppCompactButton
+import com.app.market.ui.component.AppQuietButton
 import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
@@ -153,6 +155,7 @@ import com.app.market.ui.screen.GithubTokenPreference
 import com.app.market.platform.UiPlatform
 import kotlinx.coroutines.launch
 import com.app.market.platform.rememberBackupFilePicker
+import com.app.market.viewmodel.ConfigBackupUiState
 import com.app.market.viewmodel.ConfigBackupViewModel
 import com.app.market.viewmodel.GithubForkViewModel
 import com.app.market.viewmodel.InstallerSettingsViewModel
@@ -222,6 +225,7 @@ fun SettingsTab(
         ) {
             item { SectionTitle(text = stringResource(Res.string.settings_section_store)) }
             item {
+                // 一个分类一整块卡，不再按功能切成好几张，滚动时不再出现断裂的圆角块
                 val updateSourceOptions = AppSource.entries.filter { it.capabilities.supportsUpdates }
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     if (appManagementSupported) {
@@ -239,66 +243,60 @@ fun SettingsTab(
                         onSelect = updatesViewModel::setSearchSource,
                         onMove = { from, to -> updatesViewModel.moveSearchSource(from, to) },
                     )
-                }
-            }
-            if (showSearchFilters || showDetailOptions) {
-                item {
-                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                        if (searchCapabilities.supportsSearchAdsFilter) {
-                            SwitchPreference(
-                                title = stringResource(Res.string.remove_search_ads),
-                                summary = stringResource(Res.string.remove_search_ads_summary),
-                                checked = updatesState.removeSearchAds,
-                                onCheckedChange = updatesViewModel::setRemoveSearchAds,
-                            )
-                        }
-                        if (searchCapabilities.supportsQuickAppFilter) {
-                            SwitchPreference(
-                                title = stringResource(Res.string.filter_quick_games),
-                                summary = stringResource(Res.string.filter_quick_games_summary),
-                                checked = updatesState.filterQuickGames,
-                                onCheckedChange = updatesViewModel::setFilterQuickGames,
-                            )
-                        }
-                        if (searchCapabilities.supportsReservationFilter) {
-                            SwitchPreference(
-                                title = stringResource(Res.string.filter_reservation_apps),
-                                summary = stringResource(Res.string.filter_reservation_apps_summary),
-                                checked = updatesState.filterReservationApps,
-                                onCheckedChange = updatesViewModel::setFilterReservationApps,
-                            )
-                        }
-                        if (searchCapabilities.supportsPromotions) {
-                            SwitchPreference(
-                                title = stringResource(Res.string.show_promotions),
-                                summary = stringResource(Res.string.show_promotions_summary),
-                                checked = showPromotions,
-                                onCheckedChange = updatesViewModel::setShowPromotions,
-                            )
-                        }
-                        if (searchCapabilities.supportsComments) {
-                            SwitchPreference(
-                                title = stringResource(Res.string.show_app_comments),
-                                summary = stringResource(Res.string.show_app_comments_summary),
-                                checked = showAppComments,
-                                onCheckedChange = updatesViewModel::setShowAppComments,
-                            )
-                        }
-                        if (searchCapabilities.supportsSameDeveloperApps) {
-                            SwitchPreference(
-                                title = stringResource(Res.string.show_same_developer),
-                                summary = stringResource(Res.string.show_same_developer_summary),
-                                checked = showSameDeveloper,
-                                onCheckedChange = updatesViewModel::setShowSameDeveloper,
-                            )
-                        }
+                    if (searchCapabilities.supportsSearchAdsFilter) {
+                        SwitchPreference(
+                            title = stringResource(Res.string.remove_search_ads),
+                            summary = stringResource(Res.string.remove_search_ads_summary),
+                            checked = updatesState.removeSearchAds,
+                            onCheckedChange = updatesViewModel::setRemoveSearchAds,
+                        )
+                    }
+                    if (searchCapabilities.supportsQuickAppFilter) {
+                        SwitchPreference(
+                            title = stringResource(Res.string.filter_quick_games),
+                            summary = stringResource(Res.string.filter_quick_games_summary),
+                            checked = updatesState.filterQuickGames,
+                            onCheckedChange = updatesViewModel::setFilterQuickGames,
+                        )
+                    }
+                    if (searchCapabilities.supportsReservationFilter) {
+                        SwitchPreference(
+                            title = stringResource(Res.string.filter_reservation_apps),
+                            summary = stringResource(Res.string.filter_reservation_apps_summary),
+                            checked = updatesState.filterReservationApps,
+                            onCheckedChange = updatesViewModel::setFilterReservationApps,
+                        )
+                    }
+                    if (searchCapabilities.supportsPromotions) {
+                        SwitchPreference(
+                            title = stringResource(Res.string.show_promotions),
+                            summary = stringResource(Res.string.show_promotions_summary),
+                            checked = showPromotions,
+                            onCheckedChange = updatesViewModel::setShowPromotions,
+                        )
+                    }
+                    if (searchCapabilities.supportsComments) {
+                        SwitchPreference(
+                            title = stringResource(Res.string.show_app_comments),
+                            summary = stringResource(Res.string.show_app_comments_summary),
+                            checked = showAppComments,
+                            onCheckedChange = updatesViewModel::setShowAppComments,
+                        )
+                    }
+                    if (searchCapabilities.supportsSameDeveloperApps) {
+                        SwitchPreference(
+                            title = stringResource(Res.string.show_same_developer),
+                            summary = stringResource(Res.string.show_same_developer_summary),
+                            checked = showSameDeveloper,
+                            onCheckedChange = updatesViewModel::setShowSameDeveloper,
+                        )
                     }
                 }
             }
             item { SectionTitle(text = stringResource(Res.string.nav_software)) }
-            if (appManagementSupported) {
-                item {
-                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            item {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    if (appManagementSupported) {
                         SwitchPreference(
                             title = stringResource(Res.string.show_system_apps),
                             summary = stringResource(Res.string.show_system_apps_summary),
@@ -322,10 +320,6 @@ fun SettingsTab(
                             }
                         }
                     }
-                }
-            }
-            item {
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     ArrowPreference(
                         title = stringResource(Res.string.downloading_apps),
                         summary = stringResource(Res.string.downloading_apps_summary),
@@ -358,11 +352,7 @@ fun SettingsTab(
                             )
                         }
                     }
-                }
-            }
-            if (appManagementSupported) {
-                item {
-                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    if (appManagementSupported) {
                         ArrowPreference(
                             title = stringResource(Res.string.ignored_apps),
                             summary = stringResource(Res.string.ignored_apps_summary),
@@ -383,10 +373,9 @@ fun SettingsTab(
             }
             item { SectionTitle(text = "GitHub") }
             item {
-                GithubCheckSettingsCard(githubUpdatesViewModel, updatesViewModel)
-            }
-            item {
+                // 检查 / 下载 / 刷新 / 令牌：同属 GitHub，放进同一块
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    GithubCheckSettingsContent(githubUpdatesViewModel, updatesViewModel)
                     GithubTokenPreference(forkViewModel)
                 }
             }
@@ -394,78 +383,14 @@ fun SettingsTab(
             item {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     CrashLogPreference()
-                }
-            }
-            item {
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     AppSelfUpdatePreference(githubUpdatesViewModel)
-                }
-            }
-            item {
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(text = stringResource(Res.string.config_backup), style = MiuixTheme.textStyles.body1)
-                        Text(
-                            text = stringResource(Res.string.config_backup_summary),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            BackupAction(
-                                text = stringResource(Res.string.export_config),
-                                modifier = Modifier.weight(1f),
-                                onClick = { backupViewModel.export(includeToken = false) },
-                            )
-                            BackupAction(
-                                text = stringResource(Res.string.export_with_token),
-                                modifier = Modifier.weight(1f),
-                                onClick = { backupViewModel.export(includeToken = true) },
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            BackupAction(
-                                text = stringResource(Res.string.import_pick_file),
-                                modifier = Modifier.weight(1f),
-                                onClick = { pickBackup() },
-                            )
-                            BackupAction(
-                                text = stringResource(Res.string.import_latest),
-                                modifier = Modifier.weight(1f),
-                                onClick = { backupViewModel.importLatest() },
-                            )
-                        }
-                        Text(
-                            text = stringResource(Res.string.import_latest_hint),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                        val hint = when {
-                            backupState.busy -> stringResource(Res.string.processing)
-                            backupState.message != null -> backupState.message
-                            !backupState.supported -> stringResource(Res.string.platform_no_file_write)
-                            else -> null
-                        }
-                        if (hint != null) {
-                            Text(
-                                text = hint,
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.primary,
-                            )
-                        }
+                    ConfigBackupSection(backupViewModel = backupViewModel, backupState = backupState, onPickFile = { pickBackup() })
+                    // 桌面端无「更新」页，首页选项相应剔除
+                    val homePageOptions = if (appManagementSupported) {
+                        listOf(HomePage.TODAY, HomePage.UPDATES, HomePage.SEARCH)
+                    } else {
+                        listOf(HomePage.TODAY, HomePage.SEARCH)
                     }
-                }
-            }
-            item {
-                // 桌面端无「更新」页，首页选项相应剔除
-                val homePageOptions = if (appManagementSupported) {
-                    listOf(HomePage.TODAY, HomePage.UPDATES, HomePage.SEARCH)
-                } else {
-                    listOf(HomePage.TODAY, HomePage.SEARCH)
-                }
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     WindowDropdownPreference(
                         title = stringResource(Res.string.home_page),
                         summary = stringResource(Res.string.home_page_summary),
@@ -648,15 +573,11 @@ private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUp
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(
-                text = if (checking) stringResource(Res.string.checking_ellipsis) else stringResource(Res.string.check_updates),
-                style = MiuixTheme.textStyles.footnote1,
-                fontWeight = FontWeight.Bold,
-                color = MiuixTheme.colorScheme.primary,
-                modifier = Modifier.clickable(enabled = !checking) { viewModel.checkSelf() },
-            )
-        }
+        AppCompactButton(
+            text = if (checking) stringResource(Res.string.checking_ellipsis) else stringResource(Res.string.check_updates),
+            enabled = !checking,
+            onClick = { viewModel.checkSelf() },
+        )
     }
 }
 
@@ -681,24 +602,14 @@ private fun CrashLogPreference() {
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppCompactButton(
                 text = if (expanded) stringResource(Res.string.collapse) else stringResource(Res.string.expand),
-                style = MiuixTheme.textStyles.footnote1,
-                fontWeight = FontWeight.Bold,
-                color = MiuixTheme.colorScheme.primary,
-                modifier = Modifier.clickable { expanded = !expanded },
+                onClick = { expanded = !expanded },
             )
-            Text(
+            AppQuietButton(
                 text = stringResource(Res.string.clear_record),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.clickable {
-                    scope.launch {
-                        uiPlatform.clearLastCrash()
-                        crash = null
-                    }
-                },
+                onClick = { scope.launch { uiPlatform.clearLastCrash(); crash = null } },
             )
         }
     }
@@ -706,7 +617,7 @@ private fun CrashLogPreference() {
 
 /** GitHub 相关的全部检查 / 下载 / 刷新设置，原来散在 GitHub 页和设置页两处，这里统一放一处。 */
 @Composable
-private fun GithubCheckSettingsCard(
+private fun GithubCheckSettingsContent(
     viewModel: com.app.market.viewmodel.GithubUpdatesViewModel,
     updatesViewModel: com.app.market.viewmodel.UpdatesViewModel,
 ) {
@@ -721,7 +632,7 @@ private fun GithubCheckSettingsCard(
     val proxies = com.app.market.domain.model.github.GithubMirror.proxies
     val hours = listOf(0, 6, 12, 24)
 
-    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+    Column {
         SwitchPreference(
             title = stringResource(Res.string.pref_notify_progress_title),
             summary = stringResource(Res.string.pref_notify_progress_summary),
@@ -784,25 +695,73 @@ private fun GithubCheckSettingsCard(
 }
 
 /** 备份区块的两列按钮：等宽居中，长文案不会像以前那样被挤成竖排。 */
+/** 设置 · 通用段：配置备份的四个操作。 */
+@Composable
+private fun ConfigBackupSection(
+    backupViewModel: ConfigBackupViewModel,
+    backupState: ConfigBackupUiState,
+    onPickFile: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(text = stringResource(Res.string.config_backup), style = MiuixTheme.textStyles.body1)
+        Text(
+            text = stringResource(Res.string.config_backup_summary),
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BackupAction(
+                text = stringResource(Res.string.export_config),
+                modifier = Modifier.weight(1f),
+                onClick = { backupViewModel.export(includeToken = false) },
+            )
+            BackupAction(
+                text = stringResource(Res.string.export_with_token),
+                modifier = Modifier.weight(1f),
+                onClick = { backupViewModel.export(includeToken = true) },
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BackupAction(
+                text = stringResource(Res.string.import_pick_file),
+                modifier = Modifier.weight(1f),
+                onClick = onPickFile,
+            )
+            BackupAction(
+                text = stringResource(Res.string.import_latest),
+                modifier = Modifier.weight(1f),
+                onClick = { backupViewModel.importLatest() },
+            )
+        }
+        Text(
+            text = stringResource(Res.string.import_latest_hint),
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        val hint = when {
+            backupState.busy -> stringResource(Res.string.processing)
+            backupState.message != null -> backupState.message
+            !backupState.supported -> stringResource(Res.string.platform_no_file_write)
+            else -> null
+        }
+        if (hint != null) {
+            Text(
+                text = hint,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
 @Composable
 private fun BackupAction(
     text: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier = modifier
-            .background(MiuixTheme.colorScheme.surfaceContainer, AppShapes.Small)
-            .clickable(interactionSource = null, indication = null, onClick = onClick)
-            .padding(vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = MiuixTheme.textStyles.footnote1,
-            fontWeight = FontWeight.Bold,
-            color = MiuixTheme.colorScheme.primary,
-            maxLines = 1,
-        )
-    }
+    AppCompactButton(text = text, onClick = onClick, modifier = modifier)
 }

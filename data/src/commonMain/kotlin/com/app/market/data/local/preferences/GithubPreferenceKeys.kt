@@ -23,8 +23,19 @@ object GithubPreferenceKeys {
     /** 上一次检查完成的时间戳（毫秒）。 */
     val LastCheck = StringPreferenceKey(NS, "last_check")
 
+    /**
+     * 上一次检查各仓库返回的 ETag（JSON 对象 key→etag）。
+     *
+     * 有它才能在重启后继续带 If-None-Match：仓库没发新版时 GitHub 直接回 304，
+     * 不用再把几十 KB 的 Release 正文拉一遍，整轮检查能快一大截。
+     */
+    val EtagCache = StringPreferenceKey(NS, "etag_cache")
+
     /** 上一次检查的完整结果（JSON 数组），启动时先读它铺列表。 */
     val UpdatesCache = StringPreferenceKey(NS, "updates_cache")
+
+    /** 上一次 fork 对比完成的时间戳（毫秒），Fork 跟进页标题旁显示。 */
+    val ForkLastCheck = StringPreferenceKey(NS, "fork_last_check")
 
     /** 上一次 fork 对比结果（JSON 数组）。 */
     val ForksCache = StringPreferenceKey(NS, "forks_cache")

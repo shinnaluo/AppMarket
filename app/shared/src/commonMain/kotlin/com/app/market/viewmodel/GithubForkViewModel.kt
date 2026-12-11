@@ -53,6 +53,8 @@ data class GithubForkUiState(
     val forks: List<GithubFork> = emptyList(),
     val checked: Boolean = false,
     val error: String? = null,
+    /** 上一次对比完成的时间（毫秒），0 表示还没比过。 */
+    val lastCheckedAt: Long = 0,
 )
 
 /** GitHub 页的「Fork 项目跟进」子页：列自家 fork 与上游的提交差。 */
@@ -73,8 +75,13 @@ class GithubForkViewModel(
         // 要刷新由用户下拉或点右上角按钮；设置里开了「进入页面自动刷新」才自动跑。
         viewModelScope.launch {
             val cached = runCatching { repo.cachedForks() }.getOrDefault(emptyList())
-            if (cached.isNotEmpty() && _uiState.value.forks.isEmpty()) {
-                _uiState.value = GithubForkUiState(forks = cached.sortedForDisplay(), checked = true)
+            val checkedAt = runCatching { repo.lastCheckedAt() }.getOrDefault(0L)
+            if (_uiState.value.forks.isEmpty()) {
+                _uiState.value = _uiState.value.copy(
+                    forks = if (cached.isNotEmpty()) cached.sortedForDisplay() else _uiState.value.forks,
+                    checked = cached.isNotEmpty(),
+                    lastCheckedAt = checkedAt,
+                )
             }
         }
     }
@@ -276,6 +283,7 @@ class GithubForkViewModel(
                     )
                 }
                 runCatching { repo.saveCachedForks(_uiState.value.forks) }
+                _uiState.value = _uiState.value.copy(lastCheckedAt = runCatching { repo.lastCheckedAt() }.getOrDefault(0L))
                 _actionMessage.value = if (refreshed.error == null) {
                     getString(Res.string.fork_retry_ok, id)
                 } else {

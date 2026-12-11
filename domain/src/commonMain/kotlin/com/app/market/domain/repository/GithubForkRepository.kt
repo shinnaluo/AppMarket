@@ -14,6 +14,9 @@ interface GithubForkRepository {
 
     suspend fun saveCachedForks(forks: List<GithubFork>)
 
+    /** 上一次对比完成的时间（毫秒），0 表示还没比过。 */
+    suspend fun lastCheckedAt(): Long
+
     /** 只重算单个 fork 与上游的提交差（失败条目单条重试用）。 */
     suspend fun compareOne(fork: GithubFork): Result<GithubFork>
 

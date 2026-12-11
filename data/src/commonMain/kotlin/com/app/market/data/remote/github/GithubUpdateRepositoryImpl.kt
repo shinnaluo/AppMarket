@@ -142,25 +142,65 @@ internal class GithubUpdateRepositoryImpl(
     /** ETag 缓存：仓库没发新版时 GitHub 回 304，省流量也省额度。 */
     private val cache = mutableMapOf<String, Pair<String, GithubUpdate>>()
 
+    /** ETag 缓存是否已经从持久化里装回过；每轮检查只装一次。 */
+    private var cacheLoaded = false
+
     override suspend fun checkAll(onProgress: (done: Int, total: Int) -> Unit): List<GithubUpdate> = coroutineScope {
-        // G-Update 的速度来自并行；这里限 6 路，既快又不会把令牌额度瞬间打满。
-        val semaphore = Semaphore(6)
+        // 并行度对齐 G-Update：12 路同时在飞（OkHttp 默认每域名 5 个连接会把它卡成串行，
+        // 真正的上限在 HttpClientFactory 里放开），单仓库 12 秒没结果就算超时，不让一个仓库拖住整轮。
+        val semaphore = Semaphore(12)
         val list = _tracked.value
         val total = list.size
         val done = MutableStateFlow(0)
         onProgress(0, total)
+        ensureCacheLoaded()
         list.map { app ->
             async(Dispatchers.Default) {
                 val item = semaphore.withPermit {
-                    // 单个仓库最多等 20 秒：卡住的仓库不该拖死整轮检查
-                    withTimeoutOrNull(20_000) { runCatching { fetchLatest(app) }.getOrElse { GithubUpdate(app, error = describe(it)) } }
+                    // 单个仓库最多等 12 秒：卡住的仓库不该拖死整轮检查
+                    withTimeoutOrNull(12_000) { runCatching { fetchLatest(app) }.getOrElse { GithubUpdate(app, error = describe(it)) } }
                         ?: GithubUpdate(app, error = "检查超时")
                 }
                 val finished = done.updateAndGet { it + 1 }
                 onProgress(finished, total)
                 item
             }
-        }.awaitAll()
+        }.awaitAll().also { persistEtags() }
+    }
+
+    /**
+     * 把上次检查的 ETag 和结果装回内存缓存。
+     *
+     * 不装回来的话，进程重启后这一整轮又全是 200（几十个仓库 × 完整 Release 正文），
+     * 这也是「比 G-Update 慢」的大头。
+     */
+    private suspend fun ensureCacheLoaded() {
+        if (cacheLoaded) return
+        cacheLoaded = true
+        runCatching {
+            val etags = readEtags()
+            if (etags.isEmpty()) return@runCatching
+            cachedUpdates().forEach { item ->
+                val tag = etags[item.app.key] ?: return@forEach
+                cache[item.app.key] = tag to item
+            }
+        }
+    }
+
+    private suspend fun readEtags(): Map<String, String> = runCatching {
+        val raw = preferences.read(GithubPreferenceKeys.EtagCache).orEmpty()
+        if (raw.isBlank()) return@runCatching emptyMap()
+        json.parseToJsonElement(raw).jsonObject.mapNotNull { (k, v) ->
+            (v as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }?.let { k to it }
+        }.toMap()
+    }.getOrDefault(emptyMap())
+
+    private suspend fun persistEtags() {
+        if (cache.isEmpty()) return
+        runCatching {
+            val payload = buildJsonObject { cache.forEach { (key, entry) -> put(key, entry.first) } }
+            preferences.put(GithubPreferenceKeys.EtagCache, payload.toString())
+        }
     }
 
     override suspend fun cachedUpdates(): List<GithubUpdate> = runCatching {
@@ -485,50 +525,95 @@ internal class GithubUpdateRepositoryImpl(
     }
 
     private suspend fun fetchLatest(app: GithubTrackedApp): GithubUpdate {
-        val url = "https://api.github.com/repos/${app.owner}/${app.repo}/releases?per_page=10"
+        // 不偏好预发布时只需要最新稳定版：/releases/latest 只返回一个对象，
+        // 比拉 10 条 Release（每条都带完整正文）小一个数量级。
+        if (!app.preferPrerelease) {
+            fetchLatestStable(app)?.let { return it }
+        }
+        return fetchReleaseList(app)
+    }
+
+    /** 单条最新稳定版；仓库没有任何正式发布时返回 null，由调用方回落到列表接口。 */
+    private suspend fun fetchLatestStable(app: GithubTrackedApp): GithubUpdate? = coroutineScope {
+        val url = "https://api.github.com/repos/${app.owner}/${app.repo}/releases/latest"
         val cached = cache[app.key]
+        val runDeferred = async { if (app.checkActions) fetchRun(app) else null }
         val response = client.get(url) {
             header(HttpHeaders.Accept, "application/vnd.github+json")
             header(HttpHeaders.UserAgent, "AppMarket")
             if (_token.value.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${_token.value}")
             cached?.first?.takeIf { it.isNotBlank() }?.let { header(HttpHeaders.IfNoneMatch, it) }
         }
+        val run = runDeferred.await()
         if (response.status.value == 304 && cached != null) {
-            return cached.second.copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
+            return@coroutineScope cached.second.copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
         }
         when (response.status.value) {
-            404 -> return GithubUpdate(app, error = "仓库不存在或没有发布 Release")
-            403, 429 -> return GithubUpdate(app, error = "GitHub 接口限流，稍后再试")
+            404 -> return@coroutineScope null
+            403, 429 -> return@coroutineScope GithubUpdate(app, error = "GitHub 接口限流，稍后再试")
         }
         if (response.status.value !in 200..299) {
-            return GithubUpdate(app, error = "HTTP ${response.status.value}")
+            return@coroutineScope GithubUpdate(app, error = "HTTP ${response.status.value}")
         }
-        val releases = json.parseToJsonElement(response.bodyAsText()).jsonArray
-        val usable = releases.mapNotNull { it as? JsonObject }
+        val picked = json.parseToJsonElement(response.bodyAsText()).jsonObject
+        if (picked.optBoolean("draft")) return@coroutineScope null
+        val latest = decodeRelease(app, picked)
+        response.headers[HttpHeaders.ETag]?.let { cache[app.key] = it to latest }
+        val resolved = if (app.checkActions) latest.withLatestRun(run) else latest
+        resolved.copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
+    }
+
+    /** 列表接口：偏好预发布、或者仓库只有预发布时才走这条。 */
+    private suspend fun fetchReleaseList(app: GithubTrackedApp): GithubUpdate = coroutineScope {
+        val url = "https://api.github.com/repos/${app.owner}/${app.repo}/releases?per_page=10"
+        val cached = cache[app.key]
+        // Actions 构建与 Release 互不依赖，一起发出去，别串着等
+        val runDeferred = async { if (app.checkActions) fetchRun(app) else null }
+        val response = client.get(url) {
+            header(HttpHeaders.Accept, "application/vnd.github+json")
+            header(HttpHeaders.UserAgent, "AppMarket")
+            if (_token.value.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${_token.value}")
+            cached?.first?.takeIf { it.isNotBlank() }?.let { header(HttpHeaders.IfNoneMatch, it) }
+        }
+        val run = runDeferred.await()
+        if (response.status.value == 304 && cached != null) {
+            return@coroutineScope cached.second.copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
+        }
+        when (response.status.value) {
+            404 -> return@coroutineScope GithubUpdate(app, error = "仓库不存在或没有发布 Release")
+            403, 429 -> return@coroutineScope GithubUpdate(app, error = "GitHub 接口限流，稍后再试")
+        }
+        if (response.status.value !in 200..299) {
+            return@coroutineScope GithubUpdate(app, error = "HTTP ${response.status.value}")
+        }
+        val usable = json.parseToJsonElement(response.bodyAsText()).jsonArray
+            .mapNotNull { it as? JsonObject }
             .filterNot { it.optBoolean("draft") }
-        if (usable.isEmpty()) return GithubUpdate(app)
+        if (usable.isEmpty()) return@coroutineScope GithubUpdate(app)
 
         val stable = usable.firstOrNull { !it.optBoolean("prerelease") }
         val pre = usable.firstOrNull { it.optBoolean("prerelease") }
         val picked = when {
             app.preferPrerelease -> pre ?: stable
             else -> stable ?: usable.first()
-        } ?: return GithubUpdate(app)
+        } ?: return@coroutineScope GithubUpdate(app)
 
-        val latest = GithubUpdate(
-            app = app,
-            tag = picked.optString("tag_name"),
-            releaseUrl = picked.optString("html_url"),
-            publishedAt = picked.optString("published_at").take(10),
-            notes = picked.optString("body").trim(),
-            prerelease = picked.optBoolean("prerelease"),
-            assets = readAssets(picked["assets"] as? JsonArray),
-        )
+        val latest = decodeRelease(app, picked)
         response.headers[HttpHeaders.ETag]?.let { cache[app.key] = it to latest }
-        val resolved = if (app.checkActions) latest.withLatestRun(fetchRun(app)) else latest
+        val resolved = if (app.checkActions) latest.withLatestRun(run) else latest
         // 忽略记录可能来自别的入口（发现页 / 换过包名），以仓库维度记下的 tag 为准
-        return resolved.copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
+        resolved.copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
     }
+
+    private fun decodeRelease(app: GithubTrackedApp, picked: JsonObject) = GithubUpdate(
+        app = app,
+        tag = picked.optString("tag_name"),
+        releaseUrl = picked.optString("html_url"),
+        publishedAt = picked.optString("published_at").take(10),
+        notes = picked.optString("body").trim(),
+        prerelease = picked.optBoolean("prerelease"),
+        assets = readAssets(picked["assets"] as? JsonArray),
+    )
 
     /** 最新一次 Actions 构建；失败不影响 Release 结果。 */
     private suspend fun fetchRun(app: GithubTrackedApp): GithubUpdate? = runCatching {
