@@ -189,6 +189,7 @@ fun SettingsTab(
                         onMove = { from, to -> updatesViewModel.moveSearchSource(from, to) },
                     )
                     GithubSearchSourcePreference(githubUpdatesViewModel)
+                    AutoRefreshOnOpenPreference(githubUpdatesViewModel)
                 }
             }
             if (appManagementSupported) {
@@ -653,6 +654,18 @@ private fun GithubSearchSourcePreference(viewModel: com.app.market.viewmodel.Git
         summary = "开关后可在搜索框右侧切到 GitHub，搜到的仓库可直接加入更新跟踪",
         checked = enabled,
         onCheckedChange = viewModel::setGithubSearchEnabled,
+    )
+}
+
+/** 进入 GitHub 软件更新 / Fork 跟进页时是否自动联网检查；默认关，只看上次结果。 */
+@Composable
+private fun AutoRefreshOnOpenPreference(viewModel: com.app.market.viewmodel.GithubUpdatesViewModel) {
+    val auto by viewModel.autoRefreshOnOpen.collectAsStateWithLifecycle()
+    SwitchPreference(
+        title = "进入页面自动刷新",
+        summary = "关闭时切到「GitHub 软件更新 / Fork 跟进」只显示上次结果，下拉或点右上角刷新才检查",
+        checked = auto,
+        onCheckedChange = viewModel::setAutoRefreshOnOpen,
     )
 }
 

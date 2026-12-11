@@ -34,13 +34,13 @@ class GithubForkViewModel(
     private var job: kotlinx.coroutines.Job? = null
 
     init {
-        // 先把上次的 fork 对比结果铺出来，再后台刷新一次：切到这一页就有内容。
+        // 只铺上次的 fork 对比结果：切到这一页不自动联网对比，
+        // 要刷新由用户下拉或点右上角按钮；设置里开了「进入页面自动刷新」才自动跑。
         viewModelScope.launch {
             val cached = runCatching { repo.cachedForks() }.getOrDefault(emptyList())
             if (cached.isNotEmpty() && _uiState.value.forks.isEmpty()) {
                 _uiState.value = GithubForkUiState(forks = cached.sortedForDisplay(), checked = true)
             }
-            refresh()
         }
     }
 

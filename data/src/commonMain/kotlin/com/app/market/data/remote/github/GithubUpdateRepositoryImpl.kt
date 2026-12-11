@@ -296,6 +296,14 @@ internal class GithubUpdateRepositoryImpl(
         }
     }
 
+    override val autoRefreshOnOpen: StateFlow<Boolean> = preferences
+        .observe(GithubPreferenceKeys.AutoRefreshOnOpen)
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
+    override suspend fun setAutoRefreshOnOpen(value: Boolean) {
+        preferences.put(GithubPreferenceKeys.AutoRefreshOnOpen, value)
+    }
+
     override val checkIntervalHours: StateFlow<Int> = preferences
         .observe(GithubPreferenceKeys.CheckIntervalHours)
         .map { it?.toIntOrNull() ?: 0 }

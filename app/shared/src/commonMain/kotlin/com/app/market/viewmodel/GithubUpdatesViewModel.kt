@@ -133,6 +133,13 @@ class GithubUpdatesViewModel(
         const val SELF_REPO = "AppMarket"
     }
 
+    /** 进入页面是否自动检查；默认关，设置页可开。 */
+    val autoRefreshOnOpen: StateFlow<Boolean> = repo.autoRefreshOnOpen
+
+    fun setAutoRefreshOnOpen(value: Boolean) {
+        viewModelScope.launch { repo.setAutoRefreshOnOpen(value) }
+    }
+
     /** 后台定时检查间隔（小时），0 = 关闭；只有 Android 生效。 */
     val checkIntervalHours: StateFlow<Int> = repo.checkIntervalHours
 
@@ -147,14 +154,13 @@ class GithubUpdatesViewModel(
     val backgroundCheckSupported: Boolean = uiPlatform.backgroundCheckSupported
 
     init {
-        // 先把上一次的结果铺出来（缓存），再在后台静默刷新：
-        // 打开页面就能看到列表，不用等一轮完整检测。
+        // 只把上一次的结果铺出来（缓存）：进页面不自动联网检查，
+        // 要刷新由用户下拉或点右上角按钮；设置里开了「进入页面自动刷新」才自动跑。
         viewModelScope.launch {
             val cached = runCatching { repo.cachedUpdates() }.getOrDefault(emptyList())
             if (cached.isNotEmpty() && _uiState.value.items.isEmpty()) {
                 _uiState.value = GithubUiState(items = cached.sortedForDisplay(), checked = true)
             }
-            check()
         }
     }
 

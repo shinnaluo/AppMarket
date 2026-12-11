@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +82,19 @@ fun SoftwareTab(
     val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
     val githubState by githubViewModel.uiState.collectAsStateWithLifecycle()
     val forkState by forkViewModel.uiState.collectAsStateWithLifecycle()
+    val autoRefresh by githubViewModel.autoRefreshOnOpen.collectAsStateWithLifecycle()
+
+    // 设置里开了「进入页面自动刷新」才会联网检查；默认只显示上次缓存的结果。
+    LaunchedEffect(tab, autoRefresh) {
+        if (!autoRefresh) return@LaunchedEffect
+        when (tab) {
+            1 -> {
+                githubViewModel.check()
+                forkViewModel.refresh()
+            }
+            2 -> forkViewModel.refresh()
+        }
+    }
 
     MainTabScaffold(
         title = "软件",
@@ -468,6 +482,15 @@ private fun GithubUpdatesPane(
             item {
                 Text(
                     text = "还没有跟踪任何仓库。添加后这里会列出各仓库最新 Release。",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                )
+            }
+        } else if (total == 0 && !state.checked && !state.loading) {
+            item {
+                Text(
+                    text = "下拉刷新或点右上角刷新，检查一次更新。",
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
@@ -995,6 +1018,15 @@ private fun GithubForkPane(
                     onOpen = viewModel::openUrl,
                     onPackage = { viewModel.triggerPackage(fork) },
                     onFastForward = { viewModel.fastForward(fork) },
+                )
+            }
+        } else if (!state.checked && state.error == null && savedToken.isNotBlank() && !state.loading) {
+            item {
+                Text(
+                    text = "下拉刷新或点右上角刷新，对比一次 fork 与上游。",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
                 )
             }
         } else if (state.checked && state.error == null) {

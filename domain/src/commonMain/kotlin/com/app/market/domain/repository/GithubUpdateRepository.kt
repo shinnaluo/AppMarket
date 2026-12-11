@@ -41,6 +41,11 @@ interface GithubUpdateRepository {
     /** 上一次检查完成的时间戳（毫秒），0 表示从没检查过。 */
     val lastCheckedAt: StateFlow<Long>
 
+    /** 进入 GitHub 软件更新 / Fork 跟进页时是否自动检查；默认关。 */
+    val autoRefreshOnOpen: StateFlow<Boolean>
+
+    suspend fun setAutoRefreshOnOpen(value: Boolean)
+
     /** 后台定时检查间隔（小时），0 表示关闭。 */
     val checkIntervalHours: StateFlow<Int>
 
