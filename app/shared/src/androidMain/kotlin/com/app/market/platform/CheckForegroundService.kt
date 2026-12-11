@@ -10,14 +10,16 @@ import android.os.Looper
 import android.os.PowerManager
 
 /**
- * 检测期间的前台服务：只为「别被系统掐网」而存在。
+ * 检测期间的前台服务：只为「别被系统冻结 / 掐网」而存在。
  *
- * 之前检测跑在 ViewModel 的协程里，用户把应用切到后台 / 息屏，系统会把进程当普通后台应用限网，
- * 一次 DNS 解析失败就被写成「网络不可达」，整页 fork 全红——而且真实原因看起来像网络坏了。
- * 挂一个 dataSync 前台服务 + 部分唤醒锁，进程保持前台优先级，切后台也能继续把这一轮跑完。
+ * 做法对齐 G-Update 的 CheckService：
+ * - 检测一开始就 startForegroundService，进程离开 cached 状态，切后台、锁屏都不会被 freezer 挂起；
+ * - 通知走独立的低优先级渠道（无声、无角标），只是系统要求的合规产物，进度仍由超级岛那条负责；
+ * - 8 分钟看门狗，万一某次检测卡死，服务自己退出，不会一直挂着占 CPU；
+ * - 检测结束立刻 stopService，应用回到普通后台，该冻结就冻结。
  *
- * 不自己发通知内容：和 CheckProgressNotifier 共用同一条通知（同一个 id），
- * 进度回调刷新的是同一条，收尾时系统把它交给结果通知。
+ * 之前检测只跑在 ViewModel 的协程里，切后台后进程被当普通后台应用处理，
+ * DNS 解析直接失败（No address associated with hostname），整页 fork 全红。
  */
 class CheckForegroundService : Service() {
 
@@ -30,23 +32,20 @@ class CheckForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val title = intent?.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "GitHub" }
         val text = intent?.getStringExtra(EXTRA_TEXT).orEmpty()
+        val notification = CheckProgressNotifier.busy(this, title, text)
         runCatching {
-            // Android 12+ 必须在 5 秒内把通知挂上去，失败就退化成普通后台任务，不影响功能
+            // Android 12+ 必须在 5 秒内把通知挂上去
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
-                    CheckProgressNotifier.NOTIFICATION_ID,
-                    CheckProgressNotifier.foreground(this, title, text),
+                    CheckProgressNotifier.busyNotificationId(),
+                    notification,
                     android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
                 )
             } else {
-                startForeground(
-                    CheckProgressNotifier.NOTIFICATION_ID,
-                    CheckProgressNotifier.foreground(this, title, text),
-                )
+                startForeground(CheckProgressNotifier.busyNotificationId(), notification)
             }
         }
         acquireLock()
-        // 兜底：万一上层没调 stop（进程被杀、异常中断），最多 6 分钟自己收
         handler.removeCallbacks(watchdog)
         handler.postDelayed(watchdog, WATCHDOG_MS)
         return START_NOT_STICKY
@@ -55,15 +54,16 @@ class CheckForegroundService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(watchdog)
         releaseLock()
-        // DETACH：把通知留给收尾的结果通知，别跟着服务一起消失
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                stopForeground(STOP_FOREGROUND_DETACH)
+                stopForeground(STOP_FOREGROUND_REMOVE)
             } else {
                 @Suppress("DEPRECATION")
-                stopForeground(false)
+                stopForeground(true)
             }
         }
+        // 合规通知跟着服务一起消失，进度/结果那条不受影响
+        CheckProgressNotifier.cancelBusy(this)
         super.onDestroy()
     }
 
@@ -86,7 +86,9 @@ class CheckForegroundService : Service() {
     companion object {
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_TEXT = "text"
-        private const val WATCHDOG_MS = 6L * 60L * 1000L
+
+        /** 对齐 G-Update 的 8 分钟看门狗。 */
+        private const val WATCHDOG_MS = 8L * 60L * 1000L
 
         /** 开始/更新一轮检测：应用在前台时由用户操作触发，符合前台服务的启动限制。 */
         fun start(context: Context, title: String, text: String) {

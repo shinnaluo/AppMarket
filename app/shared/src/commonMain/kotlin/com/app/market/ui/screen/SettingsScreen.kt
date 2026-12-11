@@ -26,6 +26,9 @@ import com.app.market.resources.pref_auto_refresh_summary
 import com.app.market.resources.pref_auto_refresh_title
 import com.app.market.resources.pref_bg_check_summary
 import com.app.market.resources.pref_bg_check_title
+import com.app.market.resources.pref_bg_guard_action
+import com.app.market.resources.pref_bg_guard_summary
+import com.app.market.resources.pref_bg_guard_title
 import com.app.market.resources.pref_bg_hours
 import com.app.market.resources.pref_bg_off
 import com.app.market.resources.pref_download_accel_summary
@@ -683,6 +686,32 @@ private fun GithubCheckSettingsContent(
                 selectedIndex = hours.indexOf(interval).coerceAtLeast(0),
                 onSelectedIndexChange = { viewModel.setCheckInterval(hours[it]) },
             )
+        }
+        // 前台服务只能保证不被当 cached 冻结；系统还要求应用被允许「后台运行」，
+        // 没放开时检测仍可能停在中途，这里直接给状态和入口。
+        if (viewModel.backgroundCheckSupported && viewModel.batteryGuardSupported) {
+            val protected by viewModel.batteryProtected.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { viewModel.refreshBatteryGuard() }
+            if (!protected) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.pref_bg_guard_title),
+                        style = MiuixTheme.textStyles.body1,
+                    )
+                    Text(
+                        text = stringResource(Res.string.pref_bg_guard_summary),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    AppQuietButton(
+                        text = stringResource(Res.string.pref_bg_guard_action),
+                        onClick = viewModel::requestBatteryGuard,
+                    )
+                }
+            }
         }
         ArrowPreference(
             title = stringResource(Res.string.pref_github_quota_title),

@@ -21,8 +21,16 @@ import androidx.core.app.NotificationManagerCompat
  */
 object CheckProgressNotifier {
     private const val CHANNEL_ID = "github_check"
-    /** 前台服务也用这一条通知，进度刷新直接覆盖它，不会多出第二条常驻通知。 */
-    const val NOTIFICATION_ID = 4231
+    private const val NOTIFICATION_ID = 4231
+
+    /**
+     * 前台服务的「合规通知」单独一条渠道一条 id，和进度/结果（超级岛那条）分开。
+     *
+     * 对齐 G-Update：前台服务通知只是系统要求，低优先级、无声、无角标，
+     * 混进进度那条会让超级岛/结果卡多出一次闪烁，用户关掉进度通知时也会连带出问题。
+     */
+    private const val BUSY_CHANNEL_ID = "github_check_busy"
+    private const val BUSY_NOTIFICATION_ID = 4230
     private const val SEGMENT = 100
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
@@ -136,23 +144,43 @@ object CheckProgressNotifier {
         runCatching { NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID) }
     }
 
+    fun ensureBusyChannel(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        if (manager.getNotificationChannel(BUSY_CHANNEL_ID) != null) return
+        manager.createNotificationChannel(
+            NotificationChannel(BUSY_CHANNEL_ID, "检测中的前台服务", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "切后台继续检测所需的最低优先级通知"
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            },
+        )
+    }
+
     /**
-     * 前台服务启动时占位的通知。
-     *
-     * 切后台 / 息屏后系统会把普通后台进程的网络掐掉（DNS 直接解析失败），
-     * 把检测期间的进程提到前台才能稳定联网。这条通知和进度通知共用同一个 id，
-     * 进度刷新会原地覆盖它，用户看到的一条始终是检测进度。
+     * 前台服务必须挂一条通知，这里只做「合规产物」：低优先级、无声、无角标。
+     * 真正的进度还是走 [progress] 那条（超级岛）。
      */
-    fun foreground(context: Context, title: String, text: String): android.app.Notification {
-        ensureChannel(context)
-        return base(context)
+    fun busy(context: Context, title: String, text: String): android.app.Notification {
+        ensureBusyChannel(context)
+        return NotificationCompat.Builder(context, BUSY_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setSilent(true)
-            .setProgress(0, 0, true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(base(context).build().contentIntent)
             .build()
     }
+
+    /** 检测结束：把前台服务那条合规通知一并撤掉，不留残迹。 */
+    fun cancelBusy(context: Context) {
+        runCatching { NotificationManagerCompat.from(context).cancel(BUSY_NOTIFICATION_ID) }
+    }
+
+    internal fun busyNotificationId(): Int = BUSY_NOTIFICATION_ID
 
     private fun base(context: Context): NotificationCompat.Builder =
         NotificationCompat.Builder(context, CHANNEL_ID)

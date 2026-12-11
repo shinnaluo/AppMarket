@@ -419,6 +419,9 @@
     <string name="pref_wifi_only_summary">移动网络下不自动开始下载 Release 里的安装包</string>
     <string name="pref_download_accel_title">下载加速</string>
     <string name="pref_download_accel_summary">下 GitHub 安装包时走的代理前缀</string>
+    <string name="pref_bg_guard_title">后台运行未放开</string>
+    <string name="pref_bg_guard_summary">检测期间会挂前台服务保住进程，但系统还要求允许「后台运行」；没放开时切后台仍可能被冻结，表现为进度停住</string>
+    <string name="pref_bg_guard_action">去设置</string>
     <string name="pref_bg_check_title">后台检查</string>
     <string name="pref_bg_check_summary">定时静默检查已跟踪仓库和 fork，结果发一条通知</string>
     <string name="pref_bg_off">关闭</string>

@@ -179,6 +179,32 @@ class GithubUpdatesViewModel(
         viewModelScope.launch { repo.setAutoRefreshOnOpen(value) }
     }
 
+    /**
+     * 省电白名单状态。
+     *
+     * 检测期间有 dataSync 前台服务兜底，但 HyperOS 等系统还要求应用被允许「后台运行」，
+     * 否则进程照样会被强制冻结，表现就是进度停住、请求卡死。G-Update 也是这条前提。
+     */
+    val batteryGuardSupported: Boolean get() = uiPlatform.backgroundDownloadProtectionSupported
+
+    private val _batteryProtected = MutableStateFlow(uiPlatform.isBackgroundDownloadProtected())
+    val batteryProtected: StateFlow<Boolean> = _batteryProtected.asStateFlow()
+
+    /** 从系统设置返回后重新读：用户可能刚把白名单打开。 */
+    fun refreshBatteryGuard() {
+        if (!batteryGuardSupported) return
+        _batteryProtected.value = uiPlatform.isBackgroundDownloadProtected()
+    }
+
+    fun requestBatteryGuard() {
+        if (!batteryGuardSupported) return
+        if (uiPlatform.isBackgroundDownloadProtected()) {
+            refreshBatteryGuard()
+            return
+        }
+        uiPlatform.requestBackgroundDownloadProtection()
+    }
+
     /** 后台定时检查间隔（小时），0 = 关闭；只有 Android 生效。 */
     val checkIntervalHours: StateFlow<Int> = repo.checkIntervalHours
 
