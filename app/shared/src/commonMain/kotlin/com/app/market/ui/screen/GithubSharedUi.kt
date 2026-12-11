@@ -1,5 +1,24 @@
 package com.app.market.ui.screen
 
+import com.app.market.resources.Res
+import org.jetbrains.compose.resources.stringResource
+import com.app.market.resources.copy
+import com.app.market.resources.dl_downloaded_full
+import com.app.market.resources.dl_downloading
+import com.app.market.resources.dl_failed_full
+import com.app.market.resources.dl_install
+import com.app.market.resources.dl_install_full
+import com.app.market.resources.dl_installing_full
+import com.app.market.resources.dl_installing_short
+import com.app.market.resources.dl_paused_full
+import com.app.market.resources.dl_paused_short
+import com.app.market.resources.dl_queued_full
+import com.app.market.resources.dl_queued_short
+import com.app.market.resources.dl_update_short
+import com.app.market.resources.download
+import com.app.market.resources.open
+import com.app.market.resources.retry
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,18 +91,19 @@ import com.app.market.ui.util.formatSize
  * 下载按钮文案的唯一实现：列表胶囊传 [compact] = true 用短文案，详情用长文案。
  * 之前 GithubScreen 里还有一份 updatePillLabel，同一组状态两套措辞，已合并到这里。
  */
+@Composable
 internal fun downloadLabel(state: DownloadState?, compact: Boolean = false): String = when {
-    state == null -> if (compact) "更新" else "下载并安装"
+    state == null -> if (compact) stringResource(Res.string.dl_update_short) else stringResource(Res.string.dl_install_full)
     state.phase == DownloadPhase.DOWNLOADING -> {
         val pct = state.progress ?: 0
-        if (compact) "$pct%" else "下载中 $pct%"
+        if (compact) "$pct%" else stringResource(Res.string.dl_downloading) + " $pct%"
     }
-    state.phase == DownloadPhase.PAUSED -> if (compact) "已暂停" else "已暂停 · 点我继续"
-    state.phase == DownloadPhase.QUEUED -> if (compact) "等待" else "等待下载"
-    state.phase == DownloadPhase.INSTALLING -> if (compact) "安装中" else "安装中…"
-    state.phase == DownloadPhase.DOWNLOADED -> if (compact) "安装" else "已下载 · 点我安装"
-    state.phase == DownloadPhase.FAILED -> if (compact) "重试" else "下载失败 · 重试"
-    else -> if (compact) "更新" else "下载并安装"
+    state.phase == DownloadPhase.PAUSED -> if (compact) stringResource(Res.string.dl_paused_short) else stringResource(Res.string.dl_paused_full)
+    state.phase == DownloadPhase.QUEUED -> if (compact) stringResource(Res.string.dl_queued_short) else stringResource(Res.string.dl_queued_full)
+    state.phase == DownloadPhase.INSTALLING -> if (compact) stringResource(Res.string.dl_installing_short) else stringResource(Res.string.dl_installing_full)
+    state.phase == DownloadPhase.DOWNLOADED -> if (compact) stringResource(Res.string.dl_install) else stringResource(Res.string.dl_downloaded_full)
+    state.phase == DownloadPhase.FAILED -> if (compact) stringResource(Res.string.retry) else stringResource(Res.string.dl_failed_full)
+    else -> if (compact) stringResource(Res.string.dl_update_short) else stringResource(Res.string.dl_install_full)
 }
 
 @Composable
@@ -116,14 +136,14 @@ internal fun AssetRow(
         }
         if (onCopy != null) {
             Text(
-                text = "复制",
+                text = stringResource(Res.string.copy),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.padding(start = 10.dp).clickable { onCopy(asset.url) },
             )
         }
         Text(
-            text = if (isApk) "下载" else "打开",
+            text = if (isApk) stringResource(Res.string.download) else stringResource(Res.string.open),
             style = MiuixTheme.textStyles.footnote1,
             fontWeight = FontWeight.Bold,
             color = MiuixTheme.colorScheme.primary,

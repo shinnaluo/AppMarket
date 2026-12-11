@@ -1,5 +1,14 @@
 package com.app.market.ui.screen
 
+import com.app.market.resources.chip_all_count
+import com.app.market.resources.chip_downloading_count
+import com.app.market.resources.chip_system_count
+import com.app.market.resources.chip_user_count
+import com.app.market.resources.failed_downloads_count
+import com.app.market.resources.retry
+import com.app.market.resources.retry_all
+import com.app.market.resources.updates_search_hint
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -171,7 +180,7 @@ fun UpdatesTab(
                         )
                     }
                     Text(
-                        text = "重试",
+                        text = stringResource(Res.string.retry),
                         style = MiuixTheme.textStyles.body2,
                         fontWeight = FontWeight.Bold,
                         color = MiuixTheme.colorScheme.primary,
@@ -325,10 +334,10 @@ private fun UpdatesCardList(
                     val systemCount = updates.count { it.isSystemApp }
                     val activeCount = updates.count { downloadStates.value[it.packageName]?.phase in activePhases }
                     listOf(
-                        "全部 ${updates.size}",
-                        "系统 $systemCount",
-                        "用户 ${updates.size - systemCount}",
-                        "下载中 $activeCount",
+                        stringResource(Res.string.chip_all_count, updates.size),
+                        stringResource(Res.string.chip_system_count, systemCount),
+                        stringResource(Res.string.chip_user_count, updates.size - systemCount),
+                        stringResource(Res.string.chip_downloading_count, activeCount),
                     ).forEachIndexed { index, label ->
                         SelectChip(
                             text = label,
@@ -371,12 +380,12 @@ private fun UpdatesCardList(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "${failedApps.size} 个下载失败",
+                            text = stringResource(Res.string.failed_downloads_count, failedApps.size),
                             color = MiuixTheme.colorScheme.onErrorContainer,
                             style = MiuixTheme.textStyles.footnote1,
                         )
                         Text(
-                            text = "全部重试",
+                            text = stringResource(Res.string.retry_all),
                             color = MiuixTheme.colorScheme.onErrorContainer,
                             fontWeight = FontWeight.Bold,
                             style = MiuixTheme.textStyles.footnote1,
@@ -391,7 +400,7 @@ private fun UpdatesCardList(
                 TextField(
                     value = keyword,
                     onValueChange = viewModel::setKeyword,
-                    label = "搜索应用名或包名",
+                    label = stringResource(Res.string.updates_search_hint),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 )

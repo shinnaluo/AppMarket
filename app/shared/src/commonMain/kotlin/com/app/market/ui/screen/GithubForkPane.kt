@@ -1,5 +1,39 @@
 package com.app.market.ui.screen
 
+import com.app.market.resources.filter_all
+import com.app.market.resources.filter_failed
+import com.app.market.resources.fork_ahead
+import com.app.market.resources.fork_behind
+import com.app.market.resources.fork_behind_ff
+import com.app.market.resources.fork_compare
+import com.app.market.resources.fork_diverged
+import com.app.market.resources.fork_empty_none
+import com.app.market.resources.fork_empty_pull
+import com.app.market.resources.fork_err_line
+import com.app.market.resources.fork_err_missing
+import com.app.market.resources.fork_err_network
+import com.app.market.resources.fork_err_other
+import com.app.market.resources.fork_err_rate_limit
+import com.app.market.resources.fork_err_timeout
+import com.app.market.resources.fork_err_token
+import com.app.market.resources.fork_fast_forward_all
+import com.app.market.resources.fork_ff_action
+import com.app.market.resources.fork_ff_running
+import com.app.market.resources.fork_filter_ff
+import com.app.market.resources.fork_filter_identical
+import com.app.market.resources.fork_identical
+import com.app.market.resources.fork_no_token
+import com.app.market.resources.fork_open
+import com.app.market.resources.fork_pack
+import com.app.market.resources.fork_pack_line
+import com.app.market.resources.fork_pack_not_run
+import com.app.market.resources.fork_packing
+import com.app.market.resources.fork_retrying
+import com.app.market.resources.fork_section_title
+import com.app.market.resources.fork_upstream_line
+import com.app.market.resources.retry
+import com.app.market.resources.tab_fork_follow
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -91,10 +125,10 @@ internal fun GithubForkPane(
     val identical = state.forks.count { it.error == null && !it.canFastForward && it.behindBy == 0 && it.aheadBy == 0 }
     val failed = state.forks.count { it.error != null }
     val filters = listOf(
-        "全部" to state.forks.size,
-        "可快进" to fastForwardable,
-        "已一致" to identical,
-        "失败" to failed,
+        stringResource(Res.string.filter_all) to state.forks.size,
+        stringResource(Res.string.fork_filter_ff) to fastForwardable,
+        stringResource(Res.string.fork_filter_identical) to identical,
+        stringResource(Res.string.filter_failed) to failed,
     )
     val visible = state.forks.filter { fork ->
         val byFilter = when (filter) {
@@ -117,7 +151,7 @@ internal fun GithubForkPane(
         if (savedToken.isBlank()) {
             item {
                 EmptyHint(
-                    text = "还没填 GitHub 令牌，去「设置 · Fork」里填一次即可。",
+                    text = stringResource(Res.string.fork_no_token),
                     verticalPadding = 24,
                 )
             }
@@ -142,7 +176,7 @@ internal fun GithubForkPane(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = "Fork 跟进",
+                            text = stringResource(Res.string.tab_fork_follow),
                             style = MiuixTheme.textStyles.body1,
                             fontWeight = FontWeight.Bold,
                         )
@@ -164,7 +198,7 @@ internal fun GithubForkPane(
                         )
                         if (fastForwardable > 0) {
                             Text(
-                                text = "一键快进 $fastForwardable 个",
+                                text = stringResource(Res.string.fork_fast_forward_all, fastForwardable),
                                 fontWeight = FontWeight.Bold,
                                 color = MiuixTheme.colorScheme.primary,
                                 modifier = Modifier.clickable { viewModel.fastForwardAll() }.padding(vertical = 4.dp),
@@ -180,7 +214,7 @@ internal fun GithubForkPane(
                     }
                 }
             }
-            item { SectionTitle(text = "Fork 的仓库") }
+            item { SectionTitle(text = stringResource(Res.string.fork_section_title)) }
             items(visible, key = { "${it.owner}/${it.repo}" }) { fork ->
                 val id = "${fork.owner}/${fork.repo}"
                 GithubForkCard(
@@ -196,14 +230,14 @@ internal fun GithubForkPane(
         } else if (!state.checked && state.error == null && savedToken.isNotBlank() && !state.loading) {
             item {
                 EmptyHint(
-                    text = "下拉刷新或点右上角刷新，对比一次 fork 与上游。",
+                    text = stringResource(Res.string.fork_empty_pull),
                     verticalPadding = 24,
                 )
             }
         } else if (state.checked && state.error == null) {
             item {
                 EmptyHint(
-                    text = "没有找到 fork 仓库。",
+                    text = stringResource(Res.string.fork_empty_none),
                     verticalPadding = 24,
                 )
             }
@@ -225,19 +259,19 @@ private fun GithubForkCard(
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(text = "${fork.owner}/${fork.repo}", style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
             Text(
-                text = "上游 ${fork.parentOwner}/${fork.parentRepo} · ${fork.parentBranch}",
+                text = stringResource(Res.string.fork_upstream_line, fork.parentOwner, fork.parentRepo, fork.parentBranch),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Text(
                 text = when {
                     fork.error != null -> forkErrorHeadline(fork.error.orEmpty())
-                    fork.canFastForward -> "落后上游 ${fork.behindBy} 个提交 · 可快进"
+                    fork.canFastForward -> stringResource(Res.string.fork_behind_ff, fork.behindBy)
                     fork.behindBy > 0 && fork.aheadBy > 0 ->
-                        "落后 ${fork.behindBy} · 领先 ${fork.aheadBy} 个提交，需要手动处理"
-                    fork.behindBy > 0 -> "落后上游 ${fork.behindBy} 个提交"
-                    fork.aheadBy > 0 -> "领先上游 ${fork.aheadBy} 个提交"
-                    else -> "与上游一致"
+                        stringResource(Res.string.fork_diverged, fork.behindBy, fork.aheadBy)
+                    fork.behindBy > 0 -> stringResource(Res.string.fork_behind, fork.behindBy)
+                    fork.aheadBy > 0 -> stringResource(Res.string.fork_ahead, fork.aheadBy)
+                    else -> stringResource(Res.string.fork_identical)
                 },
                 style = MiuixTheme.textStyles.body2,
                 color = when {
@@ -247,9 +281,9 @@ private fun GithubForkCard(
                 },
             )
                         // 打包状态常驻这一行：不用点「刷新打包状态」也能看到最近一次运行结果
-            val packText = fork.packStatus ?: "未运行"
+            val packText = fork.packStatus ?: stringResource(Res.string.fork_pack_not_run)
             Text(
-                text = "打包：$packText",
+                text = stringResource(Res.string.fork_pack_line, packText),
                 style = MiuixTheme.textStyles.footnote1,
                 color = when (fork.packStatus) {
                     "成功" -> MiuixTheme.colorScheme.primary
@@ -264,7 +298,7 @@ private fun GithubForkCard(
 Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(top = 6.dp)) {
                 if (fork.canFastForward) {
                     Text(
-                        text = if (busy) "快进中…" else "快进更新",
+                        text = if (busy) stringResource(Res.string.fork_ff_running) else stringResource(Res.string.fork_ff_action),
                         style = MiuixTheme.textStyles.footnote1,
                         fontWeight = FontWeight.Bold,
                         color = MiuixTheme.colorScheme.primary,
@@ -272,7 +306,11 @@ Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.pad
                     )
                 }
                 Text(
-                    text = if (packing || fork.packing) "打包中…" else "打包",
+                    text = if (packing || fork.packing) {
+                            stringResource(Res.string.fork_packing)
+                        } else {
+                            stringResource(Res.string.fork_pack)
+                        },
                     style = MiuixTheme.textStyles.footnote1,
                     fontWeight = FontWeight.Bold,
                     color = MiuixTheme.colorScheme.primary,
@@ -280,7 +318,11 @@ Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.pad
                 )
                 if (fork.error != null) {
                     Text(
-                        text = if (busy) "重试中…" else "重试",
+                        text = if (busy) {
+                            stringResource(Res.string.fork_retrying)
+                        } else {
+                            stringResource(Res.string.retry)
+                        },
                         style = MiuixTheme.textStyles.footnote1,
                         fontWeight = FontWeight.Bold,
                         color = MiuixTheme.colorScheme.error,
@@ -288,14 +330,14 @@ Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.pad
                     )
                 }
                 Text(
-                    text = "对比",
+                    text = stringResource(Res.string.fork_compare),
                     style = MiuixTheme.textStyles.footnote1,
                     fontWeight = FontWeight.Bold,
                     color = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.clickable { onOpen(fork.compareUrl) },
                 )
                 Text(
-                    text = "前往",
+                    text = stringResource(Res.string.fork_open),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.clickable { onOpen(fork.repoUrl) },
@@ -309,15 +351,16 @@ Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.pad
  * 把 compare 失败的原因归成几类，先说结论再给原文：
  * 限流、令牌、仓库不存在、超时、其他网络问题。
  */
+@Composable
 private fun forkErrorHeadline(raw: String): String {
     val text = raw.lowercase()
     val kind = when {
-        "403" in text || "rate limit" in text || "限额" in text -> "接口限流"
-        "401" in text || "bad credentials" in text || "令牌" in text -> "令牌失效"
-        "404" in text || "not found" in text -> "上游或分支不存在"
-        "超时" in text || "timeout" in text -> "请求超时"
-        "network" in text || "unable to resolve" in text || "connection" in text -> "网络不可达"
-        else -> "对比失败"
+        "403" in text || "rate limit" in text || "限额" in text -> stringResource(Res.string.fork_err_rate_limit)
+        "401" in text || "bad credentials" in text || "令牌" in text -> stringResource(Res.string.fork_err_token)
+        "404" in text || "not found" in text -> stringResource(Res.string.fork_err_missing)
+        "超时" in text || "timeout" in text -> stringResource(Res.string.fork_err_timeout)
+        "network" in text || "unable to resolve" in text || "connection" in text -> stringResource(Res.string.fork_err_network)
+        else -> stringResource(Res.string.fork_err_other)
     }
-    return "$kind：$raw"
+    return stringResource(Res.string.fork_err_line, kind, raw)
 }

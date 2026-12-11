@@ -1,5 +1,63 @@
 package com.app.market.ui.screen
 
+import com.app.market.resources.actions_off
+import com.app.market.resources.actions_on
+import com.app.market.resources.add_repo
+import com.app.market.resources.changelog
+import com.app.market.resources.check_cancel
+import com.app.market.resources.check_updates
+import com.app.market.resources.checking_ellipsis
+import com.app.market.resources.clear
+import com.app.market.resources.collapse_add
+import com.app.market.resources.empty_filtered
+import com.app.market.resources.filter_all
+import com.app.market.resources.filter_failed
+import com.app.market.resources.filter_latest
+import com.app.market.resources.filter_updating
+import com.app.market.resources.github_assets_count
+import com.app.market.resources.github_empty_no_repos
+import com.app.market.resources.github_empty_not_checked
+import com.app.market.resources.github_latest_version
+import com.app.market.resources.github_local_version
+import com.app.market.resources.github_not_installed
+import com.app.market.resources.github_search_hint
+import com.app.market.resources.github_token
+import com.app.market.resources.github_token_hint
+import com.app.market.resources.github_token_saved
+import com.app.market.resources.github_token_unset
+import com.app.market.resources.ignore_version
+import com.app.market.resources.label_field_hint
+import com.app.market.resources.more_options
+import com.app.market.resources.nav_software
+import com.app.market.resources.no_assets
+import com.app.market.resources.no_release_yet
+import com.app.market.resources.open_release
+import com.app.market.resources.package_field_hint
+import com.app.market.resources.pick_apk
+import com.app.market.resources.prerelease_off
+import com.app.market.resources.prerelease_on
+import com.app.market.resources.refresh
+import com.app.market.resources.remove_tracking
+import com.app.market.resources.repo_field_hint
+import com.app.market.resources.save
+import com.app.market.resources.save_and_check
+import com.app.market.resources.state_up_to_date
+import com.app.market.resources.state_update_available
+import com.app.market.resources.state_version_unknown
+import com.app.market.resources.status_checking
+import com.app.market.resources.status_idle
+import com.app.market.resources.suffix_ignored
+import com.app.market.resources.suffix_prerelease
+import com.app.market.resources.tab_app_updates
+import com.app.market.resources.tab_fork_follow
+import com.app.market.resources.tab_github_updates
+import com.app.market.resources.token_verified
+import com.app.market.resources.token_verifying
+import com.app.market.resources.unignore
+import com.app.market.resources.updates_available_count
+import com.app.market.resources.version_tracking
+import com.app.market.resources.view_build
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -103,7 +161,7 @@ fun SoftwareTab(
     }
 
     MainTabScaffold(
-        title = "软件",
+        title = stringResource(Res.string.nav_software),
         actions = {
             // 三个子页共用一个文字动作，样式和位置完全一致，不再文字/文字/图标三种写法
             val busy = when (tab) {
@@ -113,10 +171,10 @@ fun SoftwareTab(
             }
             val canCancel = tab == 0 && busy
             val label = when {
-                canCancel -> "取消检查"
-                busy -> "检查中…"
-                tab == 2 -> "刷新"
-                else -> "检查更新"
+                canCancel -> stringResource(Res.string.check_cancel)
+                busy -> stringResource(Res.string.checking_ellipsis)
+                tab == 2 -> stringResource(Res.string.refresh)
+                else -> stringResource(Res.string.check_updates)
             }
             Text(
                 text = label,
@@ -145,7 +203,11 @@ fun SoftwareTab(
     ) { topPadding, backdropModifier, scrollBehavior ->
         Column(Modifier.fillMaxSize().then(backdropModifier)) {
             SubTabRow(
-                labels = listOf("应用更新", "GitHub 软件更新", "Fork 跟进"),
+                labels = listOf(
+                    stringResource(Res.string.tab_app_updates),
+                    stringResource(Res.string.tab_github_updates),
+                    stringResource(Res.string.tab_fork_follow),
+                ),
                 selected = tab,
                 onSelect = { tab = it },
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = topPadding + 8.dp, bottom = 4.dp),
@@ -271,7 +333,7 @@ private fun GithubUpdatesPane(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "版本追踪",
+                            text = stringResource(Res.string.version_tracking),
                             style = MiuixTheme.textStyles.body1,
                             fontWeight = FontWeight.Bold,
                         )
@@ -284,9 +346,9 @@ private fun GithubUpdatesPane(
                         )
                         Text(
                             text = when {
-                                !state.loading -> "空闲"
+                                !state.loading -> stringResource(Res.string.status_idle)
                                 state.progressTotal > 0 -> "${state.progressDone}/${state.progressTotal}"
-                                else -> "检查中"
+                                else -> stringResource(Res.string.status_checking)
                             },
                             style = MiuixTheme.textStyles.footnote1,
                             color = if (state.loading) {
@@ -299,10 +361,10 @@ private fun GithubUpdatesPane(
                     // 数量与筛选合并成同一组：点哪一段就按哪一段筛，不再上下各铺一遍
                     SegmentedStatRow(
                         counts = listOf(
-                            "全部" to total,
-                            "有更新" to updating,
-                            "已最新" to latest,
-                            "失败" to failed,
+                            stringResource(Res.string.filter_all) to total,
+                            stringResource(Res.string.filter_updating) to updating,
+                            stringResource(Res.string.filter_latest) to latest,
+                            stringResource(Res.string.filter_failed) to failed,
                         ),
                         selected = filter,
                         onSelect = { viewModel.setFilter(it) },
@@ -313,7 +375,7 @@ private fun GithubUpdatesPane(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "$updating 个可更新",
+                                text = stringResource(Res.string.updates_available_count, updating),
                                 style = MiuixTheme.textStyles.footnote1,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 modifier = Modifier.weight(1f),
@@ -349,13 +411,13 @@ private fun GithubUpdatesPane(
                 TextField(
                     value = keyword,
                     onValueChange = viewModel::setKeyword,
-                    label = "搜索名称、包名或仓库",
+                    label = stringResource(Res.string.github_search_hint),
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
                 if (keyword.isNotEmpty()) {
                     Text(
-                        text = "清空",
+                        text = stringResource(Res.string.clear),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.padding(start = 12.dp).clickable { viewModel.setKeyword("") },
@@ -371,7 +433,11 @@ private fun GithubUpdatesPane(
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Text(
-                    text = if (showAdd) "收起添加" else "添加仓库",
+                    text = if (showAdd) {
+                        stringResource(Res.string.collapse_add)
+                    } else {
+                        stringResource(Res.string.add_repo)
+                    },
                     style = MiuixTheme.textStyles.footnote1,
                     fontWeight = FontWeight.Bold,
                     color = MiuixTheme.colorScheme.primary,
@@ -390,26 +456,26 @@ private fun GithubUpdatesPane(
                         TextField(
                             value = repoInput,
                             onValueChange = { repoInput = it },
-                            label = "仓库（owner/repo 或链接）",
+                            label = stringResource(Res.string.repo_field_hint),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         TextField(
                             value = packageInput,
                             onValueChange = { packageInput = it },
-                            label = "已安装包名",
+                            label = stringResource(Res.string.package_field_hint),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         TextField(
                             value = labelInput,
                             onValueChange = { labelInput = it },
-                            label = "显示名称（可空）",
+                            label = stringResource(Res.string.label_field_hint),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(
-                            text = "保存并检查",
+                            text = stringResource(Res.string.save_and_check),
                             fontWeight = FontWeight.Bold,
                             color = MiuixTheme.colorScheme.primary,
                             modifier = Modifier
@@ -430,14 +496,14 @@ private fun GithubUpdatesPane(
         if (total == 0 && state.checked) {
             item {
                 EmptyHint(
-                    text = "还没有跟踪任何仓库。添加后这里会列出各仓库最新 Release。",
+                    text = stringResource(Res.string.github_empty_no_repos),
                     verticalPadding = 24,
                 )
             }
         } else if (total == 0 && !state.checked && !state.loading) {
             item {
                 EmptyHint(
-                    text = "下拉刷新或点右上角刷新，检查一次更新。",
+                    text = stringResource(Res.string.github_empty_not_checked),
                     verticalPadding = 24,
                 )
             }
@@ -445,7 +511,7 @@ private fun GithubUpdatesPane(
             if (visible.isEmpty()) {
                 item {
                     Text(
-                        text = "当前筛选下没有条目。",
+                        text = stringResource(Res.string.empty_filtered),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
@@ -634,14 +700,14 @@ private fun GithubUpdateCard(
                     )
                     item.upToDate -> Icon(
                         imageVector = MiuixIcons.Ok,
-                        contentDescription = "已是最新",
+                        contentDescription = stringResource(Res.string.state_up_to_date),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.size(20.dp),
                     )
                 }
                 Icon(
                     imageVector = MiuixIcons.More,
-                    contentDescription = "更多操作",
+                    contentDescription = stringResource(Res.string.more_options),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(start = 10.dp).size(20.dp).clickable { onToggleMenu() },
                 )
@@ -656,28 +722,34 @@ private fun GithubUpdateCard(
                     color = MiuixTheme.colorScheme.error,
                 )
                 item.tag.isEmpty() -> Text(
-                    text = "该仓库还没有发布 Release",
+                    text = stringResource(Res.string.no_release_yet),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 else -> {
                     Text(
                         text = buildString {
-                            append(if (item.installedVersion.isBlank()) "未安装" else "本地 ${item.installedVersion}")
-                            append(" · 最新 ${item.tag}")
+                            append(
+                                if (item.installedVersion.isBlank()) {
+                                    stringResource(Res.string.github_not_installed)
+                                } else {
+                                    stringResource(Res.string.github_local_version, item.installedVersion)
+                                },
+                            )
+                            append(stringResource(Res.string.github_latest_version, item.tag))
                         },
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = when {
-                            item.hasUpdate -> "可更新"
-                            item.upToDate -> "已是本地最新"
-                            else -> "本机版本未知"
+                            item.hasUpdate -> stringResource(Res.string.state_update_available)
+                            item.upToDate -> stringResource(Res.string.state_up_to_date)
+                            else -> stringResource(Res.string.state_version_unknown)
                         } + buildString {
                             if (item.publishedAt.isNotEmpty()) append(" · ${item.publishedAt}")
-                            if (item.prerelease) append(" · 预发布")
-                            if (item.ignored) append(" · 已忽略此版本")
+                            if (item.prerelease) append(stringResource(Res.string.suffix_prerelease))
+                            if (item.ignored) append(stringResource(Res.string.suffix_ignored))
                         },
                         style = MiuixTheme.textStyles.footnote1,
                         color = if (item.hasUpdate) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -694,7 +766,11 @@ private fun GithubUpdateCard(
                 ) {
                     if (item.hasRelease) {
                         Text(
-                            text = if (item.ignored) "取消忽略" else "忽略此版本",
+                            text = if (item.ignored) {
+                                stringResource(Res.string.unignore)
+                            } else {
+                                stringResource(Res.string.ignore_version)
+                            },
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.clickable { onIgnore() },
@@ -702,14 +778,14 @@ private fun GithubUpdateCard(
                     }
                     if (item.releaseUrl.isNotEmpty()) {
                         Text(
-                            text = "打开 Release",
+                            text = stringResource(Res.string.open_release),
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.primary,
                             modifier = Modifier.clickable { onOpen(item.releaseUrl) },
                         )
                     }
                     Text(
-                        text = "移除跟踪",
+                        text = stringResource(Res.string.remove_tracking),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.error,
                         modifier = Modifier.clickable { onRemove(item.app.key) },
@@ -720,21 +796,21 @@ private fun GithubUpdateCard(
             if (expanded) {
                 if (item.hasRelease) {
                     Text(
-                        text = "安装包 · ${item.assets.size} 个文件",
+                        text = stringResource(Res.string.github_assets_count, item.assets.size),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
                     )
                     if (item.assets.isEmpty()) {
                         Text(
-                            text = "这个 Release 没有上传文件",
+                            text = stringResource(Res.string.no_assets),
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
                     if (picking) {
                         Text(
-                            text = "选择要安装的 APK",
+                            text = stringResource(Res.string.pick_apk),
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.primary,
                             modifier = Modifier.padding(top = 4.dp),
@@ -762,7 +838,7 @@ private fun GithubUpdateCard(
                 }
                 if (item.notes.isNotEmpty()) {
                     Text(
-                        text = "更新内容",
+                        text = stringResource(Res.string.changelog),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
@@ -778,20 +854,28 @@ private fun GithubUpdateCard(
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     Text(
-                        text = if (item.app.preferPrerelease) "预发布：开" else "预发布：关",
+                        text = if (item.app.preferPrerelease) {
+                            stringResource(Res.string.prerelease_on)
+                        } else {
+                            stringResource(Res.string.prerelease_off)
+                        },
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.clickable { onTogglePrerelease() },
                     )
                     Text(
-                        text = if (item.app.checkActions) "构建跟踪：开" else "构建跟踪：关",
+                        text = if (item.app.checkActions) {
+                            stringResource(Res.string.actions_on)
+                        } else {
+                            stringResource(Res.string.actions_off)
+                        },
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.clickable { onToggleActions() },
                     )
                     if (item.app.checkActions && item.runId > 0L) {
                         Text(
-                            text = "查看构建 #${item.runId}",
+                            text = stringResource(Res.string.view_build, item.runId.toString()),
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.primary,
                             modifier = Modifier.clickable { if (item.runUrl.isNotEmpty()) onOpen(item.runUrl) },
@@ -814,12 +898,16 @@ fun GithubTokenPreference(viewModel: GithubForkViewModel) {
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(text = "GitHub 令牌", style = MiuixTheme.textStyles.body1)
+        Text(text = stringResource(Res.string.github_token), style = MiuixTheme.textStyles.body1)
         Text(
             text = if (saved.isBlank()) {
-                "未设置。Fork 跟进需要一个至少有 repo 权限的令牌，只存在本机。"
+                stringResource(Res.string.github_token_unset)
             } else {
-                "已保存（${saved.take(4)}…${saved.takeLast(4)}）。要更换就直接粘贴新的再保存。"
+                stringResource(
+                    Res.string.github_token_saved,
+                    saved.take(4),
+                    saved.takeLast(4),
+                )
             },
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -827,19 +915,19 @@ fun GithubTokenPreference(viewModel: GithubForkViewModel) {
         TextField(
             value = draft,
             onValueChange = viewModel::editTokenDraft,
-            label = "粘贴令牌（ghp_ 或 github_pat_ 开头）",
+            label = stringResource(Res.string.github_token_hint),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "保存",
+                text = stringResource(Res.string.save),
                 fontWeight = FontWeight.Bold,
                 color = MiuixTheme.colorScheme.primary,
                 modifier = Modifier.clickable { viewModel.saveToken(draft) }.padding(vertical = 6.dp),
             )
             Text(
-                text = "清除",
+                text = stringResource(Res.string.clear),
                 fontWeight = FontWeight.Bold,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.clickable { viewModel.clearToken() }.padding(vertical = 6.dp),
@@ -848,8 +936,8 @@ fun GithubTokenPreference(viewModel: GithubForkViewModel) {
         val hint = when {
             message != null -> message!!
             forkState.error != null -> forkState.error!!
-            forkState.loading -> "正在用令牌请求 GitHub…"
-            saved.isNotBlank() && forkState.forks.isNotEmpty() -> "校验通过，已读到 ${forkState.forks.size} 个 fork"
+            forkState.loading -> stringResource(Res.string.token_verifying)
+            saved.isNotBlank() && forkState.forks.isNotEmpty() -> stringResource(Res.string.token_verified, forkState.forks.size)
             else -> null
         }
         if (hint != null) {

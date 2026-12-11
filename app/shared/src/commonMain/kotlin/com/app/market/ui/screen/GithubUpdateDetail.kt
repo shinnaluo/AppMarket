@@ -1,5 +1,30 @@
 package com.app.market.ui.screen
 
+import com.app.market.resources.Res
+import org.jetbrains.compose.resources.stringResource
+import com.app.market.resources.actions_off
+import com.app.market.resources.actions_on
+import com.app.market.resources.app_details
+import com.app.market.resources.back
+import com.app.market.resources.changelog
+import com.app.market.resources.github_assets_count
+import com.app.market.resources.github_latest_version
+import com.app.market.resources.github_local_version
+import com.app.market.resources.github_not_installed
+import com.app.market.resources.github_remote_package
+import com.app.market.resources.github_repo_line
+import com.app.market.resources.ignore_tag
+import com.app.market.resources.no_assets_yet
+import com.app.market.resources.no_release_yet
+import com.app.market.resources.open_release_page
+import com.app.market.resources.prerelease_off
+import com.app.market.resources.prerelease_on
+import com.app.market.resources.remove_tracking
+import com.app.market.resources.state_up_to_date
+import com.app.market.resources.state_update_available
+import com.app.market.resources.state_version_unknown
+import com.app.market.resources.unignore_tag
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -91,14 +116,14 @@ internal fun GithubUpdateDetail(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "‹ 返回",
+                text = "‹ " + stringResource(Res.string.back),
                 style = MiuixTheme.textStyles.body1,
                 color = MiuixTheme.colorScheme.primary,
                 modifier = Modifier.clickable { onBack() },
             )
             Spacer(Modifier.width(14.dp))
             Text(
-                text = "应用详情",
+                text = stringResource(Res.string.app_details),
                 style = MiuixTheme.textStyles.body1,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
@@ -142,25 +167,35 @@ internal fun GithubUpdateDetail(
                             }
                         }
                         Text(
-                            text = "仓库 ${item.app.owner}/${item.app.repo}",
+                            text = stringResource(Res.string.github_repo_line, item.app.owner, item.app.repo),
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.clickable { onOpen(item.app.repoUrl) },
                         )
                         Text(
                             text = buildString {
-                                append(if (item.installedVersion.isBlank()) "本机未安装" else "本地 ${item.installedVersion}")
-                                if (item.tag.isNotEmpty()) append(" · 最新 ${item.tag}")
+                                append(
+                                    if (item.installedVersion.isBlank()) {
+                                        stringResource(Res.string.github_not_installed)
+                                    } else {
+                                        stringResource(Res.string.github_local_version, item.installedVersion)
+                                    },
+                                )
+                                if (item.tag.isNotEmpty()) {
+                                    append(stringResource(Res.string.github_latest_version, item.tag))
+                                }
                             },
                             style = MiuixTheme.textStyles.body2,
                         )
                         Text(
                             text = when {
                                 item.error != null -> item.error.orEmpty()
-                                item.tag.isEmpty() -> "该仓库还没有发布 Release"
-                                item.hasUpdate -> "可更新" + if (item.publishedAt.isNotEmpty()) " · ${item.publishedAt}" else ""
-                                item.upToDate -> "已是本地最新" + if (item.publishedAt.isNotEmpty()) " · ${item.publishedAt}" else ""
-                                else -> "本机版本未知"
+                                item.tag.isEmpty() -> stringResource(Res.string.no_release_yet)
+                                item.hasUpdate -> stringResource(Res.string.state_update_available) +
+                                    if (item.publishedAt.isNotEmpty()) " · ${item.publishedAt}" else ""
+                                item.upToDate -> stringResource(Res.string.state_up_to_date) +
+                                    if (item.publishedAt.isNotEmpty()) " · ${item.publishedAt}" else ""
+                                else -> stringResource(Res.string.state_version_unknown)
                             },
                             style = MiuixTheme.textStyles.footnote1,
                             color = when {
@@ -171,7 +206,7 @@ internal fun GithubUpdateDetail(
                         )
                         if (item.remotePackage.isNotEmpty()) {
                             Text(
-                                text = "远端包名 ${item.remotePackage} · versionCode ${item.remoteVersionCode}",
+                                text = stringResource(Res.string.github_remote_package, item.remotePackage, item.remoteVersionCode),
                                 style = MiuixTheme.textStyles.footnote1,
                                 color = if (item.packageMismatch) {
                                     MiuixTheme.colorScheme.error
@@ -193,7 +228,7 @@ internal fun GithubUpdateDetail(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = if (item.hasRelease) downloadLabel(downloadState) else "暂无安装包",
+                                text = if (item.hasRelease) downloadLabel(downloadState) else stringResource(Res.string.no_assets_yet),
                                 fontWeight = FontWeight.Bold,
                                 color = if (item.hasRelease) {
                                     MiuixTheme.colorScheme.onPrimary
@@ -208,7 +243,7 @@ internal fun GithubUpdateDetail(
 
             if (item.assets.isNotEmpty()) {
                 item(key = "assets-title") {
-                    SectionTitle(text = "安装包 · ${item.assets.size} 个文件")
+                    SectionTitle(text = stringResource(Res.string.github_assets_count, item.assets.size))
                 }
                 items(item.assets, key = { "asset-${it.name}-${it.url}" }) { asset ->
                     AssetRow(
@@ -220,7 +255,7 @@ internal fun GithubUpdateDetail(
             }
 
             if (item.notes.isNotEmpty()) {
-                item(key = "notes-title") { SectionTitle(text = "更新内容") }
+                item(key = "notes-title") { SectionTitle(text = stringResource(Res.string.changelog)) }
                 item(key = "notes") {
                     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp)) {
@@ -241,31 +276,43 @@ internal fun GithubUpdateDetail(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         DetailActionRow(
-                            title = if (item.app.preferPrerelease) "预发布：开" else "预发布：关",
+                            title = if (item.app.preferPrerelease) {
+                                stringResource(Res.string.prerelease_on)
+                            } else {
+                                stringResource(Res.string.prerelease_off)
+                            },
                             color = MiuixTheme.colorScheme.onSurface,
                             onClick = onTogglePrerelease,
                         )
                         DetailActionRow(
-                            title = if (item.app.checkActions) "构建跟踪：开" else "构建跟踪：关",
+                            title = if (item.app.checkActions) {
+                                stringResource(Res.string.actions_on)
+                            } else {
+                                stringResource(Res.string.actions_off)
+                            },
                             color = MiuixTheme.colorScheme.onSurface,
                             onClick = onToggleActions,
                         )
                         if (item.hasRelease) {
                             DetailActionRow(
-                                title = if (item.ignored) "取消忽略 ${item.tag}" else "忽略 ${item.tag}",
+                                title = if (item.ignored) {
+                                stringResource(Res.string.unignore_tag, item.tag)
+                            } else {
+                                stringResource(Res.string.ignore_tag, item.tag)
+                            },
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 onClick = onIgnore,
                             )
                         }
                         if (item.releaseUrl.isNotEmpty()) {
                             DetailActionRow(
-                                title = "打开 Release 页面",
+                                title = stringResource(Res.string.open_release_page),
                                 color = MiuixTheme.colorScheme.primary,
                                 onClick = { onOpen(item.releaseUrl) },
                             )
                         }
                         DetailActionRow(
-                            title = "移除跟踪",
+                            title = stringResource(Res.string.remove_tracking),
                             color = MiuixTheme.colorScheme.error,
                             onClick = onRemove,
                         )
