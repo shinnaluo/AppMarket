@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.app.market.domain.exception.InstalledPackagesUnavailableException
+import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.market.AppSource
 import com.app.market.domain.model.market.MarketAppInfo
@@ -232,6 +233,25 @@ class UpdatesViewModel(
                 }
             }
         }
+    }
+
+    /** 中途取消检测：停下当前这一轮并把 loading 收回去，已拿到的结果保留。 */
+    fun cancelCheck() {
+        checkJob?.cancel()
+        checkJob = null
+        _raw.update {
+            it.copy(
+                loading = false,
+                checkFailed = false,
+                errorMessage = null,
+                lastCheckedAt = Clock.System.now().toEpochMilliseconds(),
+            )
+        }
+    }
+
+    /** 把当前所有下载失败的应用重新排进队列。 */
+    fun retryFailed(apps: List<MarketAppInfo>, states: Map<String, DownloadState>) {
+        apps.filter { states[it.packageName]?.phase == DownloadPhase.FAILED }.forEach(::download)
     }
 
     fun download(app: MarketAppInfo) {

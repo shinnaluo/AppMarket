@@ -65,6 +65,7 @@ import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.app.market.ui.component.AppShapes
 
 /** 单个跟踪项的详情页：版本对比、安装包、更新内容、开关与低频操作都放这里，列表只留结论。 */
 @Composable
@@ -114,7 +115,7 @@ internal fun GithubUpdateDetail(
                             Box(
                                 modifier = Modifier
                                     .size(46.dp)
-                                    .background(MiuixTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp)),
+                                    .background(MiuixTheme.colorScheme.surfaceContainer, AppShapes.Small),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -185,7 +186,7 @@ internal fun GithubUpdateDetail(
                                 .padding(top = 6.dp)
                                 .background(
                                     if (item.hasRelease) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer,
-                                    RoundedCornerShape(14.dp),
+                                    AppShapes.Popup,
                                 )
                                 .clickable(enabled = item.hasRelease) { onDownload() }
                                 .padding(vertical = 10.dp),

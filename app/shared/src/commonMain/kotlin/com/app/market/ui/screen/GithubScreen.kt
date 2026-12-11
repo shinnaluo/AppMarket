@@ -68,6 +68,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.app.market.ui.util.relativeCheckedAt
 import com.app.market.ui.component.PrimaryPillButton
 import com.app.market.ui.component.EmptyHint
+import com.app.market.ui.component.AppShapes
 
 /**
  * 「软件」页，页内三级切换：应用更新（本地已装应用）/ GitHub 软件更新 / Fork 跟进。
@@ -102,49 +103,42 @@ fun SoftwareTab(
     MainTabScaffold(
         title = "软件",
         actions = {
-            when (tab) {
-                0 -> {
-                    val busy = updatesState.loading
-                    Text(
-                        text = if (busy) "检查中…" else "检查更新",
-                        fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clickable(interactionSource = null, indication = null) { updatesViewModel.runCheck() }
-                            .padding(horizontal = 12.dp),
-                    )
-                }
-                1 -> Text(
-                    text = if (githubState.loading) "检查中…" else "刷新",
-                    fontWeight = FontWeight.Bold,
-                    color = MiuixTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .clickable(interactionSource = null, indication = null) { githubViewModel.check() }
-                        .padding(horizontal = 12.dp),
-                )
-                else -> {
-                    // 一个图标同时刷新「GitHub 软件更新」和「Fork 跟进」，替代原来两个页签各自的文字按钮
-                    val busy = githubState.loading || forkState.loading
-                    IconButton(
-                        onClick = {
-                            if (!busy) {
+            // 三个子页共用一个文字动作，样式和位置完全一致，不再文字/文字/图标三种写法
+            val busy = when (tab) {
+                0 -> updatesState.loading
+                1 -> githubState.loading
+                else -> githubState.loading || forkState.loading
+            }
+            val canCancel = tab == 0 && busy
+            val label = when {
+                canCancel -> "取消检查"
+                busy -> "检查中…"
+                tab == 2 -> "刷新"
+                else -> "检查更新"
+            }
+            Text(
+                text = label,
+                fontWeight = FontWeight.Bold,
+                color = if (busy && !canCancel) {
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                } else {
+                    MiuixTheme.colorScheme.primary
+                },
+                modifier = Modifier
+                    .clickable(interactionSource = null, indication = null) {
+                        when {
+                            canCancel -> updatesViewModel.cancelCheck()
+                            busy -> Unit
+                            tab == 0 -> updatesViewModel.runCheck()
+                            tab == 1 -> githubViewModel.check()
+                            else -> {
                                 githubViewModel.check()
                                 forkViewModel.refresh()
                             }
-                        },
-                    ) {
-                        Icon(
-                            imageVector = MiuixIcons.Refresh,
-                            contentDescription = "刷新 GitHub 软件更新与 Fork 跟进",
-                            tint = if (busy) {
-                                MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            } else {
-                                MiuixTheme.colorScheme.primary
-                            },
-                        )
+                        }
                     }
-                }
-            }
+                    .padding(horizontal = 12.dp),
+            )
         },
     ) { topPadding, backdropModifier, scrollBehavior ->
         Column(Modifier.fillMaxSize().then(backdropModifier)) {
@@ -206,7 +200,7 @@ private fun SubTabRow(
                 modifier = Modifier
                     .background(
                         color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer,
-                        shape = RoundedCornerShape(50),
+                        shape = AppShapes.Pill,
                     )
                     .clickable { onSelect(index) }
                     .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -527,7 +521,7 @@ private fun SegmentedStatRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MiuixTheme.colorScheme.surfaceContainer, RoundedCornerShape(14.dp))
+            .background(MiuixTheme.colorScheme.surfaceContainer, AppShapes.Popup)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -538,7 +532,7 @@ private fun SegmentedStatRow(
                     .weight(1f)
                     .background(
                         color = if (active) MiuixTheme.colorScheme.surface else androidx.compose.ui.graphics.Color.Transparent,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = AppShapes.Small,
                     )
                     .clickable { onSelect(index) }
                     .padding(vertical = 6.dp),
@@ -571,16 +565,6 @@ private fun SegmentedStatRow(
     }
 }
 
-private fun updatePillLabel(state: DownloadState?): String = when {
-    state == null -> "更新"
-    state.phase == DownloadPhase.DOWNLOADING -> "${state.progress ?: 0}%"
-    state.phase == DownloadPhase.PAUSED -> "已暂停"
-    state.phase == DownloadPhase.QUEUED -> "排队中"
-    state.phase == DownloadPhase.INSTALLING -> "安装中"
-    state.phase == DownloadPhase.DOWNLOADED -> "安装"
-    state.phase == DownloadPhase.FAILED -> "重试"
-    else -> "更新"
-}
 
 
 @Composable
@@ -643,7 +627,7 @@ private fun GithubUpdateCard(
                 // 有更新时直接给一个「更新」按钮（原来那个圆形上箭头像上传，还点了没反应）
                 when {
                     item.hasUpdate -> PrimaryPillButton(
-                        text = updatePillLabel(downloadState),
+                        text = downloadLabel(downloadState, compact = true),
                         onClick = onDownload,
                     )
                     item.upToDate -> Icon(

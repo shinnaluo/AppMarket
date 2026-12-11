@@ -107,6 +107,7 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import kotlin.math.roundToInt
 import com.app.market.ui.component.EmptyHint
+import com.app.market.ui.component.AppShapes
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -238,8 +239,8 @@ fun SearchTab(
                                     modifier = Modifier
                                         .align(Alignment.CenterEnd)
                                         .padding(end = 6.dp)
-                                        .background(MiuixTheme.colorScheme.surface, RoundedCornerShape(50))
-                                        .clip(RoundedCornerShape(50))
+                                        .background(MiuixTheme.colorScheme.surface, AppShapes.Pill)
+                                        .clip(AppShapes.Pill)
                                         .clickable(interactionSource = null, indication = null) { sourceMenuOpen = true }
                                         .padding(start = 10.dp, end = 5.dp, top = 4.dp, bottom = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -264,7 +265,7 @@ fun SearchTab(
                                             modifier = Modifier
                                                 .padding(top = 44.dp, end = 4.dp)
                                                 .widthIn(min = 116.dp)
-                                                .clip(RoundedCornerShape(14.dp))
+                                                .clip(AppShapes.Popup)
                                                 .background(MiuixTheme.colorScheme.surface)
                                                 .padding(vertical = 4.dp),
                                         ) {
@@ -442,7 +443,7 @@ private fun SearchResultsList(
                                     style = MiuixTheme.textStyles.body2,
                                     color = MiuixTheme.colorScheme.primary,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
+                                        .clip(AppShapes.Pill)
                                         .clickable(
                                             interactionSource = null,
                                             indication = null,
@@ -480,7 +481,7 @@ private fun SearchResultsList(
                                         contentDescription = null,
                                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(50))
+                                            .clip(AppShapes.Pill)
                                             .clickable(
                                                 interactionSource = null,
                                                 indication = null,

@@ -100,6 +100,7 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.app.market.ui.component.AppShapes
 
 @Composable
 fun UpdatesTab(
@@ -321,6 +322,39 @@ private fun UpdatesCardList(
                             text = label,
                             active = filter == index,
                             onClick = { viewModel.setFilter(index) },
+                        )
+                    }
+                }
+                // 下载失败聚合：一眼看到有几个失败，一次全部重试，不用翻列表逐个点
+                val failedApps = updates.filter { downloadStates.value[it.packageName]?.phase == DownloadPhase.FAILED }
+                if (failedApps.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp)
+                            .background(
+                                color = MiuixTheme.colorScheme.errorContainer,
+                                shape = AppShapes.Small,
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "${failedApps.size} 个下载失败",
+                            color = MiuixTheme.colorScheme.onErrorContainer,
+                            style = MiuixTheme.textStyles.footnote1,
+                        )
+                        Text(
+                            text = "全部重试",
+                            color = MiuixTheme.colorScheme.onErrorContainer,
+                            fontWeight = FontWeight.Bold,
+                            style = MiuixTheme.textStyles.footnote1,
+                            modifier = Modifier
+                                .clickable(interactionSource = null, indication = null) {
+                                    viewModel.retryFailed(updates, downloadStates.value)
+                                }
+                                .padding(start = 8.dp),
                         )
                     }
                 }

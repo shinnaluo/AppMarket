@@ -116,6 +116,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.app.market.ui.component.AppShapes
 
 @Composable
 fun SettingsTab(
@@ -700,7 +701,7 @@ private fun BackupAction(
 ) {
     Box(
         modifier = modifier
-            .background(MiuixTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
+            .background(MiuixTheme.colorScheme.surfaceContainer, AppShapes.Small)
             .clickable(interactionSource = null, indication = null, onClick = onClick)
             .padding(vertical = 10.dp),
         contentAlignment = Alignment.Center,

@@ -28,6 +28,9 @@ object AppShapes {
     /** 浮层、弹层 */
     val Popup = RoundedCornerShape(14.dp)
 
+    /** 小提示条、内嵌小块 */
+    val Small = RoundedCornerShape(12.dp)
+
     /** 胶囊：筛选芯片、来源选择 */
     val Pill = RoundedCornerShape(50)
 }

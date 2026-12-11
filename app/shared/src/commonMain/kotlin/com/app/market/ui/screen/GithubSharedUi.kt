@@ -65,16 +65,24 @@ import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.app.market.ui.component.AppShapes
 
-internal fun downloadLabel(state: DownloadState?): String = when {
-    state == null -> "下载并安装"
-    state.phase == DownloadPhase.DOWNLOADING -> "下载中 ${state.progress ?: 0}%"
-    state.phase == DownloadPhase.PAUSED -> "已暂停 · 点我继续"
-    state.phase == DownloadPhase.QUEUED -> "等待下载"
-    state.phase == DownloadPhase.INSTALLING -> "安装中…"
-    state.phase == DownloadPhase.DOWNLOADED -> "已下载 · 点我安装"
-    state.phase == DownloadPhase.FAILED -> "下载失败 · 重试"
-    else -> "下载并安装"
+/**
+ * 下载按钮文案的唯一实现：列表胶囊传 [compact] = true 用短文案，详情用长文案。
+ * 之前 GithubScreen 里还有一份 updatePillLabel，同一组状态两套措辞，已合并到这里。
+ */
+internal fun downloadLabel(state: DownloadState?, compact: Boolean = false): String = when {
+    state == null -> if (compact) "更新" else "下载并安装"
+    state.phase == DownloadPhase.DOWNLOADING -> {
+        val pct = state.progress ?: 0
+        if (compact) "$pct%" else "下载中 $pct%"
+    }
+    state.phase == DownloadPhase.PAUSED -> if (compact) "已暂停" else "已暂停 · 点我继续"
+    state.phase == DownloadPhase.QUEUED -> if (compact) "等待" else "等待下载"
+    state.phase == DownloadPhase.INSTALLING -> if (compact) "安装中" else "安装中…"
+    state.phase == DownloadPhase.DOWNLOADED -> if (compact) "安装" else "已下载 · 点我安装"
+    state.phase == DownloadPhase.FAILED -> if (compact) "重试" else "下载失败 · 重试"
+    else -> if (compact) "更新" else "下载并安装"
 }
 
 @Composable
@@ -89,7 +97,7 @@ internal fun AssetRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 6.dp)
-            .background(MiuixTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
+            .background(MiuixTheme.colorScheme.surfaceContainer, AppShapes.Small)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

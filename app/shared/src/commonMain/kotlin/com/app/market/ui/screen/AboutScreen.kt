@@ -84,6 +84,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.app.market.ui.component.AppShapes
 
 @Composable
 fun AboutScreen(
@@ -266,7 +267,7 @@ private fun AboutContent(
                         if (backdrop != null) {
                             Modifier.textureBlur(
                                 backdrop = backdrop,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = AppShapes.Card,
                                 blurRadius = 150f,
                                 noiseCoefficient = BlurDefaults.NoiseCoefficient,
                                 colors = BlurColors(blendColors = logoBlend),
@@ -329,7 +330,7 @@ private fun AboutContent(
                                 if (backdrop != null) {
                                     Modifier.textureBlur(
                                         backdrop = backdrop,
-                                        shape = RoundedCornerShape(16.dp),
+                                        shape = AppShapes.Card,
                                         blurRadius = 60f,
                                         noiseCoefficient = BlurDefaults.NoiseCoefficient,
                                         colors = BlurColors(blendColors = cardBlendColors),
