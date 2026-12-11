@@ -47,16 +47,35 @@ data class GithubUpdate(
     val runBranch: String = "",
     /** 本机已装版本（取不到就是空，表示没装或没权限读）。 */
     val installedVersion: String = "",
+    /** 本机已装版本的 versionCode，取不到是 0。 */
+    val installedVersionCode: Long = 0L,
+    /** Release 里 APK 的真实包名 / versionCode（按包名判断更新用，未解析时为空/0）。 */
+    val remotePackage: String = "",
+    val remoteVersionCode: Long = 0L,
 ) {
     val hasRelease: Boolean get() = tag.isNotEmpty() && error == null
 
     /** 这个版本被用户忽略过。 */
     val ignored: Boolean get() = tag.isNotEmpty() && tag == app.ignoredTag
 
-    /** 这个 Release 比已装版本新（不看忽略记录，用于列表分类与排序）。 */
+    /** 发的包和跟踪的包不是同一个（说明这个仓库发的不是这个应用的安装包）。 */
+    val packageMismatch: Boolean
+        get() = remotePackage.isNotEmpty() && app.packageName.isNotEmpty() &&
+            remotePackage != app.packageName
+
+    /**
+     * 这个 Release 比已装版本新（不看忽略记录，用于列表分类与排序）。
+     * 解析到远端 APK 的 versionCode 时以版本号为准（G-Update 的口径），
+     * 否则退回 tag 与已装 versionName 的字符串比较。
+     */
     val newerThanInstalled: Boolean
-        get() = hasRelease && installedVersion.isNotBlank() &&
-            compareVersion(tag, installedVersion) > 0
+        get() = hasRelease && installedVersion.isNotBlank() && !packageMismatch && (
+            if (remoteVersionCode > 0L && installedVersionCode > 0L) {
+                remoteVersionCode > installedVersionCode
+            } else {
+                compareVersion(tag, installedVersion) > 0
+            }
+            )
 
     /** 有新版可用：比已装版本新，且这个 tag 没被用户忽略。 */
     val hasUpdate: Boolean get() = newerThanInstalled && !ignored

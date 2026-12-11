@@ -32,6 +32,50 @@ class AndroidUiPlatform(
 
     override val appPackageName: String get() = context.packageName
 
+    /**
+     * 把 Release 里的 APK 下到缓存目录，用 PackageManager 读它的包名和 versionCode。
+     * 这是 G-Update 那套「按包名判断更新」的核心：不看 tag 怎么写，只看装的包和发的包是不是同一个、
+     * 版本号是不是更大。
+     */
+    override suspend fun inspectApk(url: String, headers: Map<String, String>): ApkManifestInfo? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val dir = File(context.cacheDir, "gh-apk-inspect").apply { mkdirs() }
+                val file = File(dir, url.hashCode().toUInt().toString() + ".apk")
+                if (!file.exists() || file.length() <= 0L) {
+                    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 15_000
+                        readTimeout = 60_000
+                        instanceFollowRedirects = true
+                        headers.forEach { (k, v) -> setRequestProperty(k, v) }
+                    }
+                    try {
+                        if (conn.responseCode !in 200..299) return@runCatching null
+                        conn.inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
+                    } finally {
+                        conn.disconnect()
+                    }
+                }
+                if (file.length() <= 0L) return@runCatching null
+                val info = context.packageManager.getPackageArchiveInfo(
+                    file.absolutePath,
+                    PackageManager.GET_ACTIVITIES,
+                ) ?: return@runCatching null
+                val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    info.longVersionCode
+                } else {
+                    @Suppress("DEPRECATION")
+                    info.versionCode.toLong()
+                }
+                ApkManifestInfo(
+                    packageName = info.packageName.orEmpty(),
+                    versionCode = code,
+                    versionName = info.versionName.orEmpty(),
+                )
+            }.getOrNull()
+        }
+
+
     override suspend fun readLastCrash(): String? = withContext(Dispatchers.IO) {
         runCatching {
             val file = java.io.File(context.filesDir, "crash-last.txt")

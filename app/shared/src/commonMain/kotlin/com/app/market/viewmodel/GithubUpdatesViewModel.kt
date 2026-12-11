@@ -10,6 +10,7 @@ import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.GithubUpdateRepository
 import com.app.market.domain.repository.InstalledPackagesRepository
+import com.app.market.platform.ApkManifestInfo
 import com.app.market.platform.UiPlatform
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +18,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 @Immutable
 data class GithubUiState(
@@ -86,6 +92,39 @@ class GithubUpdatesViewModel(
         _selfUpdate.value?.let { downloadAsset(it, it.assets.firstOrNull { a -> a.name.endsWith(".apk", true) }) }
     }
 
+    private val inspectSemaphore = Semaphore(3)
+
+    /** 单个 APK 超过这个大小就不解析了，避免为了一次检查下几百兆。 */
+    private val MAX_INSPECT_BYTES = 80L * 1024 * 1024
+
+    /** 复用下载链路里的直连/镜像/令牌口径，把 APK 取下来交给平台读清单。 */
+    private suspend fun inspectAsset(
+        item: GithubUpdate,
+        asset: com.app.market.domain.model.github.GithubAsset,
+    ): ApkManifestInfo? {
+        val token = repo.token.value
+        val useApi = token.isNotBlank() && asset.id > 0
+        val rawUrl = if (useApi) {
+            "https://api.github.com/repos/${item.app.owner}/${item.app.repo}/releases/assets/${asset.id}"
+        } else {
+            asset.url
+        }
+        val headers = if (useApi) {
+            mapOf(
+                "Accept" to "application/octet-stream",
+                "Authorization" to "Bearer $token",
+                "X-GitHub-Api-Version" to "2022-11-28",
+            )
+        } else {
+            emptyMap()
+        }
+        val url = com.app.market.domain.model.github.GithubMirror.route(
+            rawUrl,
+            if (useApi) "" else repo.mirrorPrefix.value,
+        )
+        return uiPlatform.inspectApk(url, headers)
+    }
+
     private companion object {
         const val SELF_OWNER = "shinnaluo"
         const val SELF_REPO = "AppMarket"
@@ -114,8 +153,8 @@ class GithubUpdatesViewModel(
         checkJob = viewModelScope.launch {
             val previous = _uiState.value.items
             _uiState.update { it.copy(loading = true, message = null) }
-            val versions = runCatching {
-                installed.installed().associate { it.packageName to it.versionName }
+            val locals = runCatching {
+                installed.installed().associateBy { it.packageName }
             }.getOrDefault(emptyMap())
             val fresh = runCatching { repo.checkAll() }.getOrNull()
             if (fresh == null) {
@@ -127,19 +166,55 @@ class GithubUpdatesViewModel(
                 return@launch
             }
             val items = fresh.map { item ->
-                val withVersion = item.copy(installedVersion = versions[item.app.packageName].orEmpty())
+                val local = locals[item.app.packageName]
+                val withVersion = item.copy(
+                    installedVersion = local?.versionName.orEmpty(),
+                    installedVersionCode = local?.versionCode ?: 0L,
+                )
                 val old = previous.firstOrNull { it.app.key == item.app.key }
                 // 单个仓库这次查不到（限流、404、超时）时沿用上次拿到的版本信息，
                 // 只标记这条检查失败，记录不丢。
                 if (withVersion.tag.isEmpty() && withVersion.error != null && old != null && old.hasRelease) {
-                    old.copy(installedVersion = withVersion.installedVersion, error = withVersion.error)
+                    old.copy(
+                        installedVersion = withVersion.installedVersion,
+                        installedVersionCode = withVersion.installedVersionCode,
+                        error = withVersion.error,
+                    )
                 } else {
                     withVersion
                 }
             }
+            // 按包名 + versionCode 判断更新：把 Release 里的 APK 下到本地读一遍清单，
+            // 解析失败（网络、私有仓库、无 APK）就退回 tag 字符串比较，不影响列表。
+            val inspected = coroutineScope {
+                items.map { item ->
+                    async {
+                        if (!item.hasRelease) return@async item
+                        val asset = item.assets.firstOrNull { it.name.endsWith(".apk", true) }
+                            ?: return@async item
+                        if (asset.size > MAX_INSPECT_BYTES) return@async item
+                        val info: ApkManifestInfo = inspectSemaphore.withPermit {
+                            runCatching { inspectAsset(item, asset) }.getOrNull()
+                        } ?: return@async item
+                        item.copy(
+                            remotePackage = info.packageName,
+                            remoteVersionCode = info.versionCode,
+                            error = if (
+                                info.packageName.isNotEmpty() &&
+                                item.app.packageName.isNotEmpty() &&
+                                info.packageName != item.app.packageName
+                            ) {
+                                "发布的包名是 ${info.packageName}，和跟踪的 ${item.app.packageName} 不是同一个包"
+                            } else {
+                                item.error
+                            },
+                        )
+                    }
+                }.awaitAll()
+            }
             _uiState.value = GithubUiState(
                 loading = false,
-                items = items.sortedForDisplay(),
+                items = inspected.sortedForDisplay(),
                 checked = true,
             )
             repo.markChecked()

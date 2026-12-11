@@ -2,6 +2,13 @@ package com.app.market.platform
 
 import com.app.market.domain.model.market.AppSource
 
+/** Release 里 APK 的真实包名与版本号，用于「按包名判断更新」。 */
+data class ApkManifestInfo(
+    val packageName: String,
+    val versionCode: Long,
+    val versionName: String = "",
+)
+
 interface UiPlatform {
     /** 系统厂商对应的应用商店来源；识别不到返回 null。搜索来源排序据此把品牌源提到首位。 */
     val vendorMarketSource: AppSource? get() = null
@@ -61,4 +68,10 @@ interface UiPlatform {
 
     /** 当前是否在计费网络（移动数据 / 热点）上 */
     val isMeteredNetwork: Boolean get() = false
+
+    /**
+     * 下载远端 APK 到缓存并读出它的包名 / 版本号，用于按包名判断更新。
+     * 平台不支持或下载失败返回 null。
+     */
+    suspend fun inspectApk(url: String, headers: Map<String, String> = emptyMap()): ApkManifestInfo? = null
 }
