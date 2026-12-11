@@ -103,9 +103,11 @@ class HistoricalVersionsViewModel(
     }
 
     fun download(version: HistoricalVersion) {
-        runCatching { wandoujia.historicalDownloadMeta(version) }
-            .onSuccess { downloads.start(it, installAfterDownload = false) }
-            .onFailure { uiPlatform.showToast(it.message ?: getString(Res.string.download_failed)) }
+        viewModelScope.launch {
+            runCatching { wandoujia.historicalDownloadMeta(version) }
+                .onSuccess { downloads.start(it, installAfterDownload = false) }
+                .onFailure { uiPlatform.showToast(it.message ?: getString(Res.string.download_failed)) }
+        }
     }
 
     fun pause(version: HistoricalVersion) {
