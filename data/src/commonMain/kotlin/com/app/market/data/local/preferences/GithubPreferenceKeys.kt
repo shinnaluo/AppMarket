@@ -20,6 +20,15 @@ object GithubPreferenceKeys {
     /** 上一次检查完成的时间戳（毫秒）。 */
     val LastCheck = StringPreferenceKey(NS, "last_check")
 
+    /** 上一次检查的完整结果（JSON 数组），启动时先读它铺列表。 */
+    val UpdatesCache = StringPreferenceKey(NS, "updates_cache")
+
+    /** 上一次 fork 对比结果（JSON 数组）。 */
+    val ForksCache = StringPreferenceKey(NS, "forks_cache")
+
+    /** 已解析过的远端 APK 清单，键 `owner/repo@tag`，值为 `包名|versionCode`。 */
+    val ManifestCache = StringPreferenceKey(NS, "manifest_cache")
+
     /** Fork 跟进用的 GitHub 令牌（PAT，仅本地保存）。 */
     val Token = StringPreferenceKey(NS, "token")
 

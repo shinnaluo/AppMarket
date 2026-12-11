@@ -16,15 +16,19 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import io.ktor.http.contentType
 import io.ktor.http.ContentType
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import kotlinx.serialization.json.put
@@ -69,7 +73,7 @@ internal class GithubForkRepositoryImpl(
         preferences.put(GithubPreferenceKeys.Token, value.trim())
     }
 
-    override suspend fun forks(): Result<List<GithubFork>> = runCatching {
+    override suspend fun forks(onProgress: (done: Int, total: Int) -> Unit): Result<List<GithubFork>> = runCatching {
         if (_token.value.isBlank()) error("需要先填写 GitHub 令牌（至少 repo 权限）")
         // 列表接口不返回 parent，只能按名字再取一次仓库详情拿到上游。
         val heads = getJsonArray("https://api.github.com/user/repos?per_page=100&affiliation=owner&sort=updated")
@@ -79,8 +83,74 @@ internal class GithubForkRepositoryImpl(
             .mapNotNull { repo -> runCatching { forkHeadOf(repo) }.getOrNull() }
         coroutineScope {
             val semaphore = Semaphore(6)
-            heads.map { head -> async(Dispatchers.Default) { semaphore.withPermit { compare(head) } } }.awaitAll()
+            val total = heads.size
+            val done = MutableStateFlow(0)
+            onProgress(0, total)
+            heads.map { head ->
+                async(Dispatchers.Default) {
+                    val result = semaphore.withPermit {
+                        withTimeoutOrNull(20_000) { compare(head) } ?: GithubFork(
+                            owner = head.owner,
+                            repo = head.name,
+                            parentOwner = head.parentOwner,
+                            parentRepo = head.parentName,
+                            branch = head.branch,
+                            parentBranch = head.parentBranch,
+                            error = "对比超时",
+                        )
+                    }
+                    val finished = done.updateAndGet { it + 1 }
+                    onProgress(finished, total)
+                    result
+                }
+            }.awaitAll()
         }
+    }
+
+    override suspend fun cachedForks(): List<GithubFork> = runCatching {
+        val raw = preferences.read(GithubPreferenceKeys.ForksCache)
+        if (raw.isNullOrBlank()) return@runCatching emptyList<GithubFork>()
+        json.parseToJsonElement(raw).jsonArray.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            GithubFork(
+                owner = obj.optString("owner"),
+                repo = obj.optString("repo"),
+                parentOwner = obj.optString("parentOwner"),
+                parentRepo = obj.optString("parentRepo"),
+                branch = obj.optString("branch").ifBlank { "main" },
+                parentBranch = obj.optString("parentBranch").ifBlank { "main" },
+                behindBy = obj.optInt("behindBy"),
+                aheadBy = obj.optInt("aheadBy"),
+                status = obj.optString("status"),
+                error = obj.optString("error").takeIf { it.isNotBlank() },
+                packStatus = obj.optString("packStatus").takeIf { it.isNotBlank() },
+                packUrl = obj.optString("packUrl").takeIf { it.isNotBlank() },
+            ).takeIf { it.owner.isNotBlank() && it.repo.isNotBlank() }
+        }
+    }.getOrDefault(emptyList())
+
+    override suspend fun saveCachedForks(forks: List<GithubFork>) {
+        val payload = buildJsonArray {
+            forks.forEach { fork ->
+                add(
+                    buildJsonObject {
+                        put("owner", fork.owner)
+                        put("repo", fork.repo)
+                        put("parentOwner", fork.parentOwner)
+                        put("parentRepo", fork.parentRepo)
+                        put("branch", fork.branch)
+                        put("parentBranch", fork.parentBranch)
+                        put("behindBy", fork.behindBy)
+                        put("aheadBy", fork.aheadBy)
+                        put("status", fork.status)
+                        fork.error?.let { put("error", it) }
+                        fork.packStatus?.let { put("packStatus", it) }
+                        fork.packUrl?.let { put("packUrl", it) }
+                    },
+                )
+            }
+        }
+        preferences.put(GithubPreferenceKeys.ForksCache, payload.toString())
     }
 
     private suspend fun forkHeadOf(repo: JsonObject): ForkHead? {
@@ -135,32 +205,101 @@ internal class GithubForkRepositoryImpl(
         )
     }
 
-    /** 统一发请求并把 GitHub 的错误 body 一并带出来，避免只剩一句「解析失败」。 */
+    /**
+     * 快进：和 G-Update 一样，把 fork 的分支指针直接挪到上游最新提交，
+     * 不产生合并提交、不改历史。
+     *
+     * 旧实现走 POST /merges（会造 merge commit，且经常因为「同一网络里找不到 head」
+     * 或令牌权限不足而失败），现在改成：
+     *   GET  上游 /git/ref/heads/{branch}   → 取 sha
+     *   PATCH fork /git/refs/heads/{branch}  → 指过去（先不带 force，被拒再带 force）
+     * PATCH 失败（分支保护、历史不兼容）才回落到 /merges，并把 GitHub 原文抛出来。
+     */
     override suspend fun fastForward(fork: GithubFork): Result<Unit> = runCatching {
+        if (_token.value.isBlank()) error("需要先填写 GitHub 令牌（至少 repo 权限）")
         if (!fork.canFastForward) error("当前不需要快进")
-        val url = "https://api.github.com/repos/${fork.owner}/${fork.repo}/merges"
-        val payload = buildJsonObject {
+
+        val upstreamSha = upstreamHeadSha(fork)
+            ?: error("拿不到上游 ${fork.parentOwner}/${fork.parentRepo}:${fork.parentBranch} 的最新提交")
+
+        val refUrl = "https://api.github.com/repos/${fork.owner}/${fork.repo}/git/refs/heads/${fork.branch}"
+        var lastError = "快进失败"
+        for (force in listOf(false, true)) {
+            val body = buildJsonObject {
+                put("sha", upstreamSha)
+                put("force", force)
+            }.toString()
+            val response = client.patch(refUrl) {
+                header(HttpHeaders.Accept, "application/vnd.github+json")
+                header(HttpHeaders.UserAgent, "AppMarket")
+                header(HttpHeaders.Authorization, "Bearer ${_token.value}")
+                header("X-GitHub-Api-Version", "2022-11-28")
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+            val code = response.status.value
+            if (code in 200..299) return@runCatching
+            val detail = errorDetail(response.bodyAsText(), code)
+            lastError = detail
+            // 401/403/404 换 force 也没用，直接报
+            if (code == 401 || code == 403 || code == 404) error(detail)
+        }
+
+        // 回落到合并接口：分支受保护时仍可能成功（会产生一条 merge commit）
+        val mergeUrl = "https://api.github.com/repos/${fork.owner}/${fork.repo}/merges"
+        val mergeBody = buildJsonObject {
             put("base", fork.branch)
             put("head", "${fork.parentOwner}:${fork.parentBranch}")
             put("commit_message", "merge upstream ${fork.parentOwner}/${fork.parentRepo}:${fork.parentBranch}")
         }.toString()
-        val response = client.post(url) {
+        val merge = client.post(mergeUrl) {
             header(HttpHeaders.Accept, "application/vnd.github+json")
             header(HttpHeaders.UserAgent, "AppMarket")
             header(HttpHeaders.Authorization, "Bearer ${_token.value}")
             header("X-GitHub-Api-Version", "2022-11-28")
             contentType(ContentType.Application.Json)
-            setBody(payload)
+            setBody(mergeBody)
         }
-        val code = response.status.value
-        if (code !in 200..299) {
-            val text = response.bodyAsText()
-            val detail = runCatching {
-                (json.parseToJsonElement(text).jsonObject["message"] as? JsonPrimitive)?.content
-            }.getOrNull()
-            error(detail?.takeIf { it.isNotBlank() } ?: "快进失败（HTTP $code）")
+        if (merge.status.value !in 200..299) {
+            error(errorDetail(merge.bodyAsText(), merge.status.value).ifBlank { lastError })
         }
         Unit
+    }
+
+    /** 上游分支当前的 head sha；分支取不到时试 main / master。 */
+    private suspend fun upstreamHeadSha(fork: GithubFork): String? {
+        val branches = listOf(fork.parentBranch, "main", "master").distinct().filter { it.isNotBlank() }
+        for (branch in branches) {
+            val body = runCatching {
+                getJson("https://api.github.com/repos/${fork.parentOwner}/${fork.parentRepo}/git/ref/heads/$branch")
+            }.getOrNull() ?: continue
+            val sha = (body["object"] as? JsonObject)?.optString("sha").orEmpty()
+            if (sha.isNotBlank()) return sha
+        }
+        return null
+    }
+
+    /** 把 GitHub 的 message + errors 拼成一句能看懂的话。 */
+    private fun errorDetail(text: String, code: Int): String {
+        val obj = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
+        val message = obj?.optString("message").orEmpty()
+        val errors = (obj?.get("errors") as? JsonArray)?.mapNotNull { element ->
+            (element as? JsonObject)?.optString("message")?.takeIf { it.isNotBlank() }
+        }.orEmpty()
+        val detail = buildString {
+            if (message.isNotBlank()) append(message)
+            if (errors.isNotEmpty()) {
+                if (isNotEmpty()) append("：")
+                append(errors.joinToString("；"))
+            }
+        }
+        return when {
+            detail.isNotBlank() -> detail
+            code == 401 -> "令牌无效（401）"
+            code == 403 -> "没有写入权限（403），令牌需要 repo 的 Contents 读写"
+            code == 404 -> "找不到分支或仓库（404）"
+            else -> "快进失败（HTTP $code）"
+        }
     }
 
     override suspend fun triggerPackage(fork: GithubFork): Result<Unit> = runCatching {

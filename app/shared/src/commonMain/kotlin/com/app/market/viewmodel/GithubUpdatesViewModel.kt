@@ -7,6 +7,7 @@ import com.app.market.domain.model.download.DownloadMeta
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.github.GithubUpdate
+import com.app.market.domain.model.github.compareVersion
 import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.GithubUpdateRepository
 import com.app.market.domain.repository.InstalledPackagesRepository
@@ -18,6 +19,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -144,7 +147,15 @@ class GithubUpdatesViewModel(
     val backgroundCheckSupported: Boolean = uiPlatform.backgroundCheckSupported
 
     init {
-        check()
+        // 先把上一次的结果铺出来（缓存），再在后台静默刷新：
+        // 打开页面就能看到列表，不用等一轮完整检测。
+        viewModelScope.launch {
+            val cached = runCatching { repo.cachedUpdates() }.getOrDefault(emptyList())
+            if (cached.isNotEmpty() && _uiState.value.items.isEmpty()) {
+                _uiState.value = GithubUiState(items = cached.sortedForDisplay(), checked = true)
+            }
+            check()
+        }
     }
 
     fun check() {
@@ -153,71 +164,120 @@ class GithubUpdatesViewModel(
         checkJob = viewModelScope.launch {
             val previous = _uiState.value.items
             _uiState.update { it.copy(loading = true, message = null) }
-            val locals = runCatching {
-                installed.installed().associateBy { it.packageName }
-            }.getOrDefault(emptyMap())
-            val fresh = runCatching { repo.checkAll() }.getOrNull()
-            if (fresh == null) {
-                // 整轮检测失败（网络/限流）时不动列表：上一次的结果继续留在页面上，
-                // 只把失败原因挂出来，避免用户一刷新就白屏。
-                _uiState.update {
-                    it.copy(loading = false, message = "检测失败，已保留上次结果")
-                }
-                return@launch
-            }
-            val items = fresh.map { item ->
-                val local = locals[item.app.packageName]
-                val withVersion = item.copy(
-                    installedVersion = local?.versionName.orEmpty(),
-                    installedVersionCode = local?.versionCode ?: 0L,
-                )
-                val old = previous.firstOrNull { it.app.key == item.app.key }
-                // 单个仓库这次查不到（限流、404、超时）时沿用上次拿到的版本信息，
-                // 只标记这条检查失败，记录不丢。
-                if (withVersion.tag.isEmpty() && withVersion.error != null && old != null && old.hasRelease) {
-                    old.copy(
-                        installedVersion = withVersion.installedVersion,
-                        installedVersionCode = withVersion.installedVersionCode,
-                        error = withVersion.error,
-                    )
-                } else {
-                    withVersion
-                }
-            }
-            // 按包名 + versionCode 判断更新：把 Release 里的 APK 下到本地读一遍清单，
-            // 解析失败（网络、私有仓库、无 APK）就退回 tag 字符串比较，不影响列表。
-            val inspected = coroutineScope {
-                items.map { item ->
-                    async {
-                        if (!item.hasRelease) return@async item
-                        val asset = item.assets.firstOrNull { it.name.endsWith(".apk", true) }
-                            ?: return@async item
-                        if (asset.size > MAX_INSPECT_BYTES) return@async item
-                        val info: ApkManifestInfo = inspectSemaphore.withPermit {
-                            runCatching { inspectAsset(item, asset) }.getOrNull()
-                        } ?: return@async item
-                        item.copy(
-                            remotePackage = info.packageName,
-                            remoteVersionCode = info.versionCode,
-                            error = if (
-                                info.packageName.isNotEmpty() &&
-                                item.app.packageName.isNotEmpty() &&
-                                info.packageName != item.app.packageName
-                            ) {
-                                "发布的包名是 ${info.packageName}，和跟踪的 ${item.app.packageName} 不是同一个包"
-                            } else {
-                                item.error
-                            },
-                        )
+            var reported = false
+            uiPlatform.showCheckProgress("检查 GitHub 更新", "正在检查已跟踪仓库…", 0, tracked.value.size)
+            try {
+                val locals = runCatching {
+                    installed.installed().associateBy { it.packageName }
+                }.getOrDefault(emptyMap())
+                val fresh = runCatching {
+                    repo.checkAll { done, total ->
+                        uiPlatform.showCheckProgress("检查 GitHub 更新", "已完成 $done/$total 个仓库", done, total)
                     }
-                }.awaitAll()
+                }.getOrNull()
+                if (fresh == null) {
+                    // 整轮检测失败（网络/限流）时不动列表：上一次的结果继续留在页面上，
+                    // 只把失败原因挂出来，避免用户一刷新就白屏。
+                    _uiState.update {
+                        it.copy(loading = false, message = "检测失败，已保留上次结果")
+                    }
+                    reported = true
+                    uiPlatform.clearCheckProgress()
+                    return@launch
+                }
+                val items = fresh.map { item ->
+                    val local = locals[item.app.packageName]
+                    val withVersion = item.copy(
+                        installedVersion = local?.versionName.orEmpty(),
+                        installedVersionCode = local?.versionCode ?: 0L,
+                    )
+                    val old = previous.firstOrNull { it.app.key == item.app.key }
+                    // 单个仓库这次查不到（限流、404、超时）时沿用上次拿到的版本信息，
+                    // 只标记这条检查失败，记录不丢。
+                    if (withVersion.tag.isEmpty() && withVersion.error != null && old != null && old.hasRelease) {
+                        old.copy(
+                            installedVersion = withVersion.installedVersion,
+                            installedVersionCode = withVersion.installedVersionCode,
+                            error = withVersion.error,
+                        )
+                    } else {
+                        withVersion
+                    }
+                }
+                // 按包名 + versionCode 判断更新：把 Release 里的 APK 下到本地读一遍清单。
+                // 为了不每次都重下：tag 和已装版本相同直接跳过；解析结果按
+                // owner/repo@tag#assetId 记在本地，下次命中就直接用。
+                val inspectTotal = items.count { it.hasRelease && it.assets.any { a -> a.name.endsWith(".apk", true) } }
+                val inspectDone = kotlinx.coroutines.flow.MutableStateFlow(0)
+                val inspected = coroutineScope {
+                    items.map { item ->
+                        async(Dispatchers.Default) {
+                            if (!item.hasRelease) return@async item
+                            val asset = item.assets.firstOrNull { it.name.endsWith(".apk", true) }
+                                ?: return@async item
+                            if (asset.size > MAX_INSPECT_BYTES) return@async item
+                            // 本机没装这个包 → 本来就不会判「可更新」，不用为它下包
+                            if (item.installedVersion.isBlank()) return@async item
+                            val sameAsInstalled = compareVersion(item.tag, item.installedVersion) == 0
+                            if (sameAsInstalled) return@async item
+                            val cacheKey = "${item.app.owner}/${item.app.repo}@${item.tag}#${asset.id}"
+                            val cachedInfo = runCatching { repo.cachedManifest(cacheKey) }.getOrNull()
+                            val info: ApkManifestInfo? = if (cachedInfo != null) {
+                                ApkManifestInfo(cachedInfo.first, cachedInfo.second)
+                            } else {
+                                inspectSemaphore.withPermit {
+                                    runCatching { inspectAsset(item, asset) }.getOrNull()
+                                }?.also { parsed ->
+                                    runCatching { repo.saveManifest(cacheKey, parsed.packageName, parsed.versionCode) }
+                                }
+                            }
+                            val seen = inspectDone.updateAndGet { it + 1 }
+                            uiPlatform.showCheckProgress(
+                                "检查 GitHub 更新",
+                                if (info != null) "已解析 $seen/$inspectTotal 个安装包" else "已完成 $seen/$inspectTotal 个仓库",
+                                seen,
+                                inspectTotal,
+                            )
+                            if (info == null) return@async item
+                            item.copy(
+                                remotePackage = info.packageName,
+                                remoteVersionCode = info.versionCode,
+                                error = if (
+                                    info.packageName.isNotEmpty() &&
+                                    item.app.packageName.isNotEmpty() &&
+                                    info.packageName != item.app.packageName
+                                ) {
+                                    "发布的包名是 ${info.packageName}，和跟踪的 ${item.app.packageName} 不是同一个包"
+                                } else {
+                                    item.error
+                                },
+                            )
+                        }
+                    }.awaitAll()
+                }
+                val sorted = inspected.sortedForDisplay()
+                _uiState.value = GithubUiState(
+                    loading = false,
+                    items = sorted,
+                    checked = true,
+                )
+                repo.markChecked()
+                runCatching { repo.saveCachedUpdates(sorted) }
+                reported = true
+                val updates = sorted.count { it.hasUpdate }
+                uiPlatform.showCheckResult(
+                    "GitHub 检查完成",
+                    if (updates > 0) "$updates 个仓库有新版本" else "${sorted.size} 个仓库都已是最新",
+                    3,
+                )
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                _uiState.update { it.copy(loading = false, message = "检测失败：${error.message ?: "未知错误"}") }
+            } finally {
+                _uiState.update { it.copy(loading = false) }
+                if (!reported) uiPlatform.clearCheckProgress()
             }
-            _uiState.value = GithubUiState(
-                loading = false,
-                items = inspected.sortedForDisplay(),
-                checked = true,
-            )
-            repo.markChecked()
         }
     }
 

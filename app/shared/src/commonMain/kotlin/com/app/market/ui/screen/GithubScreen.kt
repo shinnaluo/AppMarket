@@ -277,25 +277,24 @@ private fun GithubUpdatesPane(
                             },
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatCell("全部", total, MiuixTheme.colorScheme.onSurface, Modifier.weight(1f))
-                        StatCell(
-                            "有更新", updating,
-                            if (updating > 0) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                            Modifier.weight(1f),
-                        )
-                        StatCell("已最新", latest, MiuixTheme.colorScheme.onSurface, Modifier.weight(1f))
-                        StatCell(
-                            "失败", failed,
-                            if (failed > 0) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurface,
-                            Modifier.weight(1f),
-                        )
-                    }
-                    SegmentedRow(
-                        labels = listOf("全部", "有更新", "已最新", "失败"),
+                    // 数量与筛选合并成同一组：点哪一段就按哪一段筛，不再上下各铺一遍
+                    SegmentedStatRow(
+                        counts = listOf(
+                            "全部" to total,
+                            "有更新" to updating,
+                            "已最新" to latest,
+                            "失败" to failed,
+                        ),
                         selected = filter,
                         onSelect = { filter = it },
                     )
+                    state.message?.let { message ->
+                        Text(
+                            text = message,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
         }
@@ -520,22 +519,56 @@ private fun GithubUpdatesPane(
     }
 }
 
-/** 统计格：数字在上、说明在下，等宽铺满一行。 */
+/** 统计格：数字在上、说明在下，等宽铺满一行；同时也是筛选按钮。 */
 @Composable
-private fun StatCell(label: String, value: Int, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .background(MiuixTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
-            .padding(vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+private fun SegmentedStatRow(
+    counts: List<Pair<String, Int>>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MiuixTheme.colorScheme.surfaceContainer, RoundedCornerShape(14.dp))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = value.toString(), style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold, color = color)
-            Text(
-                text = label,
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
+        counts.forEachIndexed { index, (label, value) ->
+            val active = selected == index
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .background(
+                        color = if (active) MiuixTheme.colorScheme.surface else androidx.compose.ui.graphics.Color.Transparent,
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                    .clickable { onSelect(index) }
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = value.toString(),
+                    style = MiuixTheme.textStyles.body1,
+                    fontWeight = FontWeight.Bold,
+                    color = when {
+                        active -> MiuixTheme.colorScheme.primary
+                        index == 3 && value > 0 -> MiuixTheme.colorScheme.error
+                        index == 1 && value > 0 -> MiuixTheme.colorScheme.primary
+                        else -> MiuixTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                )
+                Text(
+                    text = label,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = if (active) {
+                        MiuixTheme.colorScheme.primary
+                    } else {
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    },
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -666,9 +699,9 @@ private fun GithubForkPane(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = "共 ${state.forks.size} 个 fork · 可快进 $fastForwardable · 一致 $identical · 失败 $failed",
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            text = "Fork 跟进",
+                            style = MiuixTheme.textStyles.body1,
+                            fontWeight = FontWeight.Bold,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             filters.forEachIndexed { index, (label, count) ->

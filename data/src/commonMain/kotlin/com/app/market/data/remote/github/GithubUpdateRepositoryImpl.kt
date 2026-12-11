@@ -25,12 +25,14 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -140,16 +142,158 @@ internal class GithubUpdateRepositoryImpl(
     /** ETag 缓存：仓库没发新版时 GitHub 回 304，省流量也省额度。 */
     private val cache = mutableMapOf<String, Pair<String, GithubUpdate>>()
 
-    override suspend fun checkAll(): List<GithubUpdate> = coroutineScope {
-        // G-Update 的速度来自并行；这里限 8 路，既快又不会把令牌额度瞬间打满。
-        val semaphore = Semaphore(8)
-        _tracked.value.map { app ->
+    override suspend fun checkAll(onProgress: (done: Int, total: Int) -> Unit): List<GithubUpdate> = coroutineScope {
+        // G-Update 的速度来自并行；这里限 6 路，既快又不会把令牌额度瞬间打满。
+        val semaphore = Semaphore(6)
+        val list = _tracked.value
+        val total = list.size
+        val done = MutableStateFlow(0)
+        onProgress(0, total)
+        list.map { app ->
             async(Dispatchers.Default) {
-                semaphore.withPermit {
-                    runCatching { fetchLatest(app) }.getOrElse { GithubUpdate(app, error = describe(it)) }
+                val item = semaphore.withPermit {
+                    // 单个仓库最多等 20 秒：卡住的仓库不该拖死整轮检查
+                    withTimeoutOrNull(20_000) { runCatching { fetchLatest(app) }.getOrElse { GithubUpdate(app, error = describe(it)) } }
+                        ?: GithubUpdate(app, error = "检查超时")
                 }
+                val finished = done.updateAndGet { it + 1 }
+                onProgress(finished, total)
+                item
             }
         }.awaitAll()
+    }
+
+    override suspend fun cachedUpdates(): List<GithubUpdate> = runCatching {
+        val raw = preferences.read(GithubPreferenceKeys.UpdatesCache)
+        if (raw.isNullOrBlank()) return@runCatching emptyList<GithubUpdate>()
+        json.parseToJsonElement(raw).jsonArray.mapNotNull { decodeUpdate(it as? JsonObject ?: return@mapNotNull null) }
+    }.getOrDefault(emptyList())
+
+    override suspend fun saveCachedUpdates(items: List<GithubUpdate>) {
+        // 只缓存展示要用的字段：正文(notes)可能很长，截断到 4KB 够详情页展示
+        val payload = buildJsonArray {
+            items.forEach { item ->
+                add(
+                    buildJsonObject {
+                        put("app", encodeApp(item.app))
+                        put("tag", item.tag)
+                        put("releaseUrl", item.releaseUrl)
+                        put("publishedAt", item.publishedAt)
+                        put("notes", item.notes.take(4000))
+                        put("prerelease", item.prerelease)
+                        put(
+                            "assets",
+                            buildJsonArray {
+                                item.assets.forEach { asset ->
+                                    add(
+                                        buildJsonObject {
+                                            put("name", asset.name)
+                                            put("url", asset.url)
+                                            put("size", asset.size)
+                                            put("id", asset.id)
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                        item.error?.let { put("error", it) }
+                        put("runId", item.runId)
+                        put("runUrl", item.runUrl)
+                        put("runDate", item.runDate)
+                        put("runBranch", item.runBranch)
+                        put("installedVersion", item.installedVersion)
+                        put("installedVersionCode", item.installedVersionCode)
+                        put("remotePackage", item.remotePackage)
+                        put("remoteVersionCode", item.remoteVersionCode)
+                    },
+                )
+            }
+        }
+        preferences.put(GithubPreferenceKeys.UpdatesCache, payload.toString())
+    }
+
+    private fun encodeApp(app: GithubTrackedApp): JsonObject = buildJsonObject {
+        put("owner", app.owner)
+        put("repo", app.repo)
+        put("packageName", app.packageName)
+        put("label", app.label)
+        put("preferPrerelease", app.preferPrerelease)
+        put("ignoredTag", app.ignoredTag)
+        put("checkActions", app.checkActions)
+    }
+
+    private fun decodeUpdate(obj: JsonObject): GithubUpdate? {
+        val appObj = obj["app"] as? JsonObject ?: return null
+        val owner = appObj.optString("owner")
+        val repo = appObj.optString("repo")
+        val packageName = appObj.optString("packageName")
+        if (owner.isBlank() || repo.isBlank() || packageName.isBlank()) return null
+        val app = GithubTrackedApp(
+            owner = owner,
+            repo = repo,
+            packageName = packageName,
+            label = appObj.optString("label").ifBlank { repo },
+            preferPrerelease = appObj.optBoolean("preferPrerelease"),
+            ignoredTag = appObj.optString("ignoredTag"),
+            checkActions = appObj.optBoolean("checkActions"),
+        )
+        val assets = (obj["assets"] as? JsonArray)?.mapNotNull { element ->
+            val entry = element as? JsonObject ?: return@mapNotNull null
+            val name = entry.optString("name")
+            val url = entry.optString("url")
+            if (name.isBlank() || url.isBlank()) return@mapNotNull null
+            GithubAsset(
+                name = name,
+                url = url,
+                size = entry.optLong("size"),
+                id = entry.optLong("id"),
+            )
+        }.orEmpty()
+        return GithubUpdate(
+            app = app,
+            tag = obj.optString("tag"),
+            releaseUrl = obj.optString("releaseUrl"),
+            publishedAt = obj.optString("publishedAt"),
+            notes = obj.optString("notes"),
+            prerelease = obj.optBoolean("prerelease"),
+            assets = assets,
+            error = obj.optString("error").takeIf { it.isNotBlank() },
+            runId = obj.optLong("runId"),
+            runUrl = obj.optString("runUrl"),
+            runDate = obj.optString("runDate"),
+            runBranch = obj.optString("runBranch"),
+            installedVersion = obj.optString("installedVersion"),
+            installedVersionCode = obj.optLong("installedVersionCode"),
+            remotePackage = obj.optString("remotePackage"),
+            remoteVersionCode = obj.optLong("remoteVersionCode"),
+        )
+    }
+
+    override suspend fun cachedManifest(key: String): Pair<String, Long>? = runCatching {
+        val raw = preferences.read(GithubPreferenceKeys.ManifestCache).orEmpty()
+        if (raw.isBlank()) return@runCatching null
+        val value = (json.parseToJsonElement(raw).jsonObject[key] as? JsonPrimitive)?.content ?: return@runCatching null
+        val name = value.substringBefore('|')
+        val code = value.substringAfter('|', "0").toLongOrNull() ?: 0L
+        if (name.isBlank()) null else name to code
+    }.getOrNull()
+
+    override suspend fun saveManifest(key: String, packageName: String, versionCode: Long) {
+        if (key.isBlank() || packageName.isBlank()) return
+        runCatching {
+            val raw = preferences.read(GithubPreferenceKeys.ManifestCache).orEmpty()
+            val map = LinkedHashMap<String, String>()
+            if (raw.isNotBlank()) {
+                (runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull())?.forEach { (k, v) ->
+                    (v as? JsonPrimitive)?.content?.let { map[k] = it }
+                }
+            }
+            map.remove(key)
+            map[key] = "$packageName|$versionCode"
+            // 只留最近 300 条，避免这个缓存无限长
+            while (map.size > 300) map.remove(map.keys.first())
+            preferences.put(GithubPreferenceKeys.ManifestCache, buildJsonObject { map.forEach { (k, v) -> put(k, v) } }.toString())
+        }
     }
 
     override val checkIntervalHours: StateFlow<Int> = preferences
@@ -476,4 +620,7 @@ internal class GithubUpdateRepositoryImpl(
 
     private fun JsonObject.optBoolean(name: String): Boolean =
         (this[name] as? JsonPrimitive)?.booleanOrNull ?: false
+
+    private fun JsonObject.optLong(name: String): Long =
+        (this[name] as? JsonPrimitive)?.longOrNull ?: 0L
 }

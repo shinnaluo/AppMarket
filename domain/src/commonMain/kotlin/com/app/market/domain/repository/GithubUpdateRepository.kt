@@ -25,7 +25,18 @@ interface GithubUpdateRepository {
     suspend fun ignoreTag(key: String, tag: String)
 
     /** 逐个仓库取最新 release；单个失败只在该项上带 error，不影响其它项。 */
-    suspend fun checkAll(): List<GithubUpdate>
+    suspend fun checkAll(onProgress: (done: Int, total: Int) -> Unit = {}): List<GithubUpdate>
+
+    /** 上一次检查的完整结果：开机/切页时先铺出来，不用等网络。 */
+    suspend fun cachedUpdates(): List<GithubUpdate>
+
+    /** 存下这一轮结果（只在整轮成功时写）。 */
+    suspend fun saveCachedUpdates(items: List<GithubUpdate>)
+
+    /** 已解析过的远端 APK 清单：键为 `owner/repo@tag`，返回 包名 to versionCode。 */
+    suspend fun cachedManifest(key: String): Pair<String, Long>?
+
+    suspend fun saveManifest(key: String, packageName: String, versionCode: Long)
 
     /** 上一次检查完成的时间戳（毫秒），0 表示从没检查过。 */
     val lastCheckedAt: StateFlow<Long>

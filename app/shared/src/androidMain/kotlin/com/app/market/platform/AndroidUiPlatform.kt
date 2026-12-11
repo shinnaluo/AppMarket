@@ -76,6 +76,18 @@ class AndroidUiPlatform(
         }
 
 
+    override fun showCheckProgress(title: String, text: String, done: Int, total: Int) {
+        runCatching { CheckProgressNotifier.progress(context, title, text, done, total) }
+    }
+
+    override fun showCheckResult(title: String, text: String, autoHideSeconds: Int) {
+        runCatching { CheckProgressNotifier.result(context, title, text, autoHideSeconds) }
+    }
+
+    override fun clearCheckProgress() {
+        runCatching { CheckProgressNotifier.cancel(context) }
+    }
+
     override suspend fun readLastCrash(): String? = withContext(Dispatchers.IO) {
         runCatching {
             val file = java.io.File(context.filesDir, "crash-last.txt")

@@ -33,6 +33,17 @@ class GithubForkViewModel(
 
     private var job: kotlinx.coroutines.Job? = null
 
+    init {
+        // 先把上次的 fork 对比结果铺出来，再后台刷新一次：切到这一页就有内容。
+        viewModelScope.launch {
+            val cached = runCatching { repo.cachedForks() }.getOrDefault(emptyList())
+            if (cached.isNotEmpty() && _uiState.value.forks.isEmpty()) {
+                _uiState.value = GithubForkUiState(forks = cached.sortedForDisplay(), checked = true)
+            }
+            refresh()
+        }
+    }
+
     /** 输入框草稿放在 ViewModel 里，避免列表重组时把没保存的内容清掉。 */
     private val _tokenDraft = MutableStateFlow("")
     val tokenDraft: StateFlow<String> = _tokenDraft.asStateFlow()
@@ -110,7 +121,7 @@ class GithubForkViewModel(
             val result = repo.fastForward(fork)
             _forwarding.value = _forwarding.value - id
             _actionMessage.value = result.fold(
-                onSuccess = { "已把上游合并进 $id" },
+                onSuccess = { "已把 $id 快进到上游最新提交" },
                 onFailure = { "快进 $id 失败：${it.message}" },
             )
             refresh()
@@ -177,22 +188,40 @@ class GithubForkViewModel(
         job?.cancel()
         job = viewModelScope.launch {
             _uiState.update { it.copy(loading = true, error = null) }
-            repo.forks()
-                .onSuccess { forks ->
-                    _uiState.value = GithubForkUiState(
-                        loading = false,
-                        forks = forks.sortedForDisplay(),
-                        checked = true,
-                    )
+            uiPlatform.showCheckProgress("检查 Fork 跟进", "正在对比 fork 与上游…", 0, 0)
+            var reported = false
+            try {
+                repo.forks { done, total ->
+                    uiPlatform.showCheckProgress("检查 Fork 跟进", "已完成 $done/$total 个 fork", done, total)
                 }
-                .onFailure { error ->
-                    _uiState.value = GithubForkUiState(
-                        loading = false,
-                        forks = _uiState.value.forks,
-                        checked = true,
-                        error = error.message ?: "检查失败",
-                    )
-                }
+                    .onSuccess { forks ->
+                        val sorted = forks.sortedForDisplay()
+                        _uiState.value = GithubForkUiState(
+                            loading = false,
+                            forks = sorted,
+                            checked = true,
+                        )
+                        runCatching { repo.saveCachedForks(sorted) }
+                        reported = true
+                        val ahead = sorted.count { it.canFastForward }
+                        uiPlatform.showCheckResult(
+                            "Fork 检查完成",
+                            if (ahead > 0) "$ahead 个 fork 可快进" else "${sorted.size} 个 fork 都已一致",
+                            3,
+                        )
+                    }
+                    .onFailure { error ->
+                        _uiState.value = GithubForkUiState(
+                            loading = false,
+                            forks = _uiState.value.forks,
+                            checked = true,
+                            error = error.message ?: "检查失败",
+                        )
+                    }
+            } finally {
+                _uiState.update { it.copy(loading = false) }
+                if (!reported) uiPlatform.clearCheckProgress()
+            }
         }
     }
 
