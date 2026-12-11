@@ -117,6 +117,14 @@ class UpdatesViewModel(
         _keyword.value = value
     }
 
+    /** 更新页排序：0 默认（检查顺序）、1 名称、2 体积。 */
+    private val _sort = MutableStateFlow(0)
+    val sort: StateFlow<Int> = _sort.asStateFlow()
+
+    fun setSort(index: Int) {
+        _sort.value = index
+    }
+
     private val pendingDownloads = mutableSetOf<String>()
     private var initialCheckStarted = false
     private var checkJob: kotlinx.coroutines.Job? = null

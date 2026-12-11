@@ -65,6 +65,9 @@ import com.app.market.resources.ignore_permanent
 import com.app.market.resources.nav_updates
 import com.app.market.resources.no_change_log
 import com.app.market.resources.no_updates
+import com.app.market.resources.sort_default
+import com.app.market.resources.sort_name
+import com.app.market.resources.sort_size
 import com.app.market.resources.num_updates_pending
 import com.app.market.resources.update
 import com.app.market.resources.update_all
@@ -116,6 +119,7 @@ fun UpdatesTab(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val downloadStates = viewModel.downloadStates.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val sort by viewModel.sort.collectAsStateWithLifecycle()
     val keyword by viewModel.keyword.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
 
@@ -188,6 +192,7 @@ fun UpdatesTab(
                     updates = state.updates,
                     lastCheckedAt = state.lastCheckedAt,
                     filter = filter,
+                    sort = sort,
                     keyword = keyword,
                     downloadStates = downloadStates,
                     listState = listState,
@@ -222,6 +227,7 @@ private fun UpdatesCardList(
     updates: List<MarketAppInfo>,
     lastCheckedAt: Long,
     filter: Int,
+    sort: Int,
     keyword: String,
     downloadStates: State<Map<String, DownloadState>>,
     listState: LazyListState,
@@ -239,7 +245,7 @@ private fun UpdatesCardList(
             DownloadPhase.INSTALLING,
         )
     }
-    val visible = remember(updates, filter, keyword, downloadStates.value) {
+    val visible = remember(updates, filter, keyword, downloadStates.value, sort) {
         updates.filter { app ->
             val byFilter = when (filter) {
                 1 -> app.isSystemApp
@@ -251,6 +257,12 @@ private fun UpdatesCardList(
             byFilter && (key.isEmpty() ||
                 app.displayName.contains(key, true) ||
                 app.packageName.contains(key, true))
+        }.let { list ->
+            when (sort) {
+                1 -> list.sortedBy { it.displayName.lowercase() }
+                2 -> list.sortedByDescending { if (it.deltaSize > 0) it.deltaSize else it.apkSize }
+                else -> list
+            }
         }
     }
     val totalUpdateSize = remember(updates) {
@@ -322,6 +334,24 @@ private fun UpdatesCardList(
                             text = label,
                             active = filter == index,
                             onClick = { viewModel.setFilter(index) },
+                        )
+                    }
+                }
+                // 排序：默认按检查结果顺序，可按名称或体积重排
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        stringResource(Res.string.sort_default),
+                        stringResource(Res.string.sort_name),
+                        stringResource(Res.string.sort_size),
+                    ).forEachIndexed { index, label ->
+                        SelectChip(
+                            text = label,
+                            active = sort == index,
+                            onClick = { viewModel.setSort(index) },
                         )
                     }
                 }

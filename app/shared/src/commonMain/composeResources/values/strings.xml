@@ -272,4 +272,9 @@
     <string name="delete_failed">Delete failed</string>
     <string name="link_copied">Link copied</string>
     <string name="handed_to_system_downloader">Handed to the system downloader, check the notification shade for progress</string>
+    <string name="sort_default">Default</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_size">Size</string>
+    <string name="ignored_search_hint">Search apps or package</string>
+    <string name="clear_once_ignored">Clear %1$d one-time ignores</string>
 </resources>

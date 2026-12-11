@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,7 +28,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.update.IgnoredUpdate
 import com.app.market.resources.Res
 import com.app.market.resources.ignored_apps
+import com.app.market.resources.clear_once_ignored
 import com.app.market.resources.ignored_once
+import com.app.market.resources.ignored_search_hint
 import com.app.market.resources.ignored_permanent
 import com.app.market.resources.no_ignored
 import com.app.market.resources.restore
@@ -43,6 +46,7 @@ import com.app.market.viewmodel.IgnoredAppsViewModel
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -54,7 +58,14 @@ fun IgnoredAppsScreen(
     onBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
     val permanentTitle = stringResource(Res.string.ignored_permanent)
+    val permanent = remember(state.permanent, query) {
+        state.permanent.filter { it.matches(query) }
+    }
+    val once = remember(state.once, query) {
+        state.once.filter { it.matches(query) }
+    }
     val onceTitle = stringResource(Res.string.ignored_once)
     val emptyHint = stringResource(Res.string.no_ignored)
     val systemTag = stringResource(Res.string.system_app_tag)
@@ -75,9 +86,33 @@ fun IgnoredAppsScreen(
                 bottom = innerPadding.calculateBottomPadding() + PageVerticalPadding,
             ),
         ) {
+            item(key = "search") {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        TextField(
+                            value = query,
+                            onValueChange = viewModel::setQuery,
+                            label = stringResource(Res.string.ignored_search_hint),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (state.once.isNotEmpty()) {
+                            Text(
+                                text = stringResource(Res.string.clear_once_ignored, state.once.size),
+                                style = MiuixTheme.textStyles.footnote1,
+                                fontWeight = FontWeight.Bold,
+                                color = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .padding(top = 8.dp)
+                                    .clickable { viewModel.clearOnce() },
+                            )
+                        }
+                    }
+                }
+            }
             ignoredSection(
                 title = permanentTitle,
-                entries = state.permanent,
+                entries = permanent,
                 emptyHint = emptyHint,
                 systemTag = systemTag,
                 isFirst = true,
@@ -86,7 +121,7 @@ fun IgnoredAppsScreen(
             )
             ignoredSection(
                 title = onceTitle,
-                entries = state.once,
+                entries = once,
                 emptyHint = emptyHint,
                 systemTag = systemTag,
                 onOpenDetail = onOpenDetail,
@@ -179,4 +214,11 @@ private fun IgnoredAppRow(
             modifier = Modifier.width(70.dp),
         )
     }
+}
+
+/** 搜索匹配：名称或包名包含关键词（忽略大小写）。 */
+private fun IgnoredUpdate.matches(query: String): Boolean {
+    val key = query.trim()
+    if (key.isEmpty()) return true
+    return displayName.contains(key, true) || packageName.contains(key, true)
 }

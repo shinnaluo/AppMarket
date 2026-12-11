@@ -150,6 +150,7 @@ fun SearchTab(
     var sourceMenuOpen by remember { mutableStateOf(false) }
     var githubMode by rememberSaveable { mutableStateOf(false) }
     val githubState by githubViewModel.uiState.collectAsStateWithLifecycle()
+    val githubHistory by githubViewModel.history.collectAsStateWithLifecycle()
     val searchSourceOrder by viewModel.searchSourceOrder.collectAsStateWithLifecycle()
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -333,6 +334,9 @@ fun SearchTab(
                     onApkOnlyChange = githubViewModel::setApkOnly,
                     onRecentOnlyChange = githubViewModel::setRecentOnly,
                     onLanguageCycle = githubViewModel::cycleLanguage,
+                    history = githubHistory,
+                    onHistoryPick = { githubViewModel.searchQuery(it) },
+                    onHistoryRemove = githubViewModel::removeHistory,
                 )
             } else Crossfade(
                 targetState = state.loading && state.results.isEmpty(),
@@ -561,6 +565,9 @@ private fun GithubSearchResults(
     onApkOnlyChange: (Boolean) -> Unit,
     onRecentOnlyChange: (Boolean) -> Unit,
     onLanguageCycle: () -> Unit,
+    history: List<String>,
+    onHistoryPick: (String) -> Unit,
+    onHistoryRemove: (String) -> Unit,
 ) {
     val visible = state.visible
     val filtering = state.apkOnly || state.recentOnly || state.language.isNotBlank()
@@ -582,6 +589,22 @@ private fun GithubSearchResults(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
             )
+            // 空结果时先铺最近搜过的仓库关键词，省得每次重打
+            if (state.items.isEmpty() && state.query.isBlank() && history.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(bottom = 6.dp),
+                ) {
+                    history.take(12).forEach { keyword ->
+                        SelectChip(
+                            text = keyword,
+                            active = false,
+                            onClick = { onHistoryPick(keyword) },
+                        )
+                    }
+                }
+            }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

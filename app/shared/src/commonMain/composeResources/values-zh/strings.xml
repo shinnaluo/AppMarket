@@ -273,4 +273,9 @@
     <string name="delete_failed">删除失败</string>
     <string name="link_copied">已复制链接</string>
     <string name="handed_to_system_downloader">已交给系统下载，通知栏可看进度</string>
+    <string name="sort_default">默认</string>
+    <string name="sort_name">名称</string>
+    <string name="sort_size">体积</string>
+    <string name="ignored_search_hint">搜索应用或包名</string>
+    <string name="clear_once_ignored">清空 %1$d 项一次性忽略</string>
 </resources>

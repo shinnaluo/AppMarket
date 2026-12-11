@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.app.market.domain.model.github.GithubRepoSummary
 import com.app.market.domain.repository.GithubUpdateRepository
+import com.app.market.domain.repository.SearchHistoryRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,10 +54,26 @@ data class GithubDiscoverUiState(
 /** 搜索页的「GitHub」子页：星标仓库 + 仓库搜索，可直接加入更新跟踪。 */
 class GithubDiscoverViewModel(
     private val repo: GithubUpdateRepository,
+    private val historyStore: SearchHistoryRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(GithubDiscoverUiState())
     val uiState: StateFlow<GithubDiscoverUiState> = _uiState.asStateFlow()
+
+    /** 最近搜过的仓库关键词，和商店搜索共用同一份历史。 */
+    private val _history = MutableStateFlow<List<String>>(emptyList())
+    val history: StateFlow<List<String>> = _history.asStateFlow()
+
+    init {
+        viewModelScope.launch { _history.value = historyStore.load() }
+    }
+
+    fun removeHistory(keyword: String) {
+        viewModelScope.launch {
+            historyStore.remove(keyword)
+            _history.value = historyStore.load()
+        }
+    }
 
     val enabled: StateFlow<Boolean> = repo.githubSearchEnabled
 
@@ -205,6 +222,8 @@ class GithubDiscoverViewModel(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, message = null, mode = 1, page = 1, hasMore = false) }
+            historyStore.add(q)
+            _history.value = historyStore.load()
             val result = repo.searchRepos(q)
             _uiState.update {
                 it.copy(
