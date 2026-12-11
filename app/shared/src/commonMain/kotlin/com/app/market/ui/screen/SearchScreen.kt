@@ -1,5 +1,25 @@
 package com.app.market.ui.screen
 
+import com.app.market.resources.add_tracking
+import com.app.market.resources.archived
+import com.app.market.resources.check_apk
+import com.app.market.resources.filter_recent_30
+import com.app.market.resources.github_search_count
+import com.app.market.resources.github_search_empty_hint
+import com.app.market.resources.github_searching
+import com.app.market.resources.has_apk
+import com.app.market.resources.lang_all
+import com.app.market.resources.lang_value
+import com.app.market.resources.load_more
+import com.app.market.resources.loading
+import com.app.market.resources.looks_like_app
+import com.app.market.resources.no_apk
+import com.app.market.resources.querying
+import com.app.market.resources.search_history_hint
+import com.app.market.resources.showing_count
+import com.app.market.resources.tracked
+import com.app.market.resources.updated_at
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.expandHorizontally
@@ -459,7 +479,7 @@ private fun SearchResultsList(
                         }
                         if (state.history.isEmpty()) {
                             Text(
-                                text = "搜过的关键词会留在这里，最多 20 条",
+                                text = stringResource(Res.string.search_history_hint),
                                 style = MiuixTheme.textStyles.footnote1,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
@@ -580,10 +600,10 @@ private fun GithubSearchResults(
           Column(Modifier.fillMaxWidth()) {
             Text(
                 text = when {
-                    state.loading && state.items.isEmpty() -> "正在搜索 GitHub…"
+                    state.loading && state.items.isEmpty() -> stringResource(Res.string.github_searching)
                     state.message != null -> state.message!!
-                    state.items.isEmpty() -> "输入关键词回车，搜 GitHub 上的开源项目"
-                    else -> "共 ${state.items.size} 个仓库"
+                    state.items.isEmpty() -> stringResource(Res.string.github_search_empty_hint)
+                    else -> stringResource(Res.string.github_search_count, state.items.size)
                 },
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -610,16 +630,20 @@ private fun GithubSearchResults(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 2.dp),
             ) {
-                SelectChip("有 apk", state.apkOnly, onClick = { onApkOnlyChange(!state.apkOnly) })
-                SelectChip("近 30 天更新", state.recentOnly, onClick = { onRecentOnlyChange(!state.recentOnly) })
+                SelectChip(stringResource(Res.string.has_apk), state.apkOnly, onClick = { onApkOnlyChange(!state.apkOnly) })
+                SelectChip(stringResource(Res.string.filter_recent_30), state.recentOnly, onClick = { onRecentOnlyChange(!state.recentOnly) })
                 SelectChip(
-                    text = if (state.language.isBlank()) "语言：全部" else "语言：${state.language}",
+                    text = if (state.language.isBlank()) {
+                            stringResource(Res.string.lang_all)
+                        } else {
+                            stringResource(Res.string.lang_value, state.language)
+                        },
                     active = state.language.isNotBlank(),
                     onClick = { onLanguageCycle() },
                 )
                 if (filtering) {
                     Text(
-                        text = "显示 ${visible.size}/${state.items.size}",
+                        text = stringResource(Res.string.showing_count, visible.size, state.items.size),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.padding(start = 2.dp, top = 4.dp),
@@ -647,16 +671,20 @@ private fun GithubSearchResults(
                         text = listOfNotNull(
                             "★ ${repo.stars}",
                             repo.language.takeIf { it.isNotBlank() },
-                            repo.updatedAt.takeIf { it.isNotBlank() }?.let { "更新 $it" },
-                            if (repo.archived) "已归档" else null,
-                            if (repo.looksLikeApp) "像应用" else null,
+                            repo.updatedAt.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.updated_at, it) },
+                            if (repo.archived) stringResource(Res.string.archived) else null,
+                            if (repo.looksLikeApp) stringResource(Res.string.looks_like_app) else null,
                         ).joinToString(" · "),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = if (repo.fullName in state.tracked) "已跟踪" else "加入跟踪",
+                        text = if (repo.fullName in state.tracked) {
+                            stringResource(Res.string.tracked)
+                        } else {
+                            stringResource(Res.string.add_tracking)
+                        },
                         style = MiuixTheme.textStyles.footnote1,
                         fontWeight = FontWeight.Bold,
                         color = if (repo.fullName in state.tracked) {
@@ -671,10 +699,10 @@ private fun GithubSearchResults(
                     val known = state.apkState[repo.fullName] ?: repo.hasApk
                     Text(
                         text = when {
-                            repo.fullName !in state.apkState && !repo.hasApk -> "查安装包"
-                            repo.fullName in state.apkState && state.apkState[repo.fullName] == null -> "查询中…"
-                            known -> "有 apk"
-                            else -> "无 apk"
+                            repo.fullName !in state.apkState && !repo.hasApk -> stringResource(Res.string.check_apk)
+                            repo.fullName in state.apkState && state.apkState[repo.fullName] == null -> stringResource(Res.string.querying)
+                            known -> stringResource(Res.string.has_apk)
+                            else -> stringResource(Res.string.no_apk)
                         },
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -689,7 +717,7 @@ private fun GithubSearchResults(
         if (state.hasMore) {
             item {
                 Text(
-                    text = if (state.loading) "加载中…" else "加载更多",
+                    text = if (state.loading) stringResource(Res.string.loading) else stringResource(Res.string.load_more),
                     style = MiuixTheme.textStyles.footnote1,
                     fontWeight = FontWeight.Bold,
                     color = MiuixTheme.colorScheme.primary,

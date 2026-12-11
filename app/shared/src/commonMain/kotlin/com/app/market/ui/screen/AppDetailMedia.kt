@@ -1,5 +1,8 @@
 package com.app.market.ui.screen
 
+import com.app.market.resources.ignore_version
+import com.app.market.resources.update_history
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -283,7 +286,7 @@ internal fun DetailMoreMenu(
                 // 之前这两个动作只藏在设置页里，详情页看到「有新版本」时无处可去
                 if (canIgnoreVersion && onIgnoreVersion != null) {
                     DropdownImpl(
-                        text = "忽略此版本",
+                        text = stringResource(Res.string.ignore_version),
                         optionSize = optionSize,
                         isSelected = false,
                         index = optionIndex++,
@@ -295,7 +298,7 @@ internal fun DetailMoreMenu(
                 }
                 if (onOpenUpdateHistory != null) {
                     DropdownImpl(
-                        text = "更新历史",
+                        text = stringResource(Res.string.update_history),
                         optionSize = optionSize,
                         isSelected = false,
                         index = optionIndex,

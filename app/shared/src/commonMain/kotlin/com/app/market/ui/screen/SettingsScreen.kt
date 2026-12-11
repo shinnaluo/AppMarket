@@ -1,5 +1,47 @@
 package com.app.market.ui.screen
 
+import com.app.market.resources.already_latest
+import com.app.market.resources.check_failed
+import com.app.market.resources.check_updates
+import com.app.market.resources.checking_ellipsis
+import com.app.market.resources.clear_record
+import com.app.market.resources.collapse
+import com.app.market.resources.config_backup
+import com.app.market.resources.config_backup_summary
+import com.app.market.resources.current_version
+import com.app.market.resources.dl_downloading
+import com.app.market.resources.dl_install_full
+import com.app.market.resources.expand
+import com.app.market.resources.export_config
+import com.app.market.resources.export_with_token
+import com.app.market.resources.import_latest
+import com.app.market.resources.import_latest_hint
+import com.app.market.resources.import_pick_file
+import com.app.market.resources.last_crash
+import com.app.market.resources.nav_software
+import com.app.market.resources.new_version_found
+import com.app.market.resources.no_release_ever
+import com.app.market.resources.platform_no_file_write
+import com.app.market.resources.pref_auto_refresh_summary
+import com.app.market.resources.pref_auto_refresh_title
+import com.app.market.resources.pref_bg_check_summary
+import com.app.market.resources.pref_bg_check_title
+import com.app.market.resources.pref_bg_hours
+import com.app.market.resources.pref_bg_off
+import com.app.market.resources.pref_download_accel_summary
+import com.app.market.resources.pref_download_accel_title
+import com.app.market.resources.pref_github_quota_hint
+import com.app.market.resources.pref_github_quota_summary
+import com.app.market.resources.pref_github_quota_title
+import com.app.market.resources.pref_search_github_summary
+import com.app.market.resources.pref_search_github_title
+import com.app.market.resources.pref_wifi_only_summary
+import com.app.market.resources.pref_wifi_only_title
+import com.app.market.resources.processing
+import com.app.market.resources.settings_section_general
+import com.app.market.resources.settings_section_store
+import com.app.market.resources.tab_app_updates
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -169,7 +211,7 @@ fun SettingsTab(
                 bottom = bottomPadding + PageVerticalPadding,
             ),
         ) {
-            item { SectionTitle(text = "商店") }
+            item { SectionTitle(text = stringResource(Res.string.settings_section_store)) }
             item {
                 val updateSourceOptions = AppSource.entries.filter { it.capabilities.supportsUpdates }
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -244,7 +286,7 @@ fun SettingsTab(
                     }
                 }
             }
-            item { SectionTitle(text = "软件") }
+            item { SectionTitle(text = stringResource(Res.string.nav_software)) }
             if (appManagementSupported) {
                 item {
                     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -339,7 +381,7 @@ fun SettingsTab(
                     GithubTokenPreference(forkViewModel)
                 }
             }
-            item { SectionTitle(text = "通用") }
+            item { SectionTitle(text = stringResource(Res.string.settings_section_general)) }
             item {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     CrashLogPreference()
@@ -356,45 +398,45 @@ fun SettingsTab(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(text = "配置备份", style = MiuixTheme.textStyles.body1)
+                        Text(text = stringResource(Res.string.config_backup), style = MiuixTheme.textStyles.body1)
                         Text(
-                            text = "导出跟踪清单和设置到「下载/AppMarket」，格式与 G-Update 备份互通。",
+                            text = stringResource(Res.string.config_backup_summary),
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             BackupAction(
-                                text = "导出配置",
+                                text = stringResource(Res.string.export_config),
                                 modifier = Modifier.weight(1f),
                                 onClick = { backupViewModel.export(includeToken = false) },
                             )
                             BackupAction(
-                                text = "导出（含令牌）",
+                                text = stringResource(Res.string.export_with_token),
                                 modifier = Modifier.weight(1f),
                                 onClick = { backupViewModel.export(includeToken = true) },
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             BackupAction(
-                                text = "导入（选文件）",
+                                text = stringResource(Res.string.import_pick_file),
                                 modifier = Modifier.weight(1f),
                                 onClick = { pickBackup() },
                             )
                             BackupAction(
-                                text = "导入最近备份",
+                                text = stringResource(Res.string.import_latest),
                                 modifier = Modifier.weight(1f),
                                 onClick = { backupViewModel.importLatest() },
                             )
                         }
                         Text(
-                            text = "导入最近备份会取「下载/AppMarket」里最新的一份 appmarket-backup-*.json。",
+                            text = stringResource(Res.string.import_latest_hint),
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                         val hint = when {
-                            backupState.busy -> "处理中…"
+                            backupState.busy -> stringResource(Res.string.processing)
                             backupState.message != null -> backupState.message
-                            !backupState.supported -> "当前平台不支持写文件"
+                            !backupState.supported -> stringResource(Res.string.platform_no_file_write)
                             else -> null
                         }
                         if (hint != null) {
@@ -549,18 +591,18 @@ private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUp
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(text = "应用更新", style = MiuixTheme.textStyles.body1)
+        Text(text = stringResource(Res.string.tab_app_updates), style = MiuixTheme.textStyles.body1)
         Text(
-            text = "当前版本 ${viewModel.appVersionName}",
+            text = stringResource(Res.string.current_version, viewModel.appVersionName),
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
         update?.let { item ->
             val text = when {
-                item.error != null -> "检查失败：${item.error}"
-                item.tag != null && item.hasUpdate -> "发现新版本 ${item.tag}，可下载安装"
-                item.tag != null -> "已是最新（${item.tag}）"
-                else -> "这个仓库还没有发布过 Release"
+                item.error != null -> stringResource(Res.string.check_failed, item.error.orEmpty())
+                item.tag != null && item.hasUpdate -> stringResource(Res.string.new_version_found, item.tag.orEmpty())
+                item.tag != null -> stringResource(Res.string.already_latest, item.tag.orEmpty())
+                else -> stringResource(Res.string.no_release_ever)
             }
             Text(
                 text = text,
@@ -571,8 +613,8 @@ private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUp
                 Text(
                     text = when {
                         downloadState?.phase == com.app.market.domain.model.download.DownloadPhase.DOWNLOADING ->
-                            "下载中 ${downloadState?.progress ?: 0}%"
-                        else -> "下载并安装 ${item.tag}"
+                            stringResource(Res.string.dl_downloading) + " ${downloadState?.progress ?: 0}%"
+                        else -> stringResource(Res.string.dl_install_full) + " ${item.tag}"
                     },
                     style = MiuixTheme.textStyles.footnote1,
                     fontWeight = FontWeight.Bold,
@@ -583,7 +625,7 @@ private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUp
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
-                text = if (checking) "检查中…" else "检查更新",
+                text = if (checking) stringResource(Res.string.checking_ellipsis) else stringResource(Res.string.check_updates),
                 style = MiuixTheme.textStyles.footnote1,
                 fontWeight = FontWeight.Bold,
                 color = MiuixTheme.colorScheme.primary,
@@ -608,7 +650,7 @@ private fun CrashLogPreference() {
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(text = "上次崩溃", style = MiuixTheme.textStyles.body1)
+        Text(text = stringResource(Res.string.last_crash), style = MiuixTheme.textStyles.body1)
         Text(
             text = text.lineSequence().take(if (expanded) 40 else 3).joinToString("\n"),
             style = MiuixTheme.textStyles.footnote1,
@@ -616,14 +658,14 @@ private fun CrashLogPreference() {
         )
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
-                text = if (expanded) "收起" else "展开",
+                text = if (expanded) stringResource(Res.string.collapse) else stringResource(Res.string.expand),
                 style = MiuixTheme.textStyles.footnote1,
                 fontWeight = FontWeight.Bold,
                 color = MiuixTheme.colorScheme.primary,
                 modifier = Modifier.clickable { expanded = !expanded },
             )
             Text(
-                text = "清除记录",
+                text = stringResource(Res.string.clear_record),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.clickable {
@@ -651,42 +693,49 @@ private fun GithubCheckSettingsCard(viewModel: com.app.market.viewmodel.GithubUp
 
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         SwitchPreference(
-            title = "进入页面自动刷新",
-            summary = "关闭时切到「GitHub 软件更新 / Fork 跟进」只显示上次结果，下拉或点右上角刷新才检查",
+            title = stringResource(Res.string.pref_auto_refresh_title),
+            summary = stringResource(Res.string.pref_auto_refresh_summary),
             checked = autoRefresh,
             onCheckedChange = viewModel::setAutoRefreshOnOpen,
         )
         SwitchPreference(
-            title = "搜索页显示 GitHub",
-            summary = "开关后可在搜索框右侧切到 GitHub，搜到的仓库可直接加入更新跟踪",
+            title = stringResource(Res.string.pref_search_github_title),
+            summary = stringResource(Res.string.pref_search_github_summary),
             checked = searchEnabled,
             onCheckedChange = viewModel::setGithubSearchEnabled,
         )
         SwitchPreference(
-            title = "仅 Wi-Fi 下载",
-            summary = "移动网络下不自动开始下载 Release 里的安装包",
+            title = stringResource(Res.string.pref_wifi_only_title),
+            summary = stringResource(Res.string.pref_wifi_only_summary),
             checked = wifiOnly,
             onCheckedChange = viewModel::setWifiOnly,
         )
         WindowDropdownPreference(
-            title = "下载加速",
-            summary = "下 GitHub 安装包时走的代理前缀",
+            title = stringResource(Res.string.pref_download_accel_title),
+            summary = stringResource(Res.string.pref_download_accel_summary),
             items = proxies.map { it.second },
             selectedIndex = proxies.indexOfFirst { it.first == mirror }.coerceAtLeast(0),
             onSelectedIndexChange = { viewModel.setMirror(proxies[it].first) },
         )
         if (viewModel.backgroundCheckSupported) {
             WindowDropdownPreference(
-                title = "后台检查",
-                summary = "定时静默检查已跟踪仓库和 fork，结果发一条通知",
-                items = listOf("关闭", "6 小时", "12 小时", "24 小时"),
+                title = stringResource(Res.string.pref_bg_check_title),
+                summary = stringResource(Res.string.pref_bg_check_summary),
+                items = listOf(
+                    stringResource(Res.string.pref_bg_off),
+                    stringResource(Res.string.pref_bg_hours, "6"),
+                    stringResource(Res.string.pref_bg_hours, "12"),
+                    stringResource(Res.string.pref_bg_hours, "24"),
+                ),
                 selectedIndex = hours.indexOf(interval).coerceAtLeast(0),
                 onSelectedIndexChange = { viewModel.setCheckInterval(hours[it]) },
             )
         }
         ArrowPreference(
-            title = "GitHub 额度",
-            summary = rate?.let { "剩余 ${it.remaining} / ${it.limit}" } ?: "点我查询当前令牌的剩余额度",
+            title = stringResource(Res.string.pref_github_quota_title),
+            summary = rate?.let {
+                    stringResource(Res.string.pref_github_quota_summary, it.remaining, it.limit)
+                } ?: stringResource(Res.string.pref_github_quota_hint),
             onClick = viewModel::refreshRate,
         )
     }
