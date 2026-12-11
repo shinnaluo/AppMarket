@@ -14,6 +14,9 @@ interface GithubForkRepository {
 
     suspend fun saveCachedForks(forks: List<GithubFork>)
 
+    /** 只重算单个 fork 与上游的提交差（失败条目单条重试用）。 */
+    suspend fun compareOne(fork: GithubFork): Result<GithubFork>
+
     /** 触发该 fork 的打包工作流，并把最近一次运行状态写回列表。 */
     suspend fun triggerPackage(fork: GithubFork): Result<Unit>
 

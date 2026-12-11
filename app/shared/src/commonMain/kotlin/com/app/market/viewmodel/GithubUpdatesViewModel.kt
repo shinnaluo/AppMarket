@@ -56,6 +56,21 @@ class GithubUpdatesViewModel(
     private val _uiState = MutableStateFlow(GithubUiState())
     val uiState: StateFlow<GithubUiState> = _uiState.asStateFlow()
 
+    /** 列表筛选档位与搜索词：放在 ViewModel 里，切到 Fork 子页再回来还保留。 */
+    private val _filter = MutableStateFlow(0)
+    val filter: StateFlow<Int> = _filter.asStateFlow()
+
+    private val _keyword = MutableStateFlow("")
+    val keyword: StateFlow<String> = _keyword.asStateFlow()
+
+    fun setFilter(index: Int) {
+        _filter.value = index
+    }
+
+    fun setKeyword(value: String) {
+        _keyword.value = value
+    }
+
     private var checkJob: kotlinx.coroutines.Job? = null
 
     /** 应用自更新：查本仓库（fork）的 Release，和自己已装版本比。 */

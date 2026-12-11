@@ -56,6 +56,21 @@ class GithubForkViewModel(
     private val _actionMessage = MutableStateFlow<String?>(null)
     val actionMessage: StateFlow<String?> = _actionMessage.asStateFlow()
 
+    /** Fork 列表的筛选档位与关键词：放 ViewModel 里，切子页不丢。 */
+    private val _filter = MutableStateFlow(0)
+    val filter: StateFlow<Int> = _filter.asStateFlow()
+
+    private val _keyword = MutableStateFlow("")
+    val keyword: StateFlow<String> = _keyword.asStateFlow()
+
+    fun setFilter(index: Int) {
+        _filter.value = index
+    }
+
+    fun setKeyword(value: String) {
+        _keyword.value = value
+    }
+
     private val _forwarding = MutableStateFlow<Set<String>>(emptySet())
     val forwarding: StateFlow<Set<String>> = _forwarding.asStateFlow()
 
@@ -124,6 +139,7 @@ class GithubForkViewModel(
                 onSuccess = {
                     _actionMessage.value = "已把 $id 快进到上游最新提交"
                     markForwarded(fork)
+                    scheduleRecheck()
                 },
                 onFailure = { _actionMessage.value = "快进 $id 失败：${it.message}" },
             )
@@ -176,6 +192,53 @@ class GithubForkViewModel(
                 _forwarding.value = _forwarding.value - id
             }
             _actionMessage.value = "快进完成：成功 $ok，失败 $failed"
+            if (ok > 0) scheduleRecheck()
+        }
+    }
+
+    /** 单条重试：只重算失败的那一条，不动其它已成功的结果。 */
+    fun retry(fork: GithubFork) {
+        val id = "${fork.owner}/${fork.repo}"
+        if (id in _forwarding.value) return
+        viewModelScope.launch {
+            _forwarding.value = _forwarding.value + id
+            val result = repo.compareOne(fork)
+            _forwarding.value = _forwarding.value - id
+            result.onSuccess { refreshed ->
+                _uiState.update { state ->
+                    state.copy(
+                        forks = state.forks.map {
+                            if ("${it.owner}/${it.repo}" == id) {
+                                it.copy(
+                                    behindBy = refreshed.behindBy,
+                                    aheadBy = refreshed.aheadBy,
+                                    status = refreshed.status,
+                                    error = refreshed.error,
+                                )
+                            } else {
+                                it
+                            }
+                        }.sortedForDisplay(),
+                    )
+                }
+                runCatching { repo.saveCachedForks(_uiState.value.forks) }
+                _actionMessage.value = if (refreshed.error == null) {
+                    "已重新对比 $id"
+                } else {
+                    "重试仍失败：${refreshed.error}"
+                }
+            }.onFailure { _actionMessage.value = "重试 $id 失败：${it.message}" }
+        }
+    }
+
+    /**
+     * 快进成功后延迟强制重查一遍：
+     * GitHub 的 compare 有服务端缓存，紧接着查还是旧值，等几秒再拉才会返回一致。
+     */
+    private fun scheduleRecheck() {
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(8_000)
+            refresh()
         }
     }
 

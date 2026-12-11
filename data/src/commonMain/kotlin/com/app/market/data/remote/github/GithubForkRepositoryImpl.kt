@@ -129,6 +129,19 @@ internal class GithubForkRepositoryImpl(
         }
     }.getOrDefault(emptyList())
 
+    override suspend fun compareOne(fork: GithubFork): Result<GithubFork> = runCatching {
+        val head = ForkHead(
+            owner = fork.owner,
+            name = fork.repo,
+            parentOwner = fork.parentOwner,
+            parentName = fork.parentRepo,
+            branch = fork.branch,
+            parentBranch = fork.parentBranch,
+        )
+        withTimeoutOrNull(20_000) { compare(head) }
+            ?: fork.copy(error = "对比超时")
+    }
+
     override suspend fun saveCachedForks(forks: List<GithubFork>) {
         val payload = buildJsonArray {
             forks.forEach { fork ->
