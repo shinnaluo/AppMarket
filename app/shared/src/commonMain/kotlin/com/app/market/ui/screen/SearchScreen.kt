@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,10 +49,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
@@ -96,6 +99,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.extended.ExpandMore
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -203,73 +207,84 @@ fun SearchTab(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            InputField(
-                                query = state.keyword,
-                                onQueryChange = viewModel::setKeyword,
-                                onSearch = {
-                                    if (githubMode) {
-                                        githubViewModel.searchQuery(state.keyword)
-                                    } else {
-                                        viewModel.runSearch()
-                                    }
-                                    dismissSearchInput()
-                                },
-                                expanded = searchExpanded,
-                                onExpandedChange = { searchExpanded = it },
-                                label = stringResource(Res.string.search_hint),
-                                interactionSource = interactionSource,
+                            // 来源选择收进输入框右端：输入框本身仍是整条，胶囊浮在上面
+                            Box(
                                 modifier = Modifier
-                                    .focusRequester(focusRequester)
                                     .weight(1f)
                                     .padding(horizontal = 12.dp)
                                     .padding(bottom = 6.dp).then(collapsingTopPadding),
-                            )
-                            Box {
-                                Text(
-                                    text = if (githubMode) "GitHub" else appSourceLabel(state.sources.firstOrNull() ?: AppSource.Default.first()),
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MiuixTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .padding(end = 4.dp)
-                                        .padding(bottom = 6.dp).then(collapsingTopPadding)
-                                        .clickable(interactionSource = null, indication = null) { sourceMenuOpen = true },
+                            ) {
+                                InputField(
+                                    query = state.keyword,
+                                    onQueryChange = viewModel::setKeyword,
+                                    onSearch = {
+                                        if (githubMode) {
+                                            githubViewModel.searchQuery(state.keyword)
+                                        } else {
+                                            viewModel.runSearch()
+                                        }
+                                        dismissSearchInput()
+                                    },
+                                    expanded = searchExpanded,
+                                    onExpandedChange = { searchExpanded = it },
+                                    label = stringResource(Res.string.search_hint),
+                                    interactionSource = interactionSource,
+                                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                                 )
+                                val currentSource = state.sources.firstOrNull() ?: AppSource.Default.first()
+                                Row(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .padding(end = 6.dp)
+                                        .background(MiuixTheme.colorScheme.surface, RoundedCornerShape(50))
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable(interactionSource = null, indication = null) { sourceMenuOpen = true }
+                                        .padding(start = 10.dp, end = 5.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = if (githubMode) "GitHub" else appSourceLabel(currentSource),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MiuixTheme.colorScheme.primary,
+                                    )
+                                    Icon(
+                                        imageVector = MiuixIcons.ExpandMore,
+                                        contentDescription = null,
+                                        tint = MiuixTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(start = 2.dp).size(14.dp),
+                                    )
+                                }
                                 if (sourceMenuOpen) {
+                                    // 小圆角浮层：只包住文字，不再是铺满屏宽的大卡
                                     Popup(alignment = Alignment.TopEnd, onDismissRequest = { sourceMenuOpen = false }) {
-                                        Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                            Column(Modifier.padding(vertical = 4.dp)) {
-                                                val githubEnabled by githubViewModel.enabled.collectAsStateWithLifecycle()
-                                                if (githubEnabled) Text(
-                                                    text = "GitHub",
-                                                    style = MiuixTheme.textStyles.body2,
-                                                    fontWeight = if (githubMode) FontWeight.Bold else FontWeight.Normal,
-                                                    color = if (githubMode) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clickable {
-                                                            sourceMenuOpen = false
-                                                            githubMode = true
-                                                        }
-                                                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                                        Column(
+                                            modifier = Modifier
+                                                .padding(top = 44.dp, end = 4.dp)
+                                                .widthIn(min = 116.dp)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(MiuixTheme.colorScheme.surface)
+                                                .padding(vertical = 4.dp),
+                                        ) {
+                                            val githubEnabled by githubViewModel.enabled.collectAsStateWithLifecycle()
+                                            if (githubEnabled) SourceMenuItem(
+                                                label = "GitHub",
+                                                active = githubMode,
+                                                onClick = {
+                                                    sourceMenuOpen = false
+                                                    githubMode = true
+                                                },
+                                            )
+                                            searchSourceOrder.forEach { source ->
+                                                SourceMenuItem(
+                                                    label = appSourceLabel(source),
+                                                    active = !githubMode && source == currentSource,
+                                                    onClick = {
+                                                        sourceMenuOpen = false
+                                                        githubMode = false
+                                                        viewModel.setSearchSource(source)
+                                                    },
                                                 )
-                                                searchSourceOrder.forEach { source ->
-                                                    val isActive = !githubMode && source == (state.sources.firstOrNull() ?: AppSource.Default.first())
-                                                    Text(
-                                                        text = appSourceLabel(source),
-                                                        style = MiuixTheme.textStyles.body2,
-                                                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                                                        color = if (isActive) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .clickable {
-                                                                sourceMenuOpen = false
-                                                                githubMode = false
-                                                                viewModel.setSearchSource(source)
-                                                            }
-                                                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                                                    )
-                                                }
                                             }
                                         }
                                     }
@@ -402,72 +417,76 @@ private fun SearchResultsList(
             }
         }
 
-        if (state.results.isEmpty() && state.keyword.isBlank() && state.history.isNotEmpty()) {
+        // 空闲态常驻一张卡：有记录就列最近 10 条，没有也给一句说明，页面上不再是一大片空白
+        if (state.results.isEmpty() && state.keyword.isBlank()) {
             item(key = "history") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            stringResource(Res.string.search_history),
-                            style = MiuixTheme.textStyles.title4,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = stringResource(Res.string.clear_history),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier.clickable(
-                                interactionSource = null,
-                                indication = null,
-                                onClick = viewModel::clearHistory,
-                            ),
-                        )
-                    }
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        state.history.forEach { item ->
-                            val selected = state.selectedHistory == item
-                            Box(
-                                modifier = Modifier
-                                    .squircleSurface(
-                                        color = MiuixTheme.colorScheme.surfaceContainer,
-                                        cornerRadius = 14.dp,
-                                    )
-                                    .combinedClickable(
-                                        onClick = { onSearchHistory(item) },
-                                        onLongClick = { viewModel.selectHistory(item) },
-                                    ),
-                            ) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.search_history),
+                                style = MiuixTheme.textStyles.title4,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (state.history.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(Res.string.clear_history),
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable(
+                                            interactionSource = null,
+                                            indication = null,
+                                            onClick = viewModel::clearHistory,
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                        if (state.history.isEmpty()) {
+                            Text(
+                                text = "搜过的关键词会留在这里，最多 20 条",
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
+                            )
+                        } else {
+                            state.history.take(20).forEach { item ->
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(interactionSource = null, indication = null) { onSearchHistory(item) }
+                                        .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(item, style = MiuixTheme.textStyles.body1)
-                                    AnimatedVisibility(
-                                        visible = selected,
-                                        enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
-                                        exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut(),
-                                    ) {
-                                        Icon(
-                                            imageVector = MiuixIcons.Close,
-                                            contentDescription = null,
-                                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                            modifier = Modifier
-                                                .clickable(
-                                                    interactionSource = null,
-                                                    indication = null,
-                                                    onClick = { viewModel.removeHistory(item) },
-                                                )
-                                                .padding(start = 8.dp)
-                                                .size(13.dp),
-                                        )
-                                    }
+                                    Text(
+                                        text = item,
+                                        style = MiuixTheme.textStyles.body1,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Icon(
+                                        imageVector = MiuixIcons.Close,
+                                        contentDescription = null,
+                                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .clickable(
+                                                interactionSource = null,
+                                                indication = null,
+                                                onClick = { viewModel.removeHistory(item) },
+                                            )
+                                            .padding(6.dp)
+                                            .size(14.dp),
+                                    )
                                 }
                             }
                         }
@@ -507,6 +526,22 @@ private fun SearchResultsList(
             item(key = "loadmore") { LoadingBox() }
         }
     }
+}
+
+/** 来源浮层里的一行：选中项用主色加粗，其余常规色。 */
+@Composable
+private fun SourceMenuItem(label: String, active: Boolean, onClick: () -> Unit) {
+    Text(
+        text = label,
+        style = MiuixTheme.textStyles.body2,
+        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+        color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+        maxLines = 1,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+    )
 }
 
 @Composable
