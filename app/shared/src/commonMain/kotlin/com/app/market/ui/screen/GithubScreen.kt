@@ -47,6 +47,11 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.PullToRefresh
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -90,14 +95,28 @@ fun SoftwareTab(
                         .clickable(interactionSource = null, indication = null) { githubViewModel.check() }
                         .padding(horizontal = 12.dp),
                 )
-                else -> Text(
-                    text = if (forkState.loading) "检查中…" else "刷新",
-                    fontWeight = FontWeight.Bold,
-                    color = MiuixTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .clickable(interactionSource = null, indication = null) { forkViewModel.refresh() }
-                        .padding(horizontal = 12.dp),
-                )
+                else -> {
+                    // 一个图标同时刷新「GitHub 软件更新」和「Fork 跟进」，替代原来两个页签各自的文字按钮
+                    val busy = githubState.loading || forkState.loading
+                    IconButton(
+                        onClick = {
+                            if (!busy) {
+                                githubViewModel.check()
+                                forkViewModel.refresh()
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Refresh,
+                            contentDescription = "刷新 GitHub 软件更新与 Fork 跟进",
+                            tint = if (busy) {
+                                MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            } else {
+                                MiuixTheme.colorScheme.primary
+                            },
+                        )
+                    }
+                }
             }
         },
     ) { topPadding, backdropModifier, scrollBehavior ->
@@ -116,8 +135,23 @@ fun SoftwareTab(
                         onOpenDetail = onOpenDetail,
                         embedded = true,
                     )
-                    1 -> GithubUpdatesPane(githubViewModel, bottomPadding, scrollBehavior)
-                    else -> GithubForkPane(forkViewModel, bottomPadding, scrollBehavior)
+                    1 -> PullToRefresh(
+                        isRefreshing = githubState.loading,
+                        onRefresh = {
+                            githubViewModel.check()
+                            forkViewModel.refresh()
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        GithubUpdatesPane(githubViewModel, bottomPadding, scrollBehavior)
+                    }
+                    else -> PullToRefresh(
+                        isRefreshing = forkState.loading,
+                        onRefresh = { forkViewModel.refresh() },
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        GithubForkPane(forkViewModel, bottomPadding, scrollBehavior)
+                    }
                 }
             }
         }

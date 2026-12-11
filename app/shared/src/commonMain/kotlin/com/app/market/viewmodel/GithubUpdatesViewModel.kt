@@ -112,16 +112,56 @@ class GithubUpdatesViewModel(
         if (_uiState.value.loading) return
         checkJob?.cancel()
         checkJob = viewModelScope.launch {
+            val previous = _uiState.value.items
             _uiState.update { it.copy(loading = true, message = null) }
             val versions = runCatching {
                 installed.installed().associate { it.packageName to it.versionName }
             }.getOrDefault(emptyMap())
-            val items = runCatching { repo.checkAll() }.getOrElse { emptyList() }
-                .map { item -> item.copy(installedVersion = versions[item.app.packageName].orEmpty()) }
-            _uiState.value = GithubUiState(loading = false, items = items, checked = true)
+            val fresh = runCatching { repo.checkAll() }.getOrNull()
+            if (fresh == null) {
+                // 整轮检测失败（网络/限流）时不动列表：上一次的结果继续留在页面上，
+                // 只把失败原因挂出来，避免用户一刷新就白屏。
+                _uiState.update {
+                    it.copy(loading = false, message = "检测失败，已保留上次结果")
+                }
+                return@launch
+            }
+            val items = fresh.map { item ->
+                val withVersion = item.copy(installedVersion = versions[item.app.packageName].orEmpty())
+                val old = previous.firstOrNull { it.app.key == item.app.key }
+                // 单个仓库这次查不到（限流、404、超时）时沿用上次拿到的版本信息，
+                // 只标记这条检查失败，记录不丢。
+                if (withVersion.tag.isEmpty() && withVersion.error != null && old != null && old.hasRelease) {
+                    old.copy(installedVersion = withVersion.installedVersion, error = withVersion.error)
+                } else {
+                    withVersion
+                }
+            }
+            _uiState.value = GithubUiState(
+                loading = false,
+                items = items.sortedForDisplay(),
+                checked = true,
+            )
             repo.markChecked()
         }
     }
+
+    /**
+     * 列表顺序：可更新 → 已最新 → 无 Release → 检查失败；同类按 Release 发布时间倒序，
+     * 再按名称兜底，保证每次刷新顺序稳定。
+     */
+    private fun List<GithubUpdate>.sortedForDisplay(): List<GithubUpdate> = sortedWith(
+        compareBy<GithubUpdate> { update ->
+            when {
+                update.hasUpdate -> 0
+                update.upToDate -> 1
+                update.error != null -> 3
+                else -> 2
+            }
+        }
+            .thenByDescending { it.publishedAt }
+            .thenBy { it.app.label.ifBlank { it.app.repo }.lowercase() }
+    )
 
     /** [raw] 支持 "owner/repo" 或整条仓库链接。 */
     fun add(raw: String, packageName: String, label: String) {

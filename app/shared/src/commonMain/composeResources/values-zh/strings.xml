@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">应用商店</string>
+    <string name="app_name">自家小店</string>
 
     <!-- Navigation -->
     <string name="nav_updates">更新</string>

@@ -53,12 +53,16 @@ data class GithubUpdate(
     /** 这个版本被用户忽略过。 */
     val ignored: Boolean get() = tag.isNotEmpty() && tag == app.ignoredTag
 
-    /** 有新版可用：已装版本低于 Release tag。 */
-    val hasUpdate: Boolean get() = hasRelease && installedVersion.isNotBlank() &&
-        compareVersion(tag, installedVersion) > 0
+    /** 这个 Release 比已装版本新（不看忽略记录，用于列表分类与排序）。 */
+    val newerThanInstalled: Boolean
+        get() = hasRelease && installedVersion.isNotBlank() &&
+            compareVersion(tag, installedVersion) > 0
 
-    /** 已是最新：装的就是这个版本或更高。 */
-    val upToDate: Boolean get() = hasRelease && installedVersion.isNotBlank() && !hasUpdate
+    /** 有新版可用：比已装版本新，且这个 tag 没被用户忽略。 */
+    val hasUpdate: Boolean get() = newerThanInstalled && !ignored
+
+    /** 已是最新：装的就是这个版本或更高（忽略某个版本后仍按版本号算最新）。 */
+    val upToDate: Boolean get() = hasRelease && installedVersion.isNotBlank() && !newerThanInstalled
 }
 
 /** 一个 fork 与其上游的对比结果。status: ahead(落后上游) / behind(领先上游) / identical / diverged。 */

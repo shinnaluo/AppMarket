@@ -179,7 +179,11 @@ class GithubForkViewModel(
             _uiState.update { it.copy(loading = true, error = null) }
             repo.forks()
                 .onSuccess { forks ->
-                    _uiState.value = GithubForkUiState(loading = false, forks = forks, checked = true)
+                    _uiState.value = GithubForkUiState(
+                        loading = false,
+                        forks = forks.sortedForDisplay(),
+                        checked = true,
+                    )
                 }
                 .onFailure { error ->
                     _uiState.value = GithubForkUiState(
@@ -195,4 +199,20 @@ class GithubForkViewModel(
     fun openUrl(url: String) {
         uiPlatform.openUrl(url)
     }
+
+    /**
+     * 列表顺序：可快进（落后上游）→ 已一致 → 检查失败；可快进的按落后提交数倒序，
+     * 同数量按仓库名兜底，保证每次刷新的顺序固定。
+     */
+    private fun List<GithubFork>.sortedForDisplay(): List<GithubFork> = sortedWith(
+        compareBy<GithubFork> { fork ->
+            when {
+                fork.error != null -> 2
+                fork.canFastForward -> 0
+                else -> 1
+            }
+        }
+            .thenByDescending { it.behindBy }
+            .thenBy { "${it.owner}/${it.repo}".lowercase() }
+    )
 }

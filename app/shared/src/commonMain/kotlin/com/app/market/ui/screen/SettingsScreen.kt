@@ -1,9 +1,12 @@
 package com.app.market.ui.screen
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
@@ -362,45 +365,39 @@ fun SettingsTab(
                     ) {
                         Text(text = "配置备份", style = MiuixTheme.textStyles.body1)
                         Text(
-                            text = "导出跟踪清单和设置到「下载/AppMarket」，格式与 G-Update 备份互通；" +
-                                "导入时取该目录里最新的一份 appmarket-backup-*.json。",
+                            text = "导出跟踪清单和设置到「下载/AppMarket」，格式与 G-Update 备份互通。",
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text(
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BackupAction(
                                 text = "导出配置",
-                                fontWeight = FontWeight.Bold,
-                                color = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .clickable { backupViewModel.export(includeToken = false) }
-                                    .padding(vertical = 6.dp),
+                                modifier = Modifier.weight(1f),
+                                onClick = { backupViewModel.export(includeToken = false) },
                             )
-                            Text(
+                            BackupAction(
                                 text = "导出（含令牌）",
-                                fontWeight = FontWeight.Bold,
-                                color = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .clickable { backupViewModel.export(includeToken = true) }
-                                    .padding(vertical = 6.dp),
-                            )
-                            Text(
-                                text = "导入（选文件）",
-                                fontWeight = FontWeight.Bold,
-                                color = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .clickable { pickBackup() }
-                                    .padding(vertical = 6.dp),
-                            )
-                            Text(
-                                text = "导入最近备份",
-                                fontWeight = FontWeight.Bold,
-                                color = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .clickable { backupViewModel.importLatest() }
-                                    .padding(vertical = 6.dp),
+                                modifier = Modifier.weight(1f),
+                                onClick = { backupViewModel.export(includeToken = true) },
                             )
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BackupAction(
+                                text = "导入（选文件）",
+                                modifier = Modifier.weight(1f),
+                                onClick = { pickBackup() },
+                            )
+                            BackupAction(
+                                text = "导入最近备份",
+                                modifier = Modifier.weight(1f),
+                                onClick = { backupViewModel.importLatest() },
+                            )
+                        }
+                        Text(
+                            text = "导入最近备份会取「下载/AppMarket」里最新的一份 appmarket-backup-*.json。",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
                         val hint = when {
                             backupState.busy -> "处理中…"
                             backupState.message != null -> backupState.message
@@ -657,4 +654,28 @@ private fun GithubSearchSourcePreference(viewModel: com.app.market.viewmodel.Git
         checked = enabled,
         onCheckedChange = viewModel::setGithubSearchEnabled,
     )
+}
+
+/** 备份区块的两列按钮：等宽居中，长文案不会像以前那样被挤成竖排。 */
+@Composable
+private fun BackupAction(
+    text: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .background(MiuixTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
+            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.footnote1,
+            fontWeight = FontWeight.Bold,
+            color = MiuixTheme.colorScheme.primary,
+            maxLines = 1,
+        )
+    }
 }
