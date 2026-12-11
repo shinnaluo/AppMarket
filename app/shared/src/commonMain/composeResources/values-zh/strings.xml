@@ -364,6 +364,7 @@
     <string name="fork_err_timeout">请求超时</string>
     <string name="fork_err_network">网络不可达</string>
     <string name="fork_err_other">对比失败</string>
+    <string name="fork_err_network_line">网络不可达：%1$s（检查网络或代理后点「重试」）</string>
     <string name="fork_err_line">%1$s：%2$s</string>
     <string name="dl_update_short">更新</string>
     <string name="dl_install_full">下载并安装</string>

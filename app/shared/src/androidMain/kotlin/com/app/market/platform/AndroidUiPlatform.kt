@@ -85,14 +85,19 @@ class AndroidUiPlatform(
 
 
     override fun showCheckProgress(title: String, text: String, done: Int, total: Int) {
+        // 检测一开始就把进程提到前台：用户随时可能切出去或锁屏，
+        // 普通后台进程会被系统限网，DNS 一失败整页都是「网络不可达」
+        if (done <= 0) CheckForegroundService.start(context, title, text)
         runCatching { CheckProgressNotifier.progress(context, title, text, done, total) }
     }
 
     override fun showCheckResult(title: String, text: String, autoHideSeconds: Int) {
+        CheckForegroundService.stop(context)
         runCatching { CheckProgressNotifier.result(context, title, text, autoHideSeconds) }
     }
 
     override fun clearCheckProgress() {
+        CheckForegroundService.stop(context)
         runCatching { CheckProgressNotifier.cancel(context) }
     }
 

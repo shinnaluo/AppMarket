@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
@@ -105,8 +106,37 @@ internal class GithubForkRepositoryImpl(
                     onProgress(finished, total)
                     result
                 }
+            }.awaitAll().let { retryNetworkFailures(heads, it) }
+        }
+    }
+
+    /**
+     * 网络类失败（DNS 抖动、切网瞬间、单条超时）再补跑一轮。
+     *
+     * 只要还有别的仓库成功了，说明网是通的，失败的那几条八成是撞上了解析/连接的瞬时问题；
+     * 全部失败就不补跑了——那是真没网，再等一轮只会让用户多盯几十秒。
+     */
+    private suspend fun retryNetworkFailures(
+        heads: List<ForkHead>,
+        first: List<GithubFork>,
+    ): List<GithubFork> {
+        val stale = first.withIndex().filter { it.value.looksLikeNetworkFailure() }
+        if (stale.isEmpty() || stale.size == first.size) return first
+        delay(1_200)
+        val fixed = first.toMutableList()
+        coroutineScope {
+            val semaphore = Semaphore(6)
+            stale.map { (index, _) ->
+                async(Dispatchers.Default) {
+                    val head = heads.getOrNull(index) ?: return@async
+                    val again = semaphore.withPermit {
+                        withTimeoutOrNull(15_000) { compare(head) }
+                    } ?: return@async
+                    if (again.error == null) fixed[index] = again
+                }
             }.awaitAll()
         }
+        return fixed
     }
 
     override suspend fun cachedForks(): List<GithubFork> = runCatching {
@@ -224,9 +254,37 @@ internal class GithubForkRepositoryImpl(
             parentRepo = head.parentName,
             branch = head.branch,
             parentBranch = head.parentBranch,
-            error = error.message?.take(120) ?: "对比失败",
+            error = describeFailure(error),
         )
     }
+
+    /**
+     * 把异常归成能看懂的一句话：DNS / 连不上 / 超时 / 其余原样。
+     *
+     * 判定用类名而不是 import：这些异常分别来自 JDK、OkHttp 和 Ktor 三套体系，
+     * 按名字走一遍 cause 链最省事，也不会因为某个实现模块没依赖到而编译不过。
+     */
+    private fun describeFailure(error: Throwable): String {
+        var cause: Throwable? = error
+        var depth = 0
+        while (cause != null && depth < 8) {
+            when (cause::class.simpleName) {
+                "UnknownHostException", "UnresolvedAddressException" ->
+                    return "解析不到 api.github.com"
+                "ConnectException", "ConnectTimeoutException", "NoRouteToHostException" ->
+                    return "连不上 api.github.com"
+                "SocketTimeoutException", "HttpRequestTimeoutException", "TimeoutCancellationException" ->
+                    return "请求超时"
+            }
+            cause = cause.cause
+            depth++
+        }
+        return error.message?.take(120)?.takeIf { it.isNotBlank() } ?: "对比失败"
+    }
+
+    /** 这批里有没有因为「根本没网」而失败的：有的话值得再跑一轮。 */
+    private fun GithubFork.looksLikeNetworkFailure(): Boolean =
+        error?.let { it.contains("解析不到") || it.contains("连不上") || it.contains("超时") } == true
 
     /**
      * 快进：和 G-Update 一样，把 fork 的分支指针直接挪到上游最新提交，
@@ -406,14 +464,26 @@ internal class GithubForkRepositoryImpl(
         return text
     }
 
-    private suspend fun getJson(url: String): JsonObject = runCatching {
-        json.parseToJsonElement(getBody(url)).jsonObject
-    }.getOrElse { error("响应解析失败：${it.message?.take(80)}") }
+    /**
+     * 取 JSON：网络错误和 HTTP 错误原样往上抛，只有「拿到响应但解析不了」才算解析失败。
+     *
+     * 之前把 getBody 一起套在 runCatching 里，DNS 抖动 / 404 都被改写成
+     * 「响应解析失败：…」，界面再叠一层「网络不可达」，用户看到的就是
+     * 「网络不可达：响应解析失败：Unable to resolve host …」这种两头不靠的话。
+     */
+    private suspend fun getJson(url: String): JsonObject {
+        val text = getBody(url)
+        return parseOrFail { json.parseToJsonElement(text).jsonObject }
+    }
 
     /** /user/repos 这类列表接口返回的是数组，不能按对象解析。 */
-    private suspend fun getJsonArray(url: String): JsonArray = runCatching {
-        json.parseToJsonElement(getBody(url)).jsonArray
-    }.getOrElse { error("响应解析失败：${it.message?.take(80)}") }
+    private suspend fun getJsonArray(url: String): JsonArray {
+        val text = getBody(url)
+        return parseOrFail { json.parseToJsonElement(text).jsonArray }
+    }
+
+    private inline fun <T> parseOrFail(block: () -> T): T =
+        runCatching(block).getOrElse { error("响应解析失败：${it.message?.take(80)}") }
 
     private fun JsonObject.optString(name: String): String =
         (this[name] as? JsonPrimitive)?.content.orEmpty()

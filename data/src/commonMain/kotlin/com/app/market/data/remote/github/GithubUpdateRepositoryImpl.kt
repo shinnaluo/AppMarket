@@ -665,7 +665,24 @@ internal class GithubUpdateRepositoryImpl(
         }
     }
 
-    private fun describe(error: Throwable): String = error.message?.take(120) ?: "检查失败"
+    /**
+     * 异常归成一句话：DNS / 连不上 / 超时 分别说，别把原始英文异常直接甩到卡片上。
+     * 按类名匹配而不是 import，JDK / OkHttp / Ktor 三套异常都能覆盖。
+     */
+    private fun describe(error: Throwable): String {
+        var cause: Throwable? = error
+        var depth = 0
+        while (cause != null && depth < 8) {
+            when (cause::class.simpleName) {
+                "UnknownHostException", "UnresolvedAddressException" -> return "解析不到 api.github.com"
+                "ConnectException", "ConnectTimeoutException", "NoRouteToHostException" -> return "连不上 api.github.com"
+                "SocketTimeoutException", "HttpRequestTimeoutException", "TimeoutCancellationException" -> return "请求超时"
+            }
+            cause = cause.cause
+            depth++
+        }
+        return error.message?.take(120)?.takeIf { it.isNotBlank() } ?: "检查失败"
+    }
 
     private suspend fun persist(list: List<GithubTrackedApp>) {
         _tracked.value = list

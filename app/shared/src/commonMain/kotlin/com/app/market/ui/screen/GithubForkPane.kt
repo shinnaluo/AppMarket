@@ -11,7 +11,7 @@ import com.app.market.resources.fork_empty_none
 import com.app.market.resources.fork_empty_pull
 import com.app.market.resources.fork_err_line
 import com.app.market.resources.fork_err_missing
-import com.app.market.resources.fork_err_network
+import com.app.market.resources.fork_err_network_line
 import com.app.market.resources.fork_err_other
 import com.app.market.resources.fork_err_rate_limit
 import com.app.market.resources.fork_err_timeout
@@ -377,11 +377,13 @@ private fun packStateLabel(code: String): String = when (code) {
 private fun forkErrorHeadline(raw: String): String {
     val text = raw.lowercase()
     val kind = when {
-        "403" in text || "rate limit" in text || "限额" in text -> stringResource(Res.string.fork_err_rate_limit)
+        "403" in text || "rate limit" in text || "限额" in text || "限流" in raw -> stringResource(Res.string.fork_err_rate_limit)
         "401" in text || "bad credentials" in text || "令牌" in text -> stringResource(Res.string.fork_err_token)
-        "404" in text || "not found" in text -> stringResource(Res.string.fork_err_missing)
-        "超时" in text || "timeout" in text -> stringResource(Res.string.fork_err_timeout)
-        "network" in text || "unable to resolve" in text || "connection" in text -> stringResource(Res.string.fork_err_network)
+        "404" in text || "not found" in text || "找不到" in raw -> stringResource(Res.string.fork_err_missing)
+        "超时" in raw || "timeout" in text -> stringResource(Res.string.fork_err_timeout)
+        "解析不到" in raw || "连不上" in raw ||
+            "network" in text || "unable to resolve" in text || "connection" in text ->
+            return stringResource(Res.string.fork_err_network_line, raw)
         else -> stringResource(Res.string.fork_err_other)
     }
     return stringResource(Res.string.fork_err_line, kind, raw)

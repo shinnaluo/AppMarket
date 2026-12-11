@@ -17,6 +17,8 @@ fun createAndroidHttpClient(): HttpClient = HttpClient(OkHttp) {
                     maxRequestsPerHost = 32
                 },
             )
+            // 息屏/切后台的一次 DNS 抖动不该把整轮检测打成红色：解析失败退避重试，成功结果短时缓存
+            dns(ResilientDns)
         }
     }
 }

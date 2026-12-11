@@ -21,7 +21,8 @@ import androidx.core.app.NotificationManagerCompat
  */
 object CheckProgressNotifier {
     private const val CHANNEL_ID = "github_check"
-    private const val NOTIFICATION_ID = 4231
+    /** 前台服务也用这一条通知，进度刷新直接覆盖它，不会多出第二条常驻通知。 */
+    const val NOTIFICATION_ID = 4231
     private const val SEGMENT = 100
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
@@ -133,6 +134,24 @@ object CheckProgressNotifier {
 
     fun cancel(context: Context) {
         runCatching { NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID) }
+    }
+
+    /**
+     * 前台服务启动时占位的通知。
+     *
+     * 切后台 / 息屏后系统会把普通后台进程的网络掐掉（DNS 直接解析失败），
+     * 把检测期间的进程提到前台才能稳定联网。这条通知和进度通知共用同一个 id，
+     * 进度刷新会原地覆盖它，用户看到的一条始终是检测进度。
+     */
+    fun foreground(context: Context, title: String, text: String): android.app.Notification {
+        ensureChannel(context)
+        return base(context)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setOngoing(true)
+            .setSilent(true)
+            .setProgress(0, 0, true)
+            .build()
     }
 
     private fun base(context: Context): NotificationCompat.Builder =

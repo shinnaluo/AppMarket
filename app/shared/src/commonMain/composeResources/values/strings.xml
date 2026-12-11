@@ -363,6 +363,7 @@
     <string name="fork_err_timeout">Request timed out</string>
     <string name="fork_err_network">Network unreachable</string>
     <string name="fork_err_other">Compare failed</string>
+    <string name="fork_err_network_line">Network unreachable: %1$s</string>
     <string name="fork_err_line">%1$s: %2$s</string>
     <string name="dl_update_short">Update</string>
     <string name="dl_install_full">Download &amp; install</string>
