@@ -533,4 +533,8 @@
     <string name="pref_language_title">Language</string>
     <string name="pref_language_summary">Takes effect right away, this app only</string>
     <string name="pref_language_system">Follow system</string>
+    <string name="pref_notify_progress_title">Check progress notification</string>
+    <string name="pref_notify_progress_summary">A pinned notification while scanning; turning it off still runs the scan</string>
+    <string name="pref_notify_result_title">Check result notification</string>
+    <string name="pref_notify_result_summary">Shows how many updates were found when the scan ends</string>
 </resources>

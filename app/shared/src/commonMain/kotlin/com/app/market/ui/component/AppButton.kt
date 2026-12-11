@@ -1,5 +1,6 @@
 package com.app.market.ui.component
 
+import com.app.market.ui.component.AppCorners
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -211,7 +212,7 @@ fun AppCompactButton(
         onClick = onClick,
         enabled = enabled,
         colors = colors,
-        cornerRadius = 100.dp,
+        cornerRadius = AppCorners.Pill,
         minHeight = minHeight,
         insideMargin = insideMargin,
         modifier = modifier,
@@ -330,7 +331,7 @@ private fun DownloadProgressButton(
         modifier = modifier
             .widthIn(min = ButtonDefaults.MinWidth)
             .heightIn(min = minHeight)
-            .squircleSurface(color = base, cornerRadius = 100.dp)
+            .squircleSurface(color = base, cornerRadius = AppCorners.Pill)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

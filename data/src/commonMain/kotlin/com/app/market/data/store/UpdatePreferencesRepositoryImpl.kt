@@ -70,6 +70,10 @@ internal class UpdatePreferencesRepositoryImpl(
     override val todaySource: StateFlow<AppSource> = _todaySource.asStateFlow()
     private val _updateSource = MutableStateFlow(AppSource.DefaultUpdateSource)
     override val updateSource: StateFlow<AppSource> = _updateSource.asStateFlow()
+    private val _notifyCheckProgress = MutableStateFlow(true)
+    override val notifyCheckProgress: StateFlow<Boolean> = _notifyCheckProgress.asStateFlow()
+    private val _notifyCheckResult = MutableStateFlow(true)
+    override val notifyCheckResult: StateFlow<Boolean> = _notifyCheckResult.asStateFlow()
     private val _appLanguage = MutableStateFlow("")
     override val appLanguage: StateFlow<String> = _appLanguage.asStateFlow()
     private val _permanentIgnores = MutableStateFlow<List<IgnoredUpdate>>(emptyList())
@@ -108,6 +112,12 @@ internal class UpdatePreferencesRepositoryImpl(
             observe("updateSource", preferences.observe(UpdatePreferenceKeys.UpdateSource)) {
                 _updateSource.value = AppSource.fromToken(it) ?: AppSource.DefaultUpdateSource
             },
+            observe("notifyCheckProgress", preferences.observe(UpdatePreferenceKeys.NotifyCheckProgress)) {
+                _notifyCheckProgress.value = it
+            },
+            observe("notifyCheckResult", preferences.observe(UpdatePreferenceKeys.NotifyCheckResult)) {
+                _notifyCheckResult.value = it
+            },
             observe("appLanguage", preferences.observe(UpdatePreferenceKeys.AppLanguage)) {
                 _appLanguage.value = it.orEmpty()
             },
@@ -140,6 +150,12 @@ internal class UpdatePreferencesRepositoryImpl(
         }
         return firstValue
     }
+
+    override suspend fun setNotifyCheckProgress(value: Boolean) =
+        preferences.put(UpdatePreferenceKeys.NotifyCheckProgress, value)
+
+    override suspend fun setNotifyCheckResult(value: Boolean) =
+        preferences.put(UpdatePreferenceKeys.NotifyCheckResult, value)
 
     override suspend fun setAppLanguage(tag: String) =
         preferences.put(UpdatePreferenceKeys.AppLanguage, tag)

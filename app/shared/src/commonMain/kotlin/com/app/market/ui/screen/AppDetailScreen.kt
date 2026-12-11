@@ -1,5 +1,6 @@
 package com.app.market.ui.screen
 
+import com.app.market.ui.component.AppCorners
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -628,7 +629,7 @@ private fun AppDetailContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
-                    cornerRadius = 16.dp,
+                    cornerRadius = AppCorners.Card,
                     insideMargin = PaddingValues(16.dp),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -680,7 +681,7 @@ private fun AppDetailContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp),
-                        cornerRadius = 16.dp,
+                        cornerRadius = AppCorners.Card,
                         insideMargin = PaddingValues(16.dp),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {

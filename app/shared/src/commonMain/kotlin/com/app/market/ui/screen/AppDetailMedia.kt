@@ -1,5 +1,6 @@
 package com.app.market.ui.screen
 
+import com.app.market.ui.component.AppCorners
 import com.app.market.resources.ignore_version
 import com.app.market.resources.update_history
 
@@ -223,7 +224,7 @@ internal fun DetailMoreMenu(
             onClick = { showMenu = true },
             holdDownState = showMenu,
             backgroundColor = MiuixTheme.colorScheme.secondaryVariant,
-            cornerRadius = 100.dp,
+            cornerRadius = AppCorners.Pill,
             minHeight = 32.dp,
             minWidth = 32.dp,
         ) {
@@ -338,7 +339,7 @@ internal fun DetailActionButton(
             } else {
                 ButtonDefaults.buttonColorsPrimary()
             },
-            cornerRadius = 100.dp,
+            cornerRadius = AppCorners.Pill,
             minHeight = minHeight,
             insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
             modifier = modifier,

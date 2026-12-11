@@ -19,7 +19,7 @@ import androidx.core.app.NotificationManagerCompat
  * 检测结束后同一个 id 换成结果（「检测完成 · N 个可更新」），仍然以超级岛呈现，
  * 几秒后自动收起；不再另发一条带「打开 / 关闭」按钮的卡片。
  */
-internal object CheckProgressNotifier {
+object CheckProgressNotifier {
     private const val CHANNEL_ID = "github_check"
     private const val NOTIFICATION_ID = 4231
     private const val SEGMENT = 100
@@ -37,6 +37,30 @@ internal object CheckProgressNotifier {
         liveUpdateEnabled = enabled
     }
 
+    /**
+     * 设置页的「检测进度通知」「检测结果通知」。
+     *
+     * 开关落在本地 SharedPreferences 里而不是内存字段：后台定时检测是另一个进程冷启动的，
+     * 那会儿读不到设置页的异步偏好，只能读这份同步镜像。关掉只是不发通知，检测本身照常跑。
+     */
+    private const val TOGGLE_PREFS = "github_check"
+    private const val KEY_NOTIFY_PROGRESS = "notify_progress"
+    private const val KEY_NOTIFY_RESULT = "notify_result"
+
+    fun setToggles(context: Context, progress: Boolean, result: Boolean) {
+        runCatching {
+            context.getSharedPreferences(TOGGLE_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_NOTIFY_PROGRESS, progress)
+                .putBoolean(KEY_NOTIFY_RESULT, result)
+                .apply()
+        }
+    }
+
+    private fun toggle(context: Context, key: String): Boolean = runCatching {
+        context.getSharedPreferences(TOGGLE_PREFS, Context.MODE_PRIVATE).getBoolean(key, true)
+    }.getOrDefault(true)
+
     /** 每开始/结束一轮就 +1：延迟收起时只撤自己那一轮，别把新一轮检测的通知撤掉。 */
     private var generation = 0
 
@@ -52,6 +76,7 @@ internal object CheckProgressNotifier {
     }
 
     fun progress(context: Context, title: String, text: String, done: Int, total: Int) {
+        if (!toggle(context, KEY_NOTIFY_PROGRESS)) return
         ensureChannel(context)
         generation++
         val builder = base(context)
@@ -81,6 +106,8 @@ internal object CheckProgressNotifier {
      * 用 ongoing + 主动 cancel，避免系统给结果卡加上「打开 / 关闭」两个按钮。
      */
     fun result(context: Context, title: String, text: String, autoHideSeconds: Int) {
+        // 进度通知关掉时，结果也别单独冒出来打扰
+        if (!toggle(context, KEY_NOTIFY_RESULT) || !toggle(context, KEY_NOTIFY_PROGRESS)) return
         ensureChannel(context)
         val builder = base(context)
             .setContentTitle(title)

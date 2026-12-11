@@ -25,6 +25,14 @@ interface UpdatePreferencesRepository {
         get() = MutableStateFlow(AppSource.defaultSearchOrder())
     val todaySource: StateFlow<AppSource>
     val updateSource: StateFlow<AppSource>
+    /** 是否发检测进度通知 / 检测结果通知。 */
+    val notifyCheckProgress: StateFlow<Boolean>
+        get() = MutableStateFlow(true)
+    val notifyCheckResult: StateFlow<Boolean>
+        get() = MutableStateFlow(true)
+    suspend fun setNotifyCheckProgress(value: Boolean) = Unit
+    suspend fun setNotifyCheckResult(value: Boolean) = Unit
+
     /** 界面语言标签（zh / en）；空串表示跟随系统。 */
     val appLanguage: StateFlow<String>
         get() = MutableStateFlow("")

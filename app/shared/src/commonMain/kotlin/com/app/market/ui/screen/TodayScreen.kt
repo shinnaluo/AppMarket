@@ -1,5 +1,6 @@
 package com.app.market.ui.screen
 
+import com.app.market.ui.component.AppCorners
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
@@ -292,7 +293,7 @@ private fun PendingUpdatesCard(
                     AppButton(
                         text = stringResource(Res.string.view),
                         onClick = onClick,
-                        cornerRadius = 100.dp,
+                        cornerRadius = AppCorners.Pill,
                         minHeight = 34.dp,
                         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                         colors = ButtonDefaults.buttonColorsPrimary(),

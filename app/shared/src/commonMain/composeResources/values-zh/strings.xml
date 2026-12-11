@@ -533,4 +533,8 @@
     <string name="pref_language_title">语言</string>
     <string name="pref_language_summary">切换后立即生效，只影响本应用</string>
     <string name="pref_language_system">跟随系统</string>
+    <string name="pref_notify_progress_title">检测进度通知</string>
+    <string name="pref_notify_progress_summary">检测时显示常驻进度；关掉只是不通知，检测照常进行</string>
+    <string name="pref_notify_result_title">检测结果通知</string>
+    <string name="pref_notify_result_summary">检测结束时提示发现几个可更新</string>
 </resources>

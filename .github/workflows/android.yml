@@ -33,6 +33,11 @@ jobs:
       - name: Decode Signing Key
         run: echo ${{ secrets.SIGNING_KEY }} | base64 -d > keystore.jks
 
+      # 桌面端单元测试：纯 Kotlin 逻辑（计数格式、语言阈值、错误码映射）不依赖 Android，
+      # 先跑一遍再打包，坏逻辑别进 APK。
+      - name: Desktop Unit Tests
+        run: ./gradlew :app:shared:desktopTest
+
       - name: Build Release APK
         run: |
           ./gradlew :app:android:assembleRelease

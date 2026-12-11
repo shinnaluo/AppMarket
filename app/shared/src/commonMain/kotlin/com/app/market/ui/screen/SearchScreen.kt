@@ -286,7 +286,7 @@ fun SearchTab(
                                             modifier = Modifier
                                                 .padding(top = 44.dp, end = 4.dp)
                                                 .widthIn(min = 116.dp)
-                                                .clip(AppShapes.Popup)
+                                                .clip(AppShapes.Card)
                                                 .background(MiuixTheme.colorScheme.surface)
                                                 .padding(vertical = 4.dp),
                                         ) {

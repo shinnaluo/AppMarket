@@ -18,21 +18,32 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 全局圆角档位。以前每个页面各写一个 14dp / 50 的魔法值，
- * 卡片、浮层、胶囊现在都从这里取，改一处全站一致。
+ * 圆角只有三档：卡片 16 / 小标签 8 / 胶囊 100。
+ *
+ * 以前每个页面各写 22dp、14dp、12dp、5dp 的魔法值，同一类元素在不同页面圆角不一样；
+ * 现在组件的 `cornerRadius: Dp` 参数取 [AppCorners]，`Shape` 参数取 [AppShapes]，
+ * 需要新档位先在这里加，不要在调用处写数字。
  */
-object AppShapes {
-    /** 普通卡片 */
-    val Card = RoundedCornerShape(16.dp)
+object AppCorners {
+    /** 卡片、浮层、输入框 */
+    val Card = 16.dp
 
-    /** 浮层、弹层 */
-    val Popup = RoundedCornerShape(14.dp)
+    /** 小标签、缩略图角标、内嵌小块 */
+    val Tag = 8.dp
+
+    /** 胶囊：按钮、筛选芯片、来源选择 */
+    val Pill = 100.dp
+}
+
+object AppShapes {
+    /** 普通卡片、浮层、弹层 */
+    val Card = RoundedCornerShape(AppCorners.Card)
 
     /** 小提示条、内嵌小块 */
-    val Small = RoundedCornerShape(12.dp)
+    val Small = RoundedCornerShape(AppCorners.Tag)
 
     /** 胶囊：筛选芯片、来源选择 */
-    val Pill = RoundedCornerShape(50)
+    val Pill = RoundedCornerShape(AppCorners.Pill)
 }
 
 /**
@@ -106,7 +117,7 @@ fun PrimaryPillButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        cornerRadius = 100.dp,
+        cornerRadius = AppCorners.Pill,
         minWidth = 0.dp,
         minHeight = 28.dp,
         insideMargin = PaddingValues(horizontal = 12.dp, vertical = 4.dp),

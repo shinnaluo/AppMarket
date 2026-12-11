@@ -22,6 +22,12 @@ object UpdatePreferenceKeys {
     val OnceIgnores = StringPreferenceKey(NS, "once_ignores")
     val CachedUpdates = StringPreferenceKey(NS, "cached_updates")
 
+    /** 检测过程中是否发常驻进度通知。 */
+    val NotifyCheckProgress = BooleanPreferenceKey(NS, "notify_check_progress", true)
+
+    /** 检测结束后是否发结果通知。 */
+    val NotifyCheckResult = BooleanPreferenceKey(NS, "notify_check_result", true)
+
     /** 界面语言 BCP-47 标签；空串表示跟随系统。 */
     val AppLanguage = StringPreferenceKey(NS, "app_language")
 }

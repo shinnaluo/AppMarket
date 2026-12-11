@@ -22,6 +22,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.domain.repository.UpdatePreferencesRepository
+import com.app.market.platform.CheckProgressNotifier
 import com.app.market.platform.AndroidPermissionCoordinator
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.core.component.KoinComponent
@@ -77,6 +78,12 @@ class MainActivity : ComponentActivity(), KoinComponent {
             val downloadsRequest by externalDownloadsRequest.collectAsState()
             val preferencesReady by updatePreferences.initialized.collectAsState()
             val appLanguage by updatePreferences.appLanguage.collectAsState()
+            val notifyProgress by updatePreferences.notifyCheckProgress.collectAsState()
+            val notifyResult by updatePreferences.notifyCheckResult.collectAsState()
+            // 通知开关同步给通知器；后台任务起来时也按这里上一次的值
+            LaunchedEffect(notifyProgress, notifyResult) {
+                CheckProgressNotifier.setToggles(applicationContext, notifyProgress, notifyResult)
+            }
             // 语言偏好变了就重建界面（attachBaseContext 会重跑，套上新的 Locale）
             LaunchedEffect(appLanguage, preferencesReady) {
                 if (preferencesReady && AppLocaleState.update(applicationContext, appLanguage)) {

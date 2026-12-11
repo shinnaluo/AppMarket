@@ -33,6 +33,10 @@ import com.app.market.resources.pref_download_accel_title
 import com.app.market.resources.pref_language_title
 import com.app.market.resources.pref_language_summary
 import com.app.market.resources.pref_language_system
+import com.app.market.resources.pref_notify_progress_title
+import com.app.market.resources.pref_notify_progress_summary
+import com.app.market.resources.pref_notify_result_title
+import com.app.market.resources.pref_notify_result_summary
 import com.app.market.resources.pref_github_quota_hint
 import com.app.market.resources.pref_github_quota_summary
 import com.app.market.resources.pref_github_quota_title
@@ -379,7 +383,7 @@ fun SettingsTab(
             }
             item { SectionTitle(text = "GitHub") }
             item {
-                GithubCheckSettingsCard(githubUpdatesViewModel)
+                GithubCheckSettingsCard(githubUpdatesViewModel, updatesViewModel)
             }
             item {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -702,8 +706,13 @@ private fun CrashLogPreference() {
 
 /** GitHub 相关的全部检查 / 下载 / 刷新设置，原来散在 GitHub 页和设置页两处，这里统一放一处。 */
 @Composable
-private fun GithubCheckSettingsCard(viewModel: com.app.market.viewmodel.GithubUpdatesViewModel) {
+private fun GithubCheckSettingsCard(
+    viewModel: com.app.market.viewmodel.GithubUpdatesViewModel,
+    updatesViewModel: com.app.market.viewmodel.UpdatesViewModel,
+) {
     val autoRefresh by viewModel.autoRefreshOnOpen.collectAsStateWithLifecycle()
+    val notifyProgress by updatesViewModel.notifyCheckProgress.collectAsStateWithLifecycle()
+    val notifyResult by updatesViewModel.notifyCheckResult.collectAsStateWithLifecycle()
     val searchEnabled by viewModel.githubSearchEnabled.collectAsStateWithLifecycle()
     val wifiOnly by viewModel.wifiOnly.collectAsStateWithLifecycle()
     val mirror by viewModel.mirrorPrefix.collectAsStateWithLifecycle()
@@ -713,6 +722,18 @@ private fun GithubCheckSettingsCard(viewModel: com.app.market.viewmodel.GithubUp
     val hours = listOf(0, 6, 12, 24)
 
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        SwitchPreference(
+            title = stringResource(Res.string.pref_notify_progress_title),
+            summary = stringResource(Res.string.pref_notify_progress_summary),
+            checked = notifyProgress,
+            onCheckedChange = updatesViewModel::setNotifyCheckProgress,
+        )
+        SwitchPreference(
+            title = stringResource(Res.string.pref_notify_result_title),
+            summary = stringResource(Res.string.pref_notify_result_summary),
+            checked = notifyResult,
+            onCheckedChange = updatesViewModel::setNotifyCheckResult,
+        )
         SwitchPreference(
             title = stringResource(Res.string.pref_auto_refresh_title),
             summary = stringResource(Res.string.pref_auto_refresh_summary),

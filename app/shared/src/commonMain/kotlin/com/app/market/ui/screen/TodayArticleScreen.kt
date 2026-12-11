@@ -1,5 +1,6 @@
 package com.app.market.ui.screen
 
+import com.app.market.ui.component.AppCorners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -677,7 +678,7 @@ private fun ArticleInstallButton(
         text = installActionText(),
         onClick = onClick,
         colors = colors,
-        cornerRadius = 100.dp,
+        cornerRadius = AppCorners.Pill,
         minWidth = 0.dp,
         minHeight = 0.dp,
         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),

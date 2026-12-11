@@ -589,7 +589,7 @@ private fun SegmentedStatRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MiuixTheme.colorScheme.surfaceContainer, AppShapes.Popup)
+            .background(MiuixTheme.colorScheme.surfaceContainer, AppShapes.Card)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {

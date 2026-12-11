@@ -221,7 +221,7 @@ internal fun GithubUpdateDetail(
                                 .padding(top = 6.dp)
                                 .background(
                                     if (item.hasRelease) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer,
-                                    AppShapes.Popup,
+                                    AppShapes.Card,
                                 )
                                 .clickable(enabled = item.hasRelease) { onDownload() }
                                 .padding(vertical = 10.dp),

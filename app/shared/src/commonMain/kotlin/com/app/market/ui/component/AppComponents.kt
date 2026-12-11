@@ -1,5 +1,6 @@
 package com.app.market.ui.component
 
+import com.app.market.ui.component.AppCorners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -198,7 +199,7 @@ fun RelatedAppsCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 16.dp,
+        cornerRadius = AppCorners.Card,
         colors = colors,
         insideMargin = PaddingValues(0.dp),
     ) {
@@ -467,7 +468,7 @@ private fun SearchTag(text: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .squircleSurface(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.15f),
-                cornerRadius = 5.dp,
+                cornerRadius = AppCorners.Tag,
             )
             .padding(horizontal = 5.dp, vertical = 1.dp),
     )

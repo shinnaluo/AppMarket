@@ -1,5 +1,6 @@
 package com.app.market.ui.screen
 
+import com.app.market.ui.component.AppCorners
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -336,7 +337,7 @@ internal fun VideoPreviewCard(
             .graphicsLayer { alpha = if (hidden) 0f else 1f }
             .squircleSurface(
                 color = MiuixTheme.colorScheme.surfaceContainer,
-                cornerRadius = 16.dp,
+                cornerRadius = AppCorners.Card,
             )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -352,7 +353,7 @@ internal fun VideoPreviewCard(
                 .size(44.dp)
                 .squircleBackground(
                     color = Color.Black.copy(alpha = 0.35f),
-                    cornerRadius = 22.dp,
+                    cornerRadius = AppCorners.Tag,
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -524,7 +525,7 @@ internal fun PromotionDetails(
                         onClick = onOpenOffer,
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp),
                         colors = ButtonDefaults.buttonColorsPrimary(),
-                        cornerRadius = 100.dp,
+                        cornerRadius = AppCorners.Pill,
                     )
                 }
             }

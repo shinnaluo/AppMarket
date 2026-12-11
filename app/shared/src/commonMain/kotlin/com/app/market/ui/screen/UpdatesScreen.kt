@@ -1,5 +1,6 @@
 package com.app.market.ui.screen
 
+import com.app.market.ui.component.AppCorners
 import com.app.market.resources.chip_all_count
 import com.app.market.resources.chip_downloading_count
 import com.app.market.resources.chip_system_count
@@ -319,7 +320,7 @@ private fun UpdatesCardList(
                     AppButton(
                         text = stringResource(Res.string.update_all),
                         onClick = { viewModel.downloadAll(updates) },
-                        cornerRadius = 100.dp,
+                        cornerRadius = AppCorners.Pill,
                         minHeight = 34.dp,
                         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                         colors = ButtonDefaults.buttonColorsPrimary(),
@@ -708,7 +709,7 @@ private fun AppListPermissionRequiredState(
             text = stringResource(Res.string.go_to_settings),
             onClick = { uiPlatform.openAppSettings() },
             modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 100.dp,
+            cornerRadius = AppCorners.Pill,
             colors = ButtonDefaults.buttonColorsPrimary(),
         )
     }
