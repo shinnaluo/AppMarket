@@ -150,27 +150,6 @@ class AndroidUiPlatform(
         }
     }
 
-    override fun systemDownload(url: String, fileName: String, headers: Map<String, String>): Boolean {
-        if (url.isBlank()) return false
-        return runCatching {
-            val manager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE)
-                as? android.app.DownloadManager ?: return false
-            val safeName = fileName.ifBlank { "download.apk" }.replace("/", "_")
-            val request = android.app.DownloadManager.Request(android.net.Uri.parse(url))
-                .setTitle(safeName)
-                .setDescription("AppMarket 下载")
-                .setNotificationVisibility(
-                    android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED,
-                )
-                .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "AppMarket/$safeName")
-                .setAllowedOverMetered(true)
-                .setAllowedOverRoaming(false)
-            headers.forEach { (key, value) -> request.addRequestHeader(key, value) }
-            manager.enqueue(request)
-            true
-        }.getOrDefault(false)
-    }
-
     override fun copyToClipboard(text: String) {
         val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
             as? android.content.ClipboardManager ?: return

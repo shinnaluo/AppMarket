@@ -70,6 +70,8 @@ internal class UpdatePreferencesRepositoryImpl(
     override val todaySource: StateFlow<AppSource> = _todaySource.asStateFlow()
     private val _updateSource = MutableStateFlow(AppSource.DefaultUpdateSource)
     override val updateSource: StateFlow<AppSource> = _updateSource.asStateFlow()
+    private val _appLanguage = MutableStateFlow("")
+    override val appLanguage: StateFlow<String> = _appLanguage.asStateFlow()
     private val _permanentIgnores = MutableStateFlow<List<IgnoredUpdate>>(emptyList())
     override val permanentIgnores: StateFlow<List<IgnoredUpdate>> = _permanentIgnores.asStateFlow()
     private val _onceIgnores = MutableStateFlow<List<IgnoredUpdate>>(emptyList())
@@ -106,6 +108,9 @@ internal class UpdatePreferencesRepositoryImpl(
             observe("updateSource", preferences.observe(UpdatePreferenceKeys.UpdateSource)) {
                 _updateSource.value = AppSource.fromToken(it) ?: AppSource.DefaultUpdateSource
             },
+            observe("appLanguage", preferences.observe(UpdatePreferenceKeys.AppLanguage)) {
+                _appLanguage.value = it.orEmpty()
+            },
             observe("permanentIgnores", preferences.observe(UpdatePreferenceKeys.PermanentIgnores)) {
                 _permanentIgnores.value = parseIgnored(it)
             },
@@ -135,6 +140,9 @@ internal class UpdatePreferencesRepositoryImpl(
         }
         return firstValue
     }
+
+    override suspend fun setAppLanguage(tag: String) =
+        preferences.put(UpdatePreferenceKeys.AppLanguage, tag)
 
     override suspend fun setShowSystemUpdates(value: Boolean) =
         preferences.put(UpdatePreferenceKeys.ShowSystemUpdates, value)

@@ -46,7 +46,6 @@ import com.app.market.resources.github_queued_count
 import com.app.market.resources.github_release_no_apk
 import com.app.market.resources.github_repo_already_tracked
 import com.app.market.resources.github_repo_format_hint
-import com.app.market.resources.handed_to_system_downloader
 import com.app.market.resources.link_copied
 import com.app.market.resources.unknown_error
 
@@ -450,46 +449,11 @@ class GithubUpdatesViewModel(
             }
             return
         }
-        val token = repo.token.value
-        // 有令牌且拿得到资产 id 时走 API 直连，私有仓库也能下；否则用浏览器地址。
-        val useApi = token.isNotBlank() && picked.id > 0
-        val rawUrl = if (useApi) {
-            "https://api.github.com/repos/${item.app.owner}/${item.app.repo}/releases/assets/${picked.id}"
-        } else {
-            picked.url
-        }
-        val headers = if (useApi) {
-            mapOf(
-                "Accept" to "application/octet-stream",
-                "Authorization" to "Bearer $token",
-                "X-GitHub-Api-Version" to "2022-11-28",
-            )
-        } else {
-            emptyMap()
-        }
-        // 优先交给系统下载管理器：退出应用/被冻结也不会中断，完成通知点一下即安装。
-        val finalUrl = com.app.market.domain.model.github.GithubMirror.route(rawUrl, if (useApi) "" else repo.mirrorPrefix.value)
-        val fileName = picked.name.ifBlank { "${item.app.repo}-${item.tag}.apk" }
-        if (uiPlatform.systemDownload(finalUrl, fileName, headers)) {
-            viewModelScope.launch { uiPlatform.showToast(getString(Res.string.handed_to_system_downloader)) }
-            return
-        }
-        downloads.start(
-            DownloadMeta(
-                appId = 0L,
-                packageName = item.app.packageName,
-                displayName = item.app.label,
-                versionName = item.tag,
-                versionCode = 0L,
-                url = com.app.market.domain.model.github.GithubMirror.route(rawUrl, if (useApi) "" else repo.mirrorPrefix.value),
-                size = picked.size,
-                changeLog = item.notes,
-                requestHeaders = headers,
-            ),
-        )
+        // 单条和批量统一走应用内队列：通知、进度、失败重试、安装弹窗只有一套规则。
+        enqueue(item, picked)
     }
 
-    /** 直接排进应用内下载队列（批量更新用，不走系统下载管理器）。 */
+    /** 排进应用内下载队列：单条下载和批量更新都走这里。 */
     private fun enqueue(item: GithubUpdate, picked: com.app.market.domain.model.github.GithubAsset) {
         val token = repo.token.value
         val useApi = token.isNotBlank() && picked.id > 0

@@ -1,5 +1,6 @@
 package com.app.market
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -12,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,6 +47,11 @@ class MainActivity : ComponentActivity(), KoinComponent {
             permissions.dispatchNotificationsResult()
         }
 
+    /** 先把用户选的语言套进资源配置，之后的资源和 Compose 文案都按它解析。 */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleState.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -69,6 +76,13 @@ class MainActivity : ComponentActivity(), KoinComponent {
             val searchKeyword by externalSearchKeyword.collectAsState()
             val downloadsRequest by externalDownloadsRequest.collectAsState()
             val preferencesReady by updatePreferences.initialized.collectAsState()
+            val appLanguage by updatePreferences.appLanguage.collectAsState()
+            // 语言偏好变了就重建界面（attachBaseContext 会重跑，套上新的 Locale）
+            LaunchedEffect(appLanguage, preferencesReady) {
+                if (preferencesReady && AppLocaleState.update(applicationContext, appLanguage)) {
+                    recreate()
+                }
+            }
             val themePreferencesReady by themePreferences.initialized.collectAsState()
             if (preferencesReady && themePreferencesReady) {
                 App(

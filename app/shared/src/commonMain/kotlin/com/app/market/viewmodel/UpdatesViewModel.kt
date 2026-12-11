@@ -76,6 +76,8 @@ class UpdatesViewModel(
     val downloadStates: StateFlow<Map<String, DownloadState>> = downloads.states
 
     // Separate flow (not in [uiState]) so the pager can read the seeded value synchronously.
+    /** 界面语言：zh / en，空串跟随系统。 */
+    val appLanguage: StateFlow<String> = prefs.appLanguage
     val homePage: StateFlow<HomePage> = prefs.homePage
     val searchSources: StateFlow<Set<AppSource>> = prefs.searchSources
     val searchSourceOrder: StateFlow<List<AppSource>> = prefs.searchSourceOrder
@@ -181,6 +183,8 @@ class UpdatesViewModel(
     fun setShowPromotions(value: Boolean) = persist { prefs.setShowPromotions(value) }
     fun setStripAppNameSubtitle(value: Boolean) = persist { prefs.setStripAppNameSubtitle(value) }
     fun setHomePage(value: HomePage) = persist { prefs.setHomePage(value) }
+
+    fun setAppLanguage(tag: String) = persist { prefs.setAppLanguage(tag) }
     fun setSearchSource(value: AppSource) = persist { prefs.setSearchSources(setOf(value)) }
 
     /** 拖动排序：把 [from] 项挪到 [to] 位置，顺序同时是搜索框右侧来源选择器的顺序。 */

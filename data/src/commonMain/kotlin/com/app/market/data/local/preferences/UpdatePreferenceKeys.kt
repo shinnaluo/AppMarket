@@ -21,4 +21,7 @@ object UpdatePreferenceKeys {
     val PermanentIgnores = StringPreferenceKey(NS, "permanent_ignores")
     val OnceIgnores = StringPreferenceKey(NS, "once_ignores")
     val CachedUpdates = StringPreferenceKey(NS, "cached_updates")
+
+    /** 界面语言 BCP-47 标签；空串表示跟随系统。 */
+    val AppLanguage = StringPreferenceKey(NS, "app_language")
 }

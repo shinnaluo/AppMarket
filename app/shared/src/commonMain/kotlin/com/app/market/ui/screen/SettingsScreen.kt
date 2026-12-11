@@ -30,6 +30,9 @@ import com.app.market.resources.pref_bg_hours
 import com.app.market.resources.pref_bg_off
 import com.app.market.resources.pref_download_accel_summary
 import com.app.market.resources.pref_download_accel_title
+import com.app.market.resources.pref_language_title
+import com.app.market.resources.pref_language_summary
+import com.app.market.resources.pref_language_system
 import com.app.market.resources.pref_github_quota_hint
 import com.app.market.resources.pref_github_quota_summary
 import com.app.market.resources.pref_github_quota_title
@@ -183,6 +186,7 @@ fun SettingsTab(
     val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
     val installerState by installerSettingsViewModel.uiState.collectAsStateWithLifecycle()
     val homePage by updatesViewModel.homePage.collectAsStateWithLifecycle()
+    val appLanguage by updatesViewModel.appLanguage.collectAsStateWithLifecycle()
     val searchSources by updatesViewModel.searchSources.collectAsStateWithLifecycle()
     val searchSourceOrder by updatesViewModel.searchSourceOrder.collectAsStateWithLifecycle()
     val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
@@ -464,6 +468,19 @@ fun SettingsTab(
                         items = homePageOptions.map { stringResource(it.labelRes) },
                         selectedIndex = homePageOptions.indexOf(homePage).coerceAtLeast(0),
                         onSelectedIndexChange = { updatesViewModel.setHomePage(homePageOptions[it]) },
+                    )
+                    // 语言名用各自的语言写，切错也能认回来
+                    val languageTags = listOf("", "zh", "en")
+                    WindowDropdownPreference(
+                        title = stringResource(Res.string.pref_language_title),
+                        summary = stringResource(Res.string.pref_language_summary),
+                        items = listOf(
+                            stringResource(Res.string.pref_language_system),
+                            "中文",
+                            "English",
+                        ),
+                        selectedIndex = languageTags.indexOf(appLanguage).coerceAtLeast(0),
+                        onSelectedIndexChange = { updatesViewModel.setAppLanguage(languageTags[it]) },
                     )
                     SwitchPreference(
                         title = stringResource(Res.string.strip_name_subtitle),

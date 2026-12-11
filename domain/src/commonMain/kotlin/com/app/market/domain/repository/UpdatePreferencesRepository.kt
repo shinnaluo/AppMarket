@@ -25,8 +25,12 @@ interface UpdatePreferencesRepository {
         get() = MutableStateFlow(AppSource.defaultSearchOrder())
     val todaySource: StateFlow<AppSource>
     val updateSource: StateFlow<AppSource>
+    /** 界面语言标签（zh / en）；空串表示跟随系统。 */
+    val appLanguage: StateFlow<String>
+        get() = MutableStateFlow("")
     val permanentIgnores: StateFlow<List<IgnoredUpdate>>
     val onceIgnores: StateFlow<List<IgnoredUpdate>>
+    suspend fun setAppLanguage(tag: String) = Unit
     suspend fun setShowSystemUpdates(value: Boolean)
     suspend fun setRemoveSearchAds(value: Boolean)
     suspend fun setFilterQuickGames(value: Boolean)

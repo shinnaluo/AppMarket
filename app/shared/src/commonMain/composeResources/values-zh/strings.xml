@@ -272,7 +272,6 @@
     <string name="load_failed">加载失败</string>
     <string name="delete_failed">删除失败</string>
     <string name="link_copied">已复制链接</string>
-    <string name="handed_to_system_downloader">已交给系统下载，通知栏可看进度</string>
     <string name="sort_default">默认</string>
     <string name="sort_name">名称</string>
     <string name="sort_size">体积</string>
@@ -531,4 +530,7 @@
     <string name="fork_err_forbidden">没有权限触发工作流</string>
     <string name="fork_err_no_workflow">仓库里找不到打包工作流</string>
     <string name="fork_err_http">打包失败（HTTP %1$s）</string>
+    <string name="pref_language_title">语言</string>
+    <string name="pref_language_summary">切换后立即生效，只影响本应用</string>
+    <string name="pref_language_system">跟随系统</string>
 </resources>
