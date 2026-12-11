@@ -1,11 +1,8 @@
 package com.app.market.data.install
 
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import com.app.market.data.install.network.ArtifactSourceReader
 import com.app.market.data.install.storage.ArtifactStagingStore
-import com.app.market.domain.model.install.InstallFailureCode
 import com.app.market.domain.model.install.InstallRequest
 import com.app.market.domain.model.install.InstallSource
 import java.io.File
@@ -16,6 +13,8 @@ internal class PackageStagingDownloader(
     private val sourceReader: ArtifactSourceReader,
     private val staging: ArtifactStagingStore,
 ) {
+    private val preflight = ApkPreflightCheck(context)
+
     suspend fun stage(
         request: InstallRequest,
         onProgress: suspend (completed: Long, total: Long) -> Unit,
@@ -46,41 +45,10 @@ internal class PackageStagingDownloader(
             }
             target
         }
-        verifyBaseApk(request, staged)
+        // 暂存完整后立刻做安装前校验：包名 / 签名 / minSdk 任一不对就在这里失败，
+        // 既不会落到公共下载目录，也不会进入安装会话
+        preflight.verify(request, staged)
         return staged
-    }
-
-    private fun verifyBaseApk(request: InstallRequest, staged: List<File?>) {
-        val baseIndex = request.artifacts.indexOfFirst { it.name.equals("base.apk", ignoreCase = true) }
-        if (baseIndex < 0) return
-        val file = staged.getOrNull(baseIndex)?.takeIf(File::isFile) ?: return
-        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.packageManager.getPackageArchiveInfo(file.path, PackageManager.PackageInfoFlags.of(0L))
-        } else {
-            @Suppress("DEPRECATION")
-            context.packageManager.getPackageArchiveInfo(file.path, 0)
-        } ?: throw InstallPipelineException(
-            InstallFailureCode.INTEGRITY,
-            "Downloaded base APK cannot be parsed",
-        )
-        val actualVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            info.longVersionCode
-        } else {
-            @Suppress("DEPRECATION")
-            info.versionCode.toLong()
-        }
-        if (info.packageName != request.packageName) {
-            throw InstallPipelineException(
-                InstallFailureCode.INTEGRITY,
-                "Downloaded package mismatch: expected ${request.packageName}, got ${info.packageName}",
-            )
-        }
-        if (request.versionCode > 0L && actualVersion != request.versionCode) {
-            throw InstallPipelineException(
-                InstallFailureCode.INTEGRITY,
-                "Downloaded version mismatch: expected ${request.versionCode}, got $actualVersion",
-            )
-        }
     }
 
     fun clear(taskId: String) = staging.clear(taskId)

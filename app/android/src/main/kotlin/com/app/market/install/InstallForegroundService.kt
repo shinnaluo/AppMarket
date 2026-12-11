@@ -21,14 +21,24 @@ import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
+/**
+ * 下载与安装期间唯一的前台服务：一条通知渠道、一个通知 ID、一套唤醒锁。
+ *
+ * 2.7.0 之前下载阶段由 data 模块的 KeepAliveService 单独占一条通知，与安装阶段的这条
+ * 并存，通知栏里会同时挂着两条进度。现在两者合成一个服务，用引用计数决定起停：
+ * 第一个任务把服务拉起来，最后一个任务结束才停，中间多个任务共用同一条通知。
+ */
 class InstallForegroundService : Service(), KoinComponent {
     private val processor: InstallTaskProcessor by inject()
     private val notifications: InstallNotificationCoordinator by inject()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = ConcurrentHashMap<String, Job>()
     private val jobLock = Any()
-    private var latestStartId = 0
+
+    // 同时在跑的任务数：归零才允许停服务，避免一个任务结束就把别人的下载掐掉
+    private val activeCount = AtomicInteger(0)
 
     // 下载/安装期间持有唤醒锁与 WLAN 锁：否则息屏或切后台后 CPU 进入休眠、
     // WLAN 进入省电模式，TCP 连接会静默停摆，看起来就像"被冻结"。
@@ -60,19 +70,22 @@ class InstallForegroundService : Service(), KoinComponent {
                     runCatching { processor.onUnhandledFailure(taskId, error) }
                 }
             } finally {
-                val stopId = synchronized(jobLock) {
-                    jobs.remove(taskId, runningJob)
-                    latestStartId.takeIf { jobs.isEmpty() }
-                }
-                if (stopId != null && stopSelfResult(stopId)) {
+                synchronized(jobLock) { jobs.remove(taskId, runningJob) }
+                // 最后一个任务收尾时才撤通知、停自己；还有别的任务在跑就继续挂着
+                if (activeCount.decrementAndGet() <= 0) {
+                    activeCount.set(0)
                     stopForegroundAndNotify()
+                    stopSelf()
                 }
             }
         }
         val shouldStart = synchronized(jobLock) {
-            val inserted = jobs.putIfAbsent(taskId, candidate) == null
-            latestStartId = startId
-            inserted
+            if (jobs.putIfAbsent(taskId, candidate) == null) {
+                activeCount.incrementAndGet()
+                true
+            } else {
+                false
+            }
         }
         if (shouldStart) {
             candidate.start()

@@ -8,8 +8,13 @@ import com.app.market.domain.repository.GithubUpdateRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 @Immutable
 data class GithubDiscoverUiState(
@@ -22,11 +27,28 @@ data class GithubDiscoverUiState(
     val username: String = "",
     val page: Int = 1,
     val hasMore: Boolean = false,
-    /** 只看看起来是应用的仓库 */
-    val appOnly: Boolean = false,
+    /** 只看有 apk 的仓库 */
+    val apkOnly: Boolean = false,
+    /** 只看 30 天内更新过的仓库 */
+    val recentOnly: Boolean = false,
+    /** 语言筛选，空串表示不限 */
+    val language: String = "",
     /** 已查过 Release 是否有 apk 的仓库 */
     val apkState: Map<String, Boolean?> = emptyMap(),
-)
+) {
+    fun hasApk(repo: GithubRepoSummary): Boolean = apkState[repo.fullName] ?: repo.hasApk
+
+    /** 结果里出现过的语言，按名称排序，供语言 chip 轮换。 */
+    val languages: List<String>
+        get() = items.map { it.language }.filter { it.isNotBlank() }.distinct().sorted()
+
+    val visible: List<GithubRepoSummary>
+        get() = items.filter { repo ->
+            (!apkOnly || hasApk(repo)) &&
+                (!recentOnly || repo.updatedRecent) &&
+                (language.isBlank() || repo.language.equals(language, ignoreCase = true))
+        }
+}
 
 /** 搜索页的「GitHub」子页：星标仓库 + 仓库搜索，可直接加入更新跟踪。 */
 class GithubDiscoverViewModel(
@@ -42,8 +64,25 @@ class GithubDiscoverViewModel(
         viewModelScope.launch { repo.setGithubSearchEnabled(value) }
     }
 
-    fun setAppOnly(value: Boolean) {
-        _uiState.update { it.copy(appOnly = value) }
+    fun setApkOnly(value: Boolean) {
+        _uiState.update { it.copy(apkOnly = value) }
+        if (value) enrichApk()
+    }
+
+    fun setRecentOnly(value: Boolean) {
+        _uiState.update { it.copy(recentOnly = value) }
+    }
+
+    /** 语言 chip 点一下换下一个语言，轮完一圈回到「全部」。 */
+    fun cycleLanguage() {
+        val state = _uiState.value
+        val options = listOf("") + state.languages
+        val next = options.getOrNull(options.indexOf(state.language) + 1) ?: ""
+        _uiState.update { it.copy(language = next) }
+    }
+
+    fun setLanguage(value: String) {
+        _uiState.update { it.copy(language = value) }
     }
 
     /** 查这个仓库最近一次 Release 里有没有 apk。 */
@@ -53,6 +92,31 @@ class GithubDiscoverViewModel(
             val result = repo.hasApkRelease(item.owner, item.name)
             _uiState.update {
                 it.copy(apkState = it.apkState + (item.fullName to (result.getOrNull() ?: false)))
+            }
+        }
+    }
+
+    /**
+     * 打开「有 apk」筛选后才批量补查：一次搜索最多三十个仓库，全查一遍要三十次接口调用，
+     * 用户不筛就不花这个额度。并发限 4 路，边查边刷新列表。
+     */
+    private fun enrichApk() {
+        val state = _uiState.value
+        val pending = state.items.filter { it.fullName !in state.apkState }
+        if (pending.isEmpty()) return
+        viewModelScope.launch {
+            val semaphore = Semaphore(4)
+            coroutineScope {
+                pending.map { item ->
+                    async {
+                        semaphore.withPermit {
+                            val known = this@GithubDiscoverViewModel.repo
+                                .hasApkRelease(item.owner, item.name)
+                                .getOrNull() ?: false
+                            _uiState.update { it.copy(apkState = it.apkState + (item.fullName to known)) }
+                        }
+                    }
+                }.awaitAll()
             }
         }
     }
