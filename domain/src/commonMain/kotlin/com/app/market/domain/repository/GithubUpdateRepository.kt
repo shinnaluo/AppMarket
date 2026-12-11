@@ -25,7 +25,7 @@ interface GithubUpdateRepository {
     suspend fun ignoreTag(key: String, tag: String)
 
     /** 逐个仓库取最新 release；单个失败只在该项上带 error，不影响其它项。 */
-    suspend fun checkAll(onProgress: (done: Int, total: Int) -> Unit = {}): List<GithubUpdate>
+    suspend fun checkAll(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): List<GithubUpdate>
 
     /** 上一次检查的完整结果：开机/切页时先铺出来，不用等网络。 */
     suspend fun cachedUpdates(): List<GithubUpdate>

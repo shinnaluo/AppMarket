@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 interface GithubForkRepository {
     val token: StateFlow<String>
     suspend fun setToken(value: String)
-    suspend fun forks(onProgress: (done: Int, total: Int) -> Unit = {}): Result<List<GithubFork>>
+    suspend fun forks(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): Result<List<GithubFork>>
 
     /** 上一次 fork 对比结果：切页先铺出来。 */
     suspend fun cachedForks(): List<GithubFork>
