@@ -975,14 +975,6 @@ private fun GithubForkPane(
                                 modifier = Modifier.clickable { viewModel.fastForwardAll() }.padding(vertical = 4.dp),
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text(
-                                text = "刷新打包状态",
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.clickable { viewModel.refreshPackages() }.padding(vertical = 4.dp),
-                            )
-                        }
                         actionMessage?.let {
                             Text(
                                 text = it,

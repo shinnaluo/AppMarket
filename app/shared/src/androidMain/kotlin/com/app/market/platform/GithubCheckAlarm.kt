@@ -109,7 +109,14 @@ class GithubCheckReceiver : BroadcastReceiver() {
     private suspend fun runCheck(context: Context) {
         NotificationChannels.ensure(context)
         val repo = org.koin.core.context.GlobalContext.get().get<GithubUpdateRepository>()
-        showProgress(context)
+        val trackedCount = runCatching { repo.tracked.value.size }.getOrDefault(0)
+        CheckProgressNotifier.progress(
+            context,
+            "GitHub 检测中",
+            "后台检测，共 $trackedCount 项",
+            0,
+            trackedCount,
+        )
         val items = repo.checkAll()
         repo.markChecked()
         val updates = items.filter { it.hasUpdate }.map { it.app.label.ifBlank { it.app.repo } }
@@ -120,80 +127,19 @@ class GithubCheckReceiver : BroadcastReceiver() {
                 .map { "${it.owner}/${it.repo}" }
         }.getOrDefault(emptyList())
         if (updates.isEmpty() && forks.isEmpty()) {
-            NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+            CheckProgressNotifier.result(context, "GitHub 检测完成", "全部 ${items.size} 都已最新", 6)
         } else {
-            notifyResult(context, updates, forks)
-        }
-    }
-
-    private fun builder(context: Context): NotificationCompat.Builder =
-        NotificationCompat.Builder(context, NotificationChannels.UPDATES)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setOnlyAlertOnce(true)
-            .setAutoCancel(true)
-
-    private fun showProgress(context: Context) {
-        runCatching {
-            NotificationManagerCompat.from(context).notify(
-                NOTIFICATION_ID,
-                builder(context)
-                    .setContentTitle("GitHub 后台检测")
-                    .setContentText("正在检查已跟踪仓库…")
-                    .setOngoing(true)
-                    .setContentIntent(openIntent(context))
-                    .build(),
+            CheckProgressNotifier.result(
+                context,
+                "GitHub 检测完成",
+                buildString {
+                    append("全部 ${items.size}")
+                    if (updates.isNotEmpty()) append(" · ${updates.size} 个可更新")
+                    if (forks.isNotEmpty()) append(" · ${forks.size} 个 fork 可快进")
+                },
+                8,
             )
         }
-    }
-
-    private fun notifyResult(context: Context, updates: List<String>, forks: List<String>) {
-        val lines = buildList {
-            if (updates.isNotEmpty()) {
-                add("软件更新 ${updates.size} 个")
-                updates.take(6).forEach { add("· $it") }
-            }
-            if (forks.isNotEmpty()) {
-                add("fork 可快进 ${forks.size} 个")
-                forks.take(6).forEach { add("· $it") }
-            }
-        }
-        val title = when {
-            updates.isNotEmpty() && forks.isNotEmpty() -> "${updates.size} 个更新 · ${forks.size} 个 fork 可快进"
-            updates.isNotEmpty() -> "${updates.size} 个仓库有新版本"
-            else -> "${forks.size} 个 fork 可快进"
-        }
-        val notification = builder(context)
-            .setContentTitle(title)
-            .setContentText(lines.firstOrNull().orEmpty())
-            .setStyle(NotificationCompat.InboxStyle().also { style -> lines.take(9).forEach(style::addLine) })
-            .setContentIntent(openIntent(context))
-            .addAction(0, "打开", openIntent(context))
-            .addAction(0, "关闭", dismissIntent(context))
-            .build()
-        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification) }
-    }
-
-    private fun openIntent(context: Context): PendingIntent {
-        val intent = LaunchAppIntent.create(context).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(EXTRA_OPEN_GITHUB, true)
-        }
-        return PendingIntent.getActivity(
-            context,
-            0,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-    }
-
-    private fun dismissIntent(context: Context): PendingIntent {
-        val intent = Intent(context, GithubNotifyActionReceiver::class.java).setAction(ACTION_DISMISS)
-        return PendingIntent.getBroadcast(
-            context,
-            1,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
     }
 
     companion object {

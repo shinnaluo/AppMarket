@@ -165,7 +165,7 @@ class GithubUpdatesViewModel(
             val previous = _uiState.value.items
             _uiState.update { it.copy(loading = true, message = null) }
             var reported = false
-            uiPlatform.showCheckProgress("GitHub 检测中", "共 ${tracked.value.size} 项，检测完自动收起", 0, tracked.value.size)
+            uiPlatform.showCheckProgress("GitHub 检测中", "共 ${tracked.value.size} 项，结束后自动收起", 0, tracked.value.size)
             try {
                 val locals = runCatching {
                     installed.installed().associateBy { it.packageName }
@@ -265,9 +265,10 @@ class GithubUpdatesViewModel(
                 runCatching { repo.saveCachedUpdates(sorted) }
                 reported = true
                 val updates = sorted.count { it.hasUpdate }
-                uiPlatform.clearCheckProgress()
-                uiPlatform.showToast(
-                    if (updates > 0) "检测完成：$updates 个可更新" else "检测完成：${sorted.size} 个都已最新",
+                uiPlatform.showCheckResult(
+                    "GitHub 检测完成",
+                    if (updates > 0) "全部 ${sorted.size} · $updates 个可更新" else "全部 ${sorted.size} 都已最新",
+                    6,
                 )
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error

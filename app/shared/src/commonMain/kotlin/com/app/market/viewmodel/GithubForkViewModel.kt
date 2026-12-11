@@ -233,9 +233,10 @@ class GithubForkViewModel(
                         runCatching { repo.saveCachedForks(sorted) }
                         reported = true
                         val ahead = sorted.count { it.canFastForward }
-                        uiPlatform.clearCheckProgress()
-                        uiPlatform.showToast(
-                            if (ahead > 0) "检测完成：$ahead 个 fork 可快进" else "检测完成：${sorted.size} 个 fork 都已一致",
+                        uiPlatform.showCheckResult(
+                            "Fork 检测完成",
+                            if (ahead > 0) "全部 ${sorted.size} · $ahead 个可快进" else "全部 ${sorted.size} 都已一致",
+                            6,
                         )
                         // 列表里直接带上打包状态，不用再手动点「刷新打包状态」
                         if (sorted.isNotEmpty()) refreshPackages()

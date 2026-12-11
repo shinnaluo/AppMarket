@@ -2,23 +2,32 @@ package com.app.market.platform
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * GitHub 检测时的进度通知。
+ * GitHub 检测时的进度通知，样式对齐 G-Update：
  *
- * 用途和 G-Update 的检测通知一致：点「检查更新」后立刻在状态栏挂一条常驻进度，
- * 检测过程中不断更新 x/N，结束后同一 id 换成结果（3 秒自动消失）。
- * Android 16 / HyperOS 3 以上走 Live Update（分段进度 + 短关键文本 + 申请晋升），
- * 系统支持时会以胶囊 / 超级岛的形式显示，不支持的机型退化成普通进度通知。
+ * 检测期间一条常驻通知（标题 + 「共 N 项」+ 进度），Android 16 / HyperOS 3 以上
+ * 走 Live Update：分段进度 + 短关键文本（x/y）+ 申请晋升，系统支持时显示成胶囊 / 超级岛。
+ * 检测结束后同一个 id 换成结果（「检测完成 · N 个可更新」），仍然以超级岛呈现，
+ * 几秒后自动收起；不再另发一条带「打开 / 关闭」按钮的卡片。
  */
 internal object CheckProgressNotifier {
     private const val CHANNEL_ID = "github_check"
     private const val NOTIFICATION_ID = 4231
     private const val SEGMENT = 100
+
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    /** 每开始/结束一轮就 +1：延迟收起时只撤自己那一轮，别把新一轮检测的通知撤掉。 */
+    private var generation = 0
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -33,6 +42,7 @@ internal object CheckProgressNotifier {
 
     fun progress(context: Context, title: String, text: String, done: Int, total: Int) {
         ensureChannel(context)
+        generation++
         val builder = base(context)
             .setContentTitle(title)
             .setContentText(text)
@@ -56,12 +66,31 @@ internal object CheckProgressNotifier {
     }
 
     /**
-     * 检测结束：直接把进度通知撤掉，不再留一条「打开 / 关闭」的结果卡，
-     * 结果由页面里的提示与 toast 表达，和 G-Update 结束即消失的观感一致。
+     * 检测结束：保持同一条超级岛，换成结果文案，[autoHideSeconds] 秒后自动撤掉。
+     * 用 ongoing + 主动 cancel，避免系统给结果卡加上「打开 / 关闭」两个按钮。
      */
-    @Suppress("UNUSED_PARAMETER")
     fun result(context: Context, title: String, text: String, autoHideSeconds: Int) {
-        cancel(context)
+        ensureChannel(context)
+        val builder = base(context)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setOngoing(true)
+            .setSilent(true)
+            .setProgress(0, 0, false)
+        if (Build.VERSION.SDK_INT >= 36) {
+            val style = NotificationCompat.ProgressStyle()
+                .setProgressSegments(listOf(NotificationCompat.ProgressStyle.Segment(SEGMENT)))
+                .setProgress(SEGMENT)
+                .setStyledByProgress(false)
+            builder.setStyle(style)
+                .setShortCriticalText("完成")
+                .setRequestPromotedOngoing(true)
+        }
+        post(context, builder.build())
+        val token = generation
+        mainHandler.postDelayed({
+            if (token == generation) cancel(context)
+        }, autoHideSeconds.coerceAtLeast(1) * 1000L)
     }
 
     fun cancel(context: Context) {
@@ -71,6 +100,7 @@ internal object CheckProgressNotifier {
     private fun base(context: Context): NotificationCompat.Builder =
         NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setLargeIcon(appIcon(context))
             .setOnlyAlertOnce(true)
             .setContentIntent(
                 android.app.PendingIntent.getActivity(
@@ -84,6 +114,17 @@ internal object CheckProgressNotifier {
                     android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
                 ),
             )
+
+    /** 通知右侧的大图标用应用自己的图标，超级岛胶囊里也能看到自家爪印。 */
+    private fun appIcon(context: Context): Bitmap? = runCatching {
+        val drawable = context.packageManager.getApplicationIcon(context.packageName)
+        val size = (context.resources.displayMetrics.density * 96).toInt().coerceAtLeast(96)
+        Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { bitmap ->
+            val canvas = Canvas(bitmap)
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(canvas)
+        }
+    }.getOrNull()
 
     private fun post(context: Context, notification: android.app.Notification) {
         runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification) }
