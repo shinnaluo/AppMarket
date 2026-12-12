@@ -63,14 +63,6 @@ class SavedPackagesViewModel(
         }
     }
 
-    fun cancelInstall() {
-        val pkg = _uiState.value.installingPackage ?: return
-        clearInstallingPackage(pkg.id)
-        installRequestJob?.cancel()
-        installRequestJob = null
-        downloads.cancel(pkg.packageName)
-    }
-
     fun dismissInstallSuccess() {
         _uiState.update { it.copy(installedPackage = null) }
     }

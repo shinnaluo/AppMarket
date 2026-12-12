@@ -87,10 +87,6 @@ class GithubDiscoverViewModel(
 
     val enabled: StateFlow<Boolean> = repo.githubSearchEnabled
 
-    fun setEnabled(value: Boolean) {
-        viewModelScope.launch { repo.setGithubSearchEnabled(value) }
-    }
-
     fun setApkOnly(value: Boolean) {
         _uiState.update { it.copy(apkOnly = value) }
         if (value) enrichApk()
@@ -106,10 +102,6 @@ class GithubDiscoverViewModel(
         val options = listOf("") + state.languages
         val next = options.getOrNull(options.indexOf(state.language) + 1) ?: ""
         _uiState.update { it.copy(language = next) }
-    }
-
-    fun setLanguage(value: String) {
-        _uiState.update { it.copy(language = value) }
     }
 
     /** 查这个仓库最近一次 Release 里有没有 apk。 */
@@ -180,30 +172,6 @@ class GithubDiscoverViewModel(
     fun searchQuery(keyword: String) {
         _uiState.update { it.copy(query = keyword) }
         search()
-    }
-
-    /** 搜别人的 star：填用户名或主页链接。 */
-    fun loadUserStars(username: String) {
-        val name = username.trim()
-        if (name.isBlank()) {
-            viewModelScope.launch {
-                val msg = getString(Res.string.github_need_username)
-                _uiState.update { it.copy(mode = 2, message = msg) }
-            }
-            return
-        }
-        viewModelScope.launch {
-            _uiState.update { it.copy(loading = true, message = null, mode = 2, username = name) }
-            val result = repo.userStars(name)
-            _uiState.update {
-                it.copy(
-                    loading = false,
-                    items = result.getOrDefault(emptyList()),
-                    message = result.exceptionOrNull()?.message,
-                    hasMore = false,
-                )
-            }
-        }
     }
 
     /** 搜索分页：往下追加，不覆盖已有结果。 */

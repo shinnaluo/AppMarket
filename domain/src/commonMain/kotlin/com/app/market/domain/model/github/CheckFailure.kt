@@ -35,7 +35,5 @@ enum class CheckFailure(val code: String) {
         /** 网络类失败：值得在批次末尾补跑一轮。 */
         fun isNetwork(raw: String): Boolean =
             kindOf(raw) == DNS || kindOf(raw) == CONNECT || kindOf(raw) == TIMEOUT
-
-        fun isAuth(raw: String): Boolean = kindOf(raw) == AUTH
     }
 }

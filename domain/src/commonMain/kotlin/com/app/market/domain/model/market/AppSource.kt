@@ -127,9 +127,6 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
             return selected?.let(::setOf) ?: Default
         }
 
-        fun serialize(sources: Set<AppSource>): String =
-            entries.filter { it in sources }.joinToString(",") { it.token }
-
         /** 跨厂商来源（不绑定手机品牌）的固定尾序。 */
         private val CrossVendorSearchSources: List<AppSource> = listOf(WANDOUJIA, TAPTAP)
 

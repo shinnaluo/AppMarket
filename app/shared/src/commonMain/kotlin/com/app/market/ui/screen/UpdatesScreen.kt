@@ -434,46 +434,6 @@ private fun UpdatesCardList(
     }
 }
 
-@Composable
-private fun UpdatesHeader(onBack: () -> Unit) {
-    val layoutDirection = LocalLayoutDirection.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp, top = 12.dp, end = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-        horizontalAlignment = Alignment.Start,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = MiuixIcons.Back,
-                contentDescription = stringResource(Res.string.back),
-                tint = MiuixTheme.colorScheme.onSurface,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
-                    },
-            )
-        }
-        Box(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(Res.string.tab_app_updates),
-                color = MiuixTheme.colorScheme.onSurface,
-                style = MiuixTheme.textStyles.title1.copy(lineHeight = 40.sp),
-            )
-        }
-    }
-}
-
 // 也被更新历史页复用：折叠态把日志空白压平成单行
 internal val WhitespaceRegex = Regex("\\s+")
 
@@ -667,20 +627,6 @@ internal fun updateSizeText(app: MarketAppInfo) = buildAnnotatedString {
         fullSizeStart,
         length,
     )
-}
-
-@Composable
-private fun UpdatesHint(text: String, padding: PaddingValues) {
-    Box(
-        modifier = Modifier.fillMaxSize().padding(padding),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            style = MiuixTheme.textStyles.main,
-        )
-    }
 }
 
 @Composable

@@ -3,10 +3,6 @@ package com.app.market.ui.screen
 import com.app.market.ui.component.AppCorners
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -35,10 +31,12 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -99,6 +97,7 @@ fun TodayTab(
     onClickArticle: (TodayArticle) -> Unit,
     updatesViewModel: UpdatesViewModel? = null,
     onClickViewUpdates: () -> Unit = {},
+    isCurrentPage: Boolean = true,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updateState = updatesViewModel?.uiState?.collectAsStateWithLifecycle()?.value
@@ -189,6 +188,7 @@ fun TodayTab(
                             PendingUpdatesCard(
                                 updates = pendingUpdates,
                                 onClick = onClickViewUpdates,
+                                active = isCurrentPage,
                                 modifier = Modifier.padding(bottom = 20.dp),
                             )
                         }
@@ -262,6 +262,7 @@ private fun PendingUpdatesCard(
     updates: List<MarketAppInfo>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    active: Boolean = true,
 ) {
     val firstRow = remember(updates) { updates.filterIndexed { index, _ -> index % 2 == 0 } }
     val secondRow = remember(updates) { updates.filterIndexed { index, _ -> index % 2 == 1 } }
@@ -307,10 +308,10 @@ private fun PendingUpdatesCard(
                 ) {
                     when {
                         fitsOneRow -> StaticIconRow(updates)
-                        singleRowLayout -> ScrollingIconRow(updates, moveLeft = true)
+                        singleRowLayout -> ScrollingIconRow(updates, moveLeft = true, active = active)
                         else -> Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                            ScrollingIconRow(firstRow, moveLeft = true)
-                            ScrollingIconRow(secondRow, moveLeft = false)
+                            ScrollingIconRow(firstRow, moveLeft = true, active = active)
+                            ScrollingIconRow(secondRow, moveLeft = false, active = active)
                         }
                     }
                 }
@@ -357,6 +358,7 @@ internal fun ScrollingIconRow(
     iconSize: Dp = 64.dp,
     itemWidth: Dp = 80.dp,
     rowHeight: Dp = 64.dp,
+    active: Boolean = true,
 ) {
     if (apps.isEmpty()) {
         Box(modifier.fillMaxWidth().height(rowHeight))
@@ -377,18 +379,20 @@ internal fun ScrollingIconRow(
             }
         }
 
-        val transition = rememberInfiniteTransition(label = if (moveLeft) "left" else "right")
-        val progress by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = (loopApps.size * 2500).coerceAtLeast(12_000), // 调整速度
-                    easing = LinearEasing,
-                ),
-            ),
-            label = "progress",
-        )
+        // 手写帧推进而不用 rememberInfiniteTransition：不在当前页时（pager 预组合出来的
+        // 相邻页）直接不请求帧，避免屏幕外还在以 60/120Hz 刷新白耗电；可见时行为不变。
+        val durationMs = (loopApps.size * 2500).coerceAtLeast(12_000)
+        var progress by remember { mutableFloatStateOf(0f) }
+        LaunchedEffect(active, durationMs) {
+            if (!active) return@LaunchedEffect
+            var last = withFrameNanos { it }
+            while (true) {
+                val now = withFrameNanos { it }
+                val elapsedMs = (now - last) / 1_000_000f
+                last = now
+                progress = (progress + elapsedMs / durationMs) % 1f
+            }
+        }
 
         val cycleWidth = itemWidth * loopApps.size
         val cycleWidthPx = with(LocalDensity.current) { cycleWidth.toPx() }
@@ -433,6 +437,7 @@ internal fun AdaptiveAppIconRow(
     modifier: Modifier = Modifier,
     iconSize: Dp = 32.dp,
     itemSpacing: Dp = 16.dp,
+    active: Boolean = true,
 ) {
     BoxWithConstraints(modifier = modifier.height(iconSize)) {
         val requiredWidth = if (apps.isEmpty()) {
@@ -447,6 +452,7 @@ internal fun AdaptiveAppIconRow(
                 iconSize = iconSize,
                 itemWidth = iconSize + itemSpacing,
                 rowHeight = iconSize,
+                active = active,
             )
         } else {
             Row(

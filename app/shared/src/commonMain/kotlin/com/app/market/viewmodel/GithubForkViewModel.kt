@@ -304,10 +304,6 @@ class GithubForkViewModel(
         }
     }
 
-    fun clearActionMessage() {
-        _actionMessage.value = null
-    }
-
     fun editTokenDraft(value: String) {
         _tokenDraft.value = value
         _tokenMessage.value = null

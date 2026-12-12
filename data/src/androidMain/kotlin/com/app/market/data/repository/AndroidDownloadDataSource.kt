@@ -802,7 +802,7 @@ internal class AndroidDownloadDataSource(
         val PrivilegedModes = setOf(InstallerMode.ROOT, InstallerMode.SHIZUKU)
         const val PRIVILEGED_CONFIRM_TIMEOUT_MS = 30_000L
         const val STANDARD_CONFIRM_TIMEOUT_MS = 180_000L
-        const val INSTALL_CONFIRM_INTERVAL_MS = 400L
+        const val INSTALL_CONFIRM_INTERVAL_MS = 800L
         const val MAX_CONCURRENT_DOWNLOADS = 3
         const val STALE_INSTALL_AGE_MS = 30 * 60 * 1000L
     }

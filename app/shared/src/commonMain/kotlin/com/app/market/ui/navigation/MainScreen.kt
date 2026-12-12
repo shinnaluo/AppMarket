@@ -213,6 +213,8 @@ fun MainPage(
                     onClickArticle = { article ->
                         navigator.push(Route.TodayArticle(article.rId))
                     },
+                    // 跑马灯只在「今日」是当前页时推进，预组合出来的相邻页不占帧
+                    isCurrentPage = selectedPage == 0,
                 )
 
                 MainTab.Software -> SoftwareTab(

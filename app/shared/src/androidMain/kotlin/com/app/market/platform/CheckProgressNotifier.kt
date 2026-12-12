@@ -32,6 +32,7 @@ object CheckProgressNotifier {
     private const val BUSY_CHANNEL_ID = "github_check_busy"
     private const val BUSY_NOTIFICATION_ID = 4230
     private const val SEGMENT = 100
+    private const val PROGRESS_MIN_INTERVAL_MS = 300L
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
@@ -73,6 +74,12 @@ object CheckProgressNotifier {
     /** 每开始/结束一轮就 +1：延迟收起时只撤自己那一轮，别把新一轮检测的通知撤掉。 */
     private var generation = 0
 
+    /** 上一条进度通知的指纹：同一进度重复上报时直接丢掉，少一次系统重绘。 */
+    private var lastProgressKey: String? = null
+
+    /** 进度通知的最小间隔：12 路并发检测会一秒内推好几次，系统侧每次都重绘超级岛。 */
+    private var lastProgressAt = 0L
+
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
@@ -86,6 +93,12 @@ object CheckProgressNotifier {
 
     fun progress(context: Context, title: String, text: String, done: Int, total: Int) {
         if (!toggle(context, KEY_NOTIFY_PROGRESS)) return
+        val key = "$title|$text|$done|$total"
+        if (key == lastProgressKey) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (done < total && now - lastProgressAt < PROGRESS_MIN_INTERVAL_MS) return
+        lastProgressKey = key
+        lastProgressAt = now
         ensureChannel(context)
         generation++
         val builder = base(context)
@@ -117,6 +130,7 @@ object CheckProgressNotifier {
     fun result(context: Context, title: String, text: String, autoHideSeconds: Int) {
         // 进度通知关掉时，结果也别单独冒出来打扰
         if (!toggle(context, KEY_NOTIFY_RESULT) || !toggle(context, KEY_NOTIFY_PROGRESS)) return
+        lastProgressKey = null
         ensureChannel(context)
         val builder = base(context)
             .setContentTitle(title)
@@ -141,6 +155,7 @@ object CheckProgressNotifier {
     }
 
     fun cancel(context: Context) {
+        lastProgressKey = null
         runCatching { NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID) }
     }
 
@@ -201,7 +216,18 @@ object CheckProgressNotifier {
             )
 
     /** 通知右侧的大图标用应用自己的图标，超级岛胶囊里也能看到自家爪印。 */
-    private fun appIcon(context: Context): Bitmap? = runCatching {
+    @Volatile
+    private var appIconCache: Bitmap? = null
+
+    private fun appIcon(context: Context): Bitmap? {
+        // 一轮检测要发几十条进度，位图只画一次，别每次重新分配
+        appIconCache?.let { return it }
+        val built = buildAppIcon(context)
+        appIconCache = built
+        return built
+    }
+
+    private fun buildAppIcon(context: Context): Bitmap? = runCatching {
         val drawable = context.packageManager.getApplicationIcon(context.packageName)
         val size = (context.resources.displayMetrics.density * 96).toInt().coerceAtLeast(96)
         Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { bitmap ->

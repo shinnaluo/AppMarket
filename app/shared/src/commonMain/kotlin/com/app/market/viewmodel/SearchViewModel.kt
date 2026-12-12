@@ -158,8 +158,6 @@ class SearchViewModel(
         }
     }
 
-    fun selectHistory(keyword: String?) = _uiState.update { it.copy(selectedHistory = keyword) }
-
     fun searchWith(keyword: String) {
         _uiState.update { it.copy(keyword = keyword) }
         runSearch()
