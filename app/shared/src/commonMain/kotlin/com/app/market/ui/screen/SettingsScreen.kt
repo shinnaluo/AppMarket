@@ -121,7 +121,6 @@ import com.app.market.resources.saved_packages_summary
 import com.app.market.resources.search_source_active
 import com.app.market.resources.search_source_order
 import com.app.market.resources.search_source_order_summary
-import com.app.market.resources.settings_section_download_install
 import com.app.market.resources.show_app_comments
 import com.app.market.resources.show_app_comments_summary
 import com.app.market.resources.show_promotions
@@ -134,8 +133,6 @@ import com.app.market.resources.strip_name_subtitle
 import com.app.market.resources.strip_name_subtitle_summary
 import com.app.market.resources.theme
 import com.app.market.resources.theme_summary
-import com.app.market.resources.today_source
-import com.app.market.resources.today_source_summary
 import com.app.market.resources.update_history
 import com.app.market.resources.update_history_summary
 import com.app.market.resources.update_source

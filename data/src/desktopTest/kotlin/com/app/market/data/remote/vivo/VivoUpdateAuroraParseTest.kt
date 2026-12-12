@@ -6,7 +6,6 @@ import com.app.market.data.repository.mergeVivoSearchItems
 import com.app.market.data.repository.mergeVivoUpdates
 import com.app.market.data.repository.vivoHash32FromMd5
 import com.app.market.data.repository.vivoSelfPatch
-import com.app.market.data.repository.vivoSelfUpdateCandidates
 import com.app.market.data.repository.vivoUpdateCandidates
 import com.app.market.domain.model.installed.InstalledPackage
 import com.app.market.domain.model.market.AppSource
@@ -40,7 +39,6 @@ class VivoUpdateAuroraParseTest {
             "com.android.gallery3d|40030|0,com.vivo.hiboard|77415000|0",
             vivoPackagesValue(listOf(gallery, hiboard)),
         )
-        assertEquals(listOf(gallery, hiboard), vivoSelfUpdateCandidates(listOf(gallery, hiboard)))
     }
 
     @Test

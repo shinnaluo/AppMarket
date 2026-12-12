@@ -559,9 +559,6 @@ internal fun VivoPackageSnapshot.matchesVivoKeyword(keyword: String): Boolean {
 /** vivo's optionpkg is not exhaustive; every installed package must be allowed onto the wire. */
 internal fun vivoUpdateCandidates(installed: List<InstalledPackage>): List<InstalledPackage> = installed
 
-internal fun vivoSelfUpdateCandidates(installed: List<InstalledPackage>): List<InstalledPackage> =
-    installed.filter { it.versionCode > 0L }
-
 internal fun mergeVivoUpdates(
     regular: List<MarketAppInfo>,
     selfUpdates: List<MarketAppInfo>,

@@ -45,7 +45,6 @@ import com.app.market.resources.github_link_is_user
 import com.app.market.resources.github_pkg_unreadable
 import com.app.market.resources.github_metered_download
 import com.app.market.resources.github_metered_download_hint
-import com.app.market.resources.github_need_package_name
 import com.app.market.resources.github_package_mismatch
 import com.app.market.resources.github_queued_count
 import com.app.market.resources.github_release_no_apk

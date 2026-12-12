@@ -13,18 +13,14 @@
     <string name="delete">删除</string>
     <string name="save">保存</string>
     <string name="saved">已保存</string>
-    <string name="submit">提交</string>
     <string name="restore">恢复</string>
-    <string name="read">读取</string>
     <string name="loading">加载中…</string>
     <string name="view">查看</string>
     <string name="view_more">更多</string>
 
     <!-- Today -->
     <string name="featured">精选</string>
-    <string name="recommended">推荐</string>
     <string name="golden_award">金米奖</string>
-    <string name="today_home">首页</string>
 
     <!-- Actions -->
     <string name="install">安装</string>
@@ -40,14 +36,11 @@
     <string name="downloading_short">下载中</string>
     <string name="download_paused">已暂停</string>
     <string name="download_pause">暂停</string>
-    <string name="download_resume">恢复</string>
-    <string name="open_failed">无法打开应用</string>
     <string name="download_failed">下载失败</string>
     <string name="reserve">预约</string>
 
     <!-- Updates -->
     <string name="check_updates">检查更新</string>
-    <string name="available_updates">可更新应用</string>
     <string name="num_updates_pending">%1$d 个应用待更新</string>
     <string name="update_all">全部更新</string>
     <string name="show_system_apps">显示系统应用</string>
@@ -64,7 +57,6 @@
     <!-- Search -->
     <string name="search_hint">搜索应用</string>
     <string name="no_results">未找到结果</string>
-    <string name="search_failed">搜索失败</string>
     <string name="search_history">搜索历史</string>
     <string name="clear_history">清除历史</string>
 
@@ -97,15 +89,11 @@
     <string name="strip_name_subtitle_summary">清理应用名称中的推广语，可能出现误裁</string>
     <string name="search_ad_tag">推广</string>
     <string name="search_quickapp_tag">快应用</string>
-    <string name="search_sources">搜索来源</string>
-    <string name="search_sources_summary">用于搜索和应用详情</string>
     <string name="search_source_order">搜索来源排序</string>
     <string name="search_source_order_summary">长按拖动排序；默认按第 1 位搜索，顺序与搜索框右侧的来源选择器同步</string>
     <string name="search_source_active">当前</string>
     <string name="update_source">更新来源</string>
     <string name="update_source_summary">用于检查应用更新</string>
-    <string name="today_source">今日来源</string>
-    <string name="today_source_summary">用于今日页的内容</string>
     <string name="source_xiaomi">Xiaomi</string>
     <string name="source_vivo">vivo</string>
     <string name="source_wandoujia">豌豆荚</string>
@@ -130,7 +118,6 @@
     <string name="manual_update_package">包名（packageName）</string>
     <string name="manual_update_version_code">版本号（versionCode）</string>
     <string name="manual_update_check">请求</string>
-    <string name="manual_update_not_found">服务器未开放该版本 APK</string>
     <string name="manual_update_no_apk">服务器未开放该版本 APK</string>
     <string name="manual_update_recognized_no_update">服务端识别到该包，但针对当前输入版本和设备信息未返回可下载更新</string>
     <string name="manual_update_required">包名和当前版本号必填</string>
@@ -162,7 +149,6 @@
     <string name="installer_mode_shizuku_summary">需要 Shizuku 正在运行并已授权</string>
     <string name="installer_mode_third_party_summary">选择能够处理安装包的应用</string>
     <string name="installer_pick">选择包安装器</string>
-    <string name="installer_pick_hint">请选择应用</string>
     <string name="installer_none">没有可用的包安装器</string>
     <string name="install_permission_title">需要安装权限</string>
     <string name="install_permission_message">继续安装前，请允许本应用安装未知来源应用。</string>
@@ -194,7 +180,6 @@
 
     <!-- App detail -->
     <string name="app_detail">应用详情</string>
-    <string name="detail_failed">加载详情失败</string>
     <string name="preview">预览</string>
     <string name="video_play">播放视频</string>
     <string name="video_close">关闭</string>
@@ -205,9 +190,7 @@
     <string name="view_offer">查看活动</string>
     <string name="open_link_failed">无法打开链接</string>
     <string name="introduction">应用介绍</string>
-    <string name="change_log">更新日志</string>
     <string name="app_info">应用信息</string>
-    <string name="category">分类</string>
     <string name="age_rating">年龄分级</string>
     <string name="download_count">下载次数</string>
     <string name="registration_num">备案号</string>
@@ -242,7 +225,6 @@
     <string name="saved_packages">保存的安装包</string>
     <string name="saved_packages_summary">管理已下载的安装包</string>
     <string name="no_saved_packages">暂无保存的安装包</string>
-    <string name="settings_section_download_install">下载与安装</string>
     <string name="downloading_apps">下载中的应用</string>
     <string name="downloading_apps_summary">查看和管理进行中的下载任务</string>
     <string name="downloading_apps_empty">暂无下载任务</string>
@@ -507,7 +489,6 @@
     <string name="unknown_error">未知错误</string>
     <string name="github_package_mismatch">发布的包名是 %1$s，和跟踪的 %2$s 不是同一个包</string>
     <string name="github_repo_format_hint">仓库格式应为 owner/repo 或 GitHub 链接</string>
-    <string name="github_need_package_name">需要填写已安装应用的包名</string>
     <string name="github_repo_already_tracked">该仓库已在跟踪列表里</string>
     <string name="github_metered_download">当前是移动网络，按设置不自动下载；连上 Wi-Fi 再试</string>
     <string name="github_metered_download_hint">当前是移动网络，按设置不自动下载；连上 Wi-Fi 再点，或到 GitHub 页关掉「仅 Wi-Fi」</string>
@@ -566,7 +547,6 @@
     <string name="import_done">已导入 %1$d 项</string>
     <string name="import_done_skipped">已导入 %1$d 项，跳过 %2$d 项（读不出包名）</string>
     <string name="import_already">已跟踪</string>
-    <string name="import_ignored_tag">已忽略</string>
     <string name="import_ignore">忽略</string>
     <string name="import_ignored_toast">已忽略 %1$s，可用「恢复忽略」找回</string>
     <string name="import_restored_toast">已恢复忽略</string>

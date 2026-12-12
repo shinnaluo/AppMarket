@@ -111,6 +111,9 @@ android {
                 "/*.txt",
                 "/*.bin",
                 "/*.json",
+                // okhttp 的公共后缀表（132 KB），只在 okhttp 自己的 CookieJar 校验域名时用；
+                // 本应用 cookie 走 ktor HttpCookies + 手写 Cookie 头，这张表从不会被读
+                "**/PublicSuffixDatabase.list",
             )
         }
     }

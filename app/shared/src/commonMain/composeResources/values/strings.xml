@@ -13,16 +13,13 @@
     <string name="delete">Delete</string>
     <string name="save">Save</string>
     <string name="saved">Saved</string>
-    <string name="submit">Submit</string>
     <string name="restore">Restore</string>
-    <string name="read">Read</string>
     <string name="loading">Loading…</string>
     <string name="view">View</string>
     <string name="view_more">View more</string>
 
     <!-- Today -->
     <string name="featured">Featured</string>
-    <string name="recommended">Recommended</string>
     <string name="golden_award">Golden Award</string>
 
     <!-- Actions -->
@@ -39,14 +36,11 @@
     <string name="downloading_short">Downloading</string>
     <string name="download_paused">Paused</string>
     <string name="download_pause">Pause</string>
-    <string name="download_resume">Resume</string>
-    <string name="open_failed">Unable to open app</string>
     <string name="download_failed">Download failed</string>
     <string name="reserve">Pre-order</string>
 
     <!-- Updates -->
     <string name="check_updates">Check updates</string>
-    <string name="available_updates">Available updates</string>
     <string name="num_updates_pending">%1$d updates pending</string>
     <string name="update_all">Update all</string>
     <string name="show_system_apps">Show system app</string>
@@ -63,7 +57,6 @@
     <!-- Search -->
     <string name="search_hint">Search apps</string>
     <string name="no_results">No results</string>
-    <string name="search_failed">Search failed</string>
     <string name="search_history">Search history</string>
     <string name="clear_history">Clear</string>
 
@@ -96,15 +89,11 @@
     <string name="strip_name_subtitle_summary">Remove promotional text from app names; parts of the actual name may be removed by mistake.</string>
     <string name="search_ad_tag">Promoted</string>
     <string name="search_quickapp_tag">Quick app</string>
-    <string name="search_sources">Search sources</string>
-    <string name="search_sources_summary">Used for search and app details</string>
     <string name="search_source_order">Search source order</string>
     <string name="search_source_order_summary">Long-press and drag to reorder; the top one is used by default and matches the source picker in the search bar</string>
     <string name="search_source_active">Current</string>
     <string name="update_source">Update source</string>
     <string name="update_source_summary">Used to check for app updates</string>
-    <string name="today_source">Today source</string>
-    <string name="today_source_summary">Used for Today page content</string>
     <string name="source_xiaomi">Xiaomi</string>
     <string name="source_vivo">vivo</string>
     <string name="source_wandoujia">Wandoujia</string>
@@ -129,7 +118,6 @@
     <string name="manual_update_package">Package name</string>
     <string name="manual_update_version_code">Version code</string>
     <string name="manual_update_check">Check</string>
-    <string name="manual_update_not_found">The server did not open this version APK.</string>
     <string name="manual_update_no_apk">The server has not released an APK for this version.</string>
     <string name="manual_update_recognized_no_update">The server recognized this package, but returned no downloadable update for the entered version and device profile.</string>
     <string name="manual_update_required">Package name and version code are required.</string>
@@ -161,7 +149,6 @@
     <string name="installer_mode_shizuku_summary">Requires a running and authorized Shizuku service</string>
     <string name="installer_mode_third_party_summary">Select an app that can handle APK installation</string>
     <string name="installer_pick">Choose package installer</string>
-    <string name="installer_pick_hint">Choose an app</string>
     <string name="installer_none">No package installer is available</string>
     <string name="install_permission_title">Installation permission required</string>
     <string name="install_permission_message">Allow this app to install unknown apps before continuing.</string>
@@ -193,7 +180,6 @@
 
     <!-- App detail -->
     <string name="app_detail">App detail</string>
-    <string name="detail_failed">Failed to load detail</string>
     <string name="preview">Preview</string>
     <string name="video_play">Play video</string>
     <string name="video_close">Close</string>
@@ -204,9 +190,7 @@
     <string name="view_offer">View offer</string>
     <string name="open_link_failed">Failed to open link</string>
     <string name="introduction">Description</string>
-    <string name="change_log">What's new</string>
     <string name="app_info">App info</string>
-    <string name="category">Category</string>
     <string name="age_rating">Age rating</string>
     <string name="download_count">Downloads</string>
     <string name="registration_num">Registration</string>
@@ -241,7 +225,6 @@
     <string name="saved_packages">Saved installers</string>
     <string name="saved_packages_summary">Manage downloaded APK installers</string>
     <string name="no_saved_packages">No saved installers</string>
-    <string name="settings_section_download_install">Downloads &amp; installs</string>
     <string name="downloading_apps">Active downloads</string>
     <string name="downloading_apps_summary">View and manage in-progress downloads</string>
     <string name="downloading_apps_empty">No download tasks</string>
@@ -506,7 +489,6 @@
     <string name="unknown_error">unknown error</string>
     <string name="github_package_mismatch">The release package is %1$s, not the tracked %2$s</string>
     <string name="github_repo_format_hint">Repo should be owner/repo or a GitHub link</string>
-    <string name="github_need_package_name">The tracked app package name is required</string>
     <string name="github_repo_already_tracked">This repo is already tracked</string>
     <string name="github_metered_download">On mobile data, downloads wait per settings; retry on Wi-Fi</string>
     <string name="github_metered_download_hint">On mobile data, downloads wait per settings; retry on Wi-Fi, or turn off Wi-Fi only on the GitHub page</string>
@@ -520,7 +502,6 @@
     <string name="fork_err_forbidden">No permission to run the workflow</string>
     <string name="fork_err_no_workflow">No packaging workflow in the repo</string>
     <string name="fork_err_http">Packaging failed (HTTP %1$s)</string>
-    <string name="today_home">Home</string>
     <string name="pref_language_title">Language</string>
     <string name="pref_language_summary">Takes effect right away, this app only</string>
     <string name="pref_language_system">Follow system</string>
@@ -566,7 +547,6 @@
     <string name="import_done">Imported %1$d</string>
     <string name="import_done_skipped">Imported %1$d, skipped %2$d (no package name)</string>
     <string name="import_already">Tracked</string>
-    <string name="import_ignored_tag">Ignored</string>
     <string name="import_ignore">Ignore</string>
     <string name="import_ignored_toast">Ignored %1$s, use "Restore ignored" to bring it back</string>
     <string name="import_restored_toast">Ignored list restored</string>

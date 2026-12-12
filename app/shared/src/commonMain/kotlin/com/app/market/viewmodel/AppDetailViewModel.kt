@@ -4,14 +4,12 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.app.market.domain.model.download.DownloadState
-import com.app.market.domain.model.market.AppComments
 import com.app.market.domain.model.market.AppDetail
 import com.app.market.domain.model.market.AppSource
 import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.domain.model.market.isDownloadBlocked
 import com.app.market.domain.model.market.isReservation
 import com.app.market.domain.repository.DownloadRepository
-import com.app.market.domain.repository.MarketRepository
 import com.app.market.domain.repository.MarketSourceRepository
 import com.app.market.domain.repository.PackageRepository
 import com.app.market.domain.repository.UpdatePreferencesRepository
@@ -217,56 +215,4 @@ class AppDetailViewModel(
     fun installDownloaded(packageName: String) = downloads.install(packageName)
     fun cancelDownload(packageName: String) = downloads.cancel(packageName)
     fun clearDownload(packageName: String) = downloads.clear(packageName)
-}
-
-internal suspend fun loadRequestedDetail(
-    market: MarketRepository,
-    appId: Long,
-    packageName: String,
-    externalQuery: String?,
-): AppDetail {
-    val detail = market.appDetail(appId.coerceAtLeast(0L), packageName, externalQuery)
-    if (detail.app.appId <= 0L || detail.app.packageName.isBlank()) {
-        error(APP_NOT_LISTED_CODE)
-    }
-    return detail
-}
-
-internal suspend fun loadOptionalDetailSections(
-    market: MarketRepository,
-    detail: AppDetail,
-    loadComments: Boolean,
-    loadSameDeveloper: Boolean,
-    onCommentsLoaded: (AppComments) -> Unit,
-    onSameDeveloperLoaded: (List<MarketAppInfo>) -> Unit,
-) = supervisorScope {
-    if (loadComments) {
-        launch {
-            loadOptionalSection(
-                request = { market.appComments(detail.app.appId, detail.app.versionCode) },
-                onLoaded = onCommentsLoaded,
-            )
-        }
-    }
-    if (loadSameDeveloper) {
-        launch {
-            loadOptionalSection(
-                request = { market.sameDeveloperApps(detail.app.appId) },
-                onLoaded = onSameDeveloperLoaded,
-            )
-        }
-    }
-}
-
-private suspend fun <T> loadOptionalSection(
-    request: suspend () -> T,
-    onLoaded: (T) -> Unit,
-) {
-    try {
-        onLoaded(request())
-    } catch (error: CancellationException) {
-        throw error
-    } catch (_: Throwable) {
-        // Optional sections must never hold back or replace the basic detail content.
-    }
 }

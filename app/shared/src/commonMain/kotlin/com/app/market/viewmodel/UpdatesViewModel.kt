@@ -338,21 +338,6 @@ class UpdatesViewModel(
     }
 }
 
-internal fun mergeUpdateSources(
-    primary: List<MarketAppInfo>,
-    secondary: List<MarketAppInfo>,
-): List<MarketAppInfo> {
-    val merged = LinkedHashMap<String, MarketAppInfo>(primary.size + secondary.size)
-    primary.forEach { merged[it.packageName] = it }
-    secondary.forEach { incoming ->
-        val current = merged[incoming.packageName]
-        if (current == null || incoming.versionCode > current.versionCode) {
-            merged[incoming.packageName] = incoming
-        }
-    }
-    return merged.values.toList()
-}
-
 internal fun preserveKnownDeltaSizes(
     previous: List<MarketAppInfo>,
     incoming: List<MarketAppInfo>,

@@ -28,7 +28,7 @@ class XiaomiApiScreenshotTest {
             """.trimIndent()
         )
 
-        val screenshots = parseScreenshots(response) { path -> "resolved/$path" }
+        val screenshots = parseDetailMedia(response, resolveUrl = { path -> "resolved/$path" }).screenshots
 
         assertEquals(
             listOf(
@@ -52,7 +52,7 @@ class XiaomiApiScreenshotTest {
             """.trimIndent()
         )
 
-        val screenshots = parseScreenshots(response, resolveUrl = { it })
+        val screenshots = parseDetailMedia(response, resolveUrl = { it }).screenshots
 
         assertEquals(2, screenshots.size)
         assertEquals(List(2) { ScreenshotOrientation.LANDSCAPE }, screenshots.map(AppScreenshot::orientation))
@@ -74,7 +74,7 @@ class XiaomiApiScreenshotTest {
             """.trimIndent()
         )
 
-        val screenshot = parseScreenshots(response, resolveUrl = { it }).single()
+        val screenshot = parseDetailMedia(response, resolveUrl = { it }).screenshots.single()
 
         assertEquals(ScreenshotOrientation.PORTRAIT, screenshot.orientation)
     }
@@ -132,7 +132,7 @@ class XiaomiApiScreenshotTest {
             """.trimIndent()
         )
 
-        val screenshot = parseScreenshots(response, resolveUrl = { it }).single()
+        val screenshot = parseDetailMedia(response, resolveUrl = { it }).screenshots.single()
 
         assertEquals("shot.png", screenshot.url)
         assertEquals(ScreenshotOrientation.LANDSCAPE, screenshot.orientation)

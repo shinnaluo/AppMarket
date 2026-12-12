@@ -1297,11 +1297,6 @@ internal fun requireListedAppInfo(detailJson: JsonObject): JsonObject {
     return appInfo
 }
 
-internal fun parseScreenshots(
-    json: JsonObject,
-    resolveUrl: (String) -> String,
-): List<AppScreenshot> = parseDetailMedia(json, resolveUrl).screenshots
-
 internal data class AppDetailMedia(
     val screenshots: List<AppScreenshot>,
     val promotions: List<AppPromotion>,
