@@ -132,6 +132,11 @@ data class GithubFork(
     val packRequestedAt: Long = 0L,
     /** 本 App 派发出来的那次 Actions 运行 id，0 表示还没定位到。 */
     val packRunId: Long = 0L,
+    /** 派发时用的工作流文件名与派发前的最新 run id：run 还没出现时靠它继续定位。 */
+    val packWorkflow: String = "",
+    val packBaseline: Long = 0L,
+    /** 上一次快进成功的时间（毫秒），用于压住 GitHub compare 的服务端缓存。 */
+    val forwardedAt: Long = 0L,
 ) {
     val repoUrl: String get() = "https://github.com/$owner/$repo"
     val parentUrl: String get() = "https://github.com/$parentOwner/$parentRepo"

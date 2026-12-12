@@ -333,6 +333,10 @@
     <string name="fork_ff_action">快进更新</string>
     <string name="fork_packing">打包中…</string>
     <string name="fork_pack">打包</string>
+    <string name="fork_pack_all">一键打包 APK %1$s 个</string>
+    <string name="fork_pack_all_start">开始打包 %1$s 个 APK 仓库…</string>
+    <string name="fork_pack_all_done">打包派发完成：成功 %1$s 个，失败 %2$s 个</string>
+    <string name="fork_pack_none">没有需要打包的 APK 仓库</string>
     <string name="fork_retrying">重试中…</string>
     <string name="fork_compare">对比</string>
     <string name="fork_open">前往</string>

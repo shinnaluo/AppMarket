@@ -175,6 +175,9 @@ internal class GithubForkRepositoryImpl(
                 kind = obj.optString("kind").ifBlank { RepoKind.OTHER },
                 packRequestedAt = requestedAt,
                 packRunId = (obj.optString("packRunId")).toLongOrNull() ?: 0L,
+                packWorkflow = obj.optString("packWorkflow"),
+                packBaseline = (obj.optString("packBaseline")).toLongOrNull() ?: 0L,
+                forwardedAt = (obj.optString("forwardedAt")).toLongOrNull() ?: 0L,
             ).takeIf { it.owner.isNotBlank() && it.repo.isNotBlank() }
         }
     }.getOrDefault(emptyList())
@@ -213,6 +216,9 @@ internal class GithubForkRepositoryImpl(
                         put("kind", fork.kind)
                         put("packRequestedAt", fork.packRequestedAt.toString())
                         put("packRunId", fork.packRunId.toString())
+                        put("packWorkflow", fork.packWorkflow)
+                        put("packBaseline", fork.packBaseline.toString())
+                        put("forwardedAt", fork.forwardedAt.toString())
                     },
                 )
             }
@@ -465,6 +471,9 @@ internal class GithubForkRepositoryImpl(
                 packRunId = run?.id ?: 0L,
                 packStatus = run?.status ?: PackStatus.QUEUED,
                 packUrl = run?.url ?: "https://github.com/${fork.owner}/${fork.repo}/actions",
+                // 运行还没出现也能继续定位：记住工作流和派发前的基线
+                packWorkflow = file,
+                packBaseline = baseline,
             )
         }
         error(lastError ?: "http_404")
@@ -472,7 +481,24 @@ internal class GithubForkRepositoryImpl(
 
     override suspend fun refreshPackage(fork: GithubFork): Result<GithubFork> = runCatching {
         // 没在本 App 点过打包就不查：不拿仓库里别的运行来冒充
-        if (fork.packRunId == 0L) return@runCatching fork
+        if (fork.packRequestedAt <= 0L) return@runCatching fork
+
+        // 派发后运行还没出现在列表里：按工作流 + 基线继续找，找到就记住 id
+        if (fork.packRunId == 0L) {
+            if (fork.packWorkflow.isBlank()) return@runCatching fork
+            val found = findDispatchedRun(
+                fork = fork,
+                file = fork.packWorkflow,
+                branch = fork.branch.ifBlank { "main" },
+                baseline = fork.packBaseline,
+            ) ?: return@runCatching fork
+            return@runCatching fork.copy(
+                packRunId = found.id,
+                packStatus = found.status,
+                packUrl = found.url.ifBlank { fork.packUrl },
+            )
+        }
+
         val run = getJson("https://api.github.com/repos/${fork.owner}/${fork.repo}/actions/runs/${fork.packRunId}")
         fork.copy(
             packStatus = describeRun(run.optString("status"), run.optString("conclusion")),

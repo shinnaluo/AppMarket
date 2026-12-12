@@ -25,6 +25,7 @@ import com.app.market.resources.fork_identical
 import com.app.market.resources.fork_no_token
 import com.app.market.resources.fork_open
 import com.app.market.resources.fork_pack
+import com.app.market.resources.fork_pack_all
 import com.app.market.resources.fork_pack_line
 import com.app.market.resources.fork_pack_not_run
 import com.app.market.resources.fork_packing
@@ -139,6 +140,7 @@ internal fun GithubForkPane(
     val packing by viewModel.packing.collectAsStateWithLifecycle()
     // 筛选与关键词存在 ViewModel 里：切到别的子页再回来不会丢
     val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val kindFilter by viewModel.kindFilter.collectAsStateWithLifecycle()
     val keyword by viewModel.keyword.collectAsStateWithLifecycle()
 
     val fastForwardable = state.forks.count { it.canFastForward }
@@ -150,6 +152,13 @@ internal fun GithubForkPane(
         stringResource(Res.string.fork_filter_identical) to identical,
         stringResource(Res.string.filter_failed) to failed,
     )
+    val appCount = state.forks.count { it.kind == RepoKind.APP }
+    val kindFilters = listOf(
+        stringResource(Res.string.filter_all) to state.forks.size,
+        stringResource(Res.string.repo_kind_app) to appCount,
+        stringResource(Res.string.repo_kind_module) to state.forks.count { it.kind == RepoKind.MODULE },
+        stringResource(Res.string.repo_kind_home) to state.forks.count { it.kind == RepoKind.HOME },
+    )
     val visible = state.forks.filter { fork ->
         val byFilter = when (filter) {
             1 -> fork.canFastForward
@@ -157,8 +166,14 @@ internal fun GithubForkPane(
             3 -> fork.error != null
             else -> true
         }
+        val byKind = when (kindFilter) {
+            1 -> fork.kind == RepoKind.APP
+            2 -> fork.kind == RepoKind.MODULE
+            3 -> fork.kind == RepoKind.HOME
+            else -> true
+        }
         val key = keyword.trim()
-        byFilter && (key.isEmpty() ||
+        byFilter && byKind && (key.isEmpty() ||
             "${fork.owner}/${fork.repo}".contains(key, true) ||
             "${fork.parentOwner}/${fork.parentRepo}".contains(key, true))
     }
@@ -214,6 +229,16 @@ internal fun GithubForkPane(
                                 )
                             }
                         }
+                        // 第二排按仓库类型筛：APK / 模块 / HA，和上面几档叠加
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            kindFilters.forEachIndexed { index, (label, count) ->
+                                SelectChip(
+                                    text = if (count > 0) "$label $count" else label,
+                                    active = kindFilter == index,
+                                    onClick = { viewModel.setKindFilter(index) },
+                                )
+                            }
+                        }
                         TextField(
                             value = keyword,
                             onValueChange = viewModel::setKeyword,
@@ -221,13 +246,25 @@ internal fun GithubForkPane(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        if (fastForwardable > 0) {
-                            Text(
-                                text = stringResource(Res.string.fork_fast_forward_all, fastForwardable),
-                                fontWeight = FontWeight.Bold,
-                                color = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier.clickable { viewModel.fastForwardAll() }.padding(vertical = 4.dp),
-                            )
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            if (fastForwardable > 0) {
+                                Text(
+                                    text = stringResource(Res.string.fork_fast_forward_all, fastForwardable),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier.clickable { viewModel.fastForwardAll() }
+                                        .padding(vertical = 4.dp),
+                                )
+                            }
+                            if (appCount > 0) {
+                                Text(
+                                    text = stringResource(Res.string.fork_pack_all, appCount),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier.clickable { viewModel.packApps() }
+                                        .padding(vertical = 4.dp),
+                                )
+                            }
                         }
                         actionMessage?.let {
                             Text(

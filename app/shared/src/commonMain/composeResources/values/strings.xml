@@ -333,6 +333,10 @@
     <string name="fork_ff_action">Fast-forward</string>
     <string name="fork_packing">Packing…</string>
     <string name="fork_pack">Pack</string>
+    <string name="fork_pack_all">Pack %1$s APK repos</string>
+    <string name="fork_pack_all_start">Packing %1$s APK repos…</string>
+    <string name="fork_pack_all_done">Dispatched: %1$s ok, %2$s failed</string>
+    <string name="fork_pack_none">No APK repo to pack</string>
     <string name="fork_retrying">Retrying…</string>
     <string name="fork_compare">Compare</string>
     <string name="fork_open">Open</string>

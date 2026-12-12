@@ -18,6 +18,9 @@ import com.app.market.resources.fork_ff_none
 import com.app.market.resources.fork_ff_progress
 import com.app.market.resources.fork_ff_start
 import com.app.market.resources.fork_ff_summary
+import com.app.market.resources.fork_pack_all_done
+import com.app.market.resources.fork_pack_all_start
+import com.app.market.resources.fork_pack_none
 import com.app.market.resources.fork_pack_result
 import com.app.market.resources.fork_pack_start
 import com.app.market.resources.fork_pack_still_running
@@ -47,6 +50,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 @Immutable
 data class GithubForkUiState(
@@ -119,6 +123,14 @@ class GithubForkViewModel(
         _keyword.value = value
     }
 
+    /** 仓库类型筛选：0 全部 / 1 APK / 2 模块 / 3 HA，与上面几档叠加。 */
+    private val _kindFilter = MutableStateFlow(0)
+    val kindFilter: StateFlow<Int> = _kindFilter.asStateFlow()
+
+    fun setKindFilter(index: Int) {
+        _kindFilter.value = index
+    }
+
     private val _forwarding = MutableStateFlow<Set<String>>(emptySet())
     val forwarding: StateFlow<Set<String>> = _forwarding.asStateFlow()
 
@@ -155,16 +167,63 @@ class GithubForkViewModel(
         }
     }
 
-    /** 每 10 秒看一次这次运行，最多 5 分钟；出结果就收。 */
+    /**
+     * 一键打包当前筛选里的 APK 类型仓库。
+     *
+     * 只挑类型判定为应用的（模块、HA 集成、认不出类型的都不碰），派发完各自后台轮询，
+     * 不阻塞界面；结束给一句汇总。
+     */
+    fun packApps() {
+        val targets = _uiState.value.forks.filter { fork ->
+            fork.kind == RepoKind.APP && "${fork.owner}/${fork.repo}" !in _packing.value
+        }
+        if (targets.isEmpty()) {
+            viewModelScope.launch {
+                _actionMessage.value = getString(Res.string.fork_pack_none)
+            }
+            return
+        }
+        viewModelScope.launch {
+            _actionMessage.value = getString(Res.string.fork_pack_all_start, targets.size)
+            var ok = 0
+            var failed = 0
+            for (fork in targets) {
+                val id = "${fork.owner}/${fork.repo}"
+                _packing.value = _packing.value + id
+                repo.triggerPackage(fork).fold(
+                    onSuccess = { started ->
+                        patchFork(started)
+                        ok++
+                        launch { pollPackage(started, quiet = true) }
+                    },
+                    onFailure = { failed++ },
+                )
+                _packing.value = _packing.value - id
+            }
+            _actionMessage.value = getString(Res.string.fork_pack_all_done, ok, failed)
+        }
+    }
+
+    /**
+     * 每 10 秒看一次这次运行，最多 12 分钟。
+     *
+     * 派发后运行可能十几秒才出现在列表里，所以 runId 还是 0 时也要继续（仓库层会按
+     * 工作流 + 基线继续定位），不能一进来就退出——那正是「打包完列表不刷新」的原因。
+     */
     private suspend fun pollPackage(started: GithubFork, quiet: Boolean = false) {
-        if (started.packRunId == 0L) return
         val id = "${started.owner}/${started.repo}"
         var current = started
-        repeat(30) {
+        repeat(72) { round ->
             kotlinx.coroutines.delay(10_000)
             val refreshed = repo.refreshPackage(current).getOrNull() ?: return@repeat
+            // 状态没变也回写：第一次定位到 run、拿到 html_url 都靠这一步
             current = refreshed
             patchFork(current)
+            if (!quiet && round % 3 == 0 && current.packStatus != PackStatus.SUCCESS &&
+                current.packStatus != PackStatus.FAILED
+            ) {
+                _actionMessage.value = getString(Res.string.fork_pack_still_running, id)
+            }
             if (current.packStatus == PackStatus.SUCCESS || current.packStatus == PackStatus.FAILED) {
                 val label = getString(
                     if (current.packStatus == PackStatus.SUCCESS) {
@@ -227,7 +286,13 @@ class GithubForkViewModel(
             state.copy(
                 forks = state.forks.map { current ->
                     if ("${current.owner}/${current.repo}" == id) {
-                        current.copy(behindBy = 0, aheadBy = 0, status = "identical", error = null)
+                        current.copy(
+                            behindBy = 0,
+                            aheadBy = 0,
+                            status = "identical",
+                            error = null,
+                            forwardedAt = Clock.System.now().toEpochMilliseconds(),
+                        )
                     } else {
                         current
                     }
@@ -365,22 +430,48 @@ class GithubForkViewModel(
                         // compare 每次都新建对象：把「本 App 派发过的打包记录」按仓库地址接回来，
                         // 否则一检查就把打包状态清成「未发起」
                         val previous = _uiState.value.forks.associateBy { it.repoUrl }
+                        val now = Clock.System.now().toEpochMilliseconds()
                         val sorted = forks.map { fresh ->
-                            previous[fresh.repoUrl]?.let {
-                                fresh.copy(
-                                    packStatus = it.packStatus,
-                                    packUrl = it.packUrl,
-                                    packRequestedAt = it.packRequestedAt,
-                                    packRunId = it.packRunId,
-                                    kind = if (fresh.kind == RepoKind.OTHER) it.kind else fresh.kind,
-                                )
+                            previous[fresh.repoUrl]?.let { old ->
+                                // 刚快进过的条目：GitHub 的 compare 有服务端缓存，短时间内还会
+                                // 报「落后 N 个提交」，照抄回列表就成了「快进成功却没刷新」。
+                                // 15 分钟内以本地结论为准，之后再接受服务端结果。
+                                val staleAfterForward = old.forwardedAt > 0L &&
+                                    now - old.forwardedAt < 15 * 60_000L &&
+                                    fresh.error == null &&
+                                    fresh.behindBy > 0 && fresh.aheadBy == 0
+                                if (staleAfterForward) {
+                                    old.copy(
+                                        packStatus = old.packStatus,
+                                        packUrl = old.packUrl,
+                                        packRequestedAt = old.packRequestedAt,
+                                        packRunId = old.packRunId,
+                                        packWorkflow = old.packWorkflow,
+                                        packBaseline = old.packBaseline,
+                                        kind = if (fresh.kind == RepoKind.OTHER) old.kind else fresh.kind,
+                                    )
+                                } else {
+                                    fresh.copy(
+                                        packStatus = old.packStatus,
+                                        packUrl = old.packUrl,
+                                        packRequestedAt = old.packRequestedAt,
+                                        packRunId = old.packRunId,
+                                        packWorkflow = old.packWorkflow,
+                                        packBaseline = old.packBaseline,
+                                        forwardedAt = old.forwardedAt,
+                                        kind = if (fresh.kind == RepoKind.OTHER) old.kind else fresh.kind,
+                                    )
+                                }
                             } ?: fresh
                         }.sortedForDisplay()
-                        _uiState.value = GithubForkUiState(
-                            loading = false,
-                            forks = sorted,
-                            checked = true,
-                        )
+                        _uiState.update {
+                            it.copy(
+                                loading = false,
+                                forks = sorted,
+                                checked = true,
+                                lastCheckedAt = Clock.System.now().toEpochMilliseconds(),
+                            )
+                        }
                         runCatching { repo.saveCachedForks(sorted) }
                         reported = true
                         val ahead = sorted.count { it.canFastForward }
