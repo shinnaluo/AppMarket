@@ -72,6 +72,7 @@ import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.github.CheckFailure
 import com.app.market.domain.model.github.GithubFork
 import com.app.market.domain.model.github.PackStatus
+import com.app.market.domain.model.github.RepoKind
 import com.app.market.ui.util.relativeCheckedAt
 import com.app.market.ui.component.AppCompactButton
 import com.app.market.ui.component.AppQuietButton
@@ -83,6 +84,7 @@ import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
+import com.app.market.ui.component.TypeTag
 import com.app.market.viewmodel.GithubForkViewModel
 import com.app.market.viewmodel.GithubUpdatesViewModel
 import com.app.market.viewmodel.UpdatesViewModel
@@ -114,6 +116,10 @@ import com.app.market.resources.pack_state_success
 import com.app.market.resources.pack_state_running
 import com.app.market.resources.pack_state_queued
 import com.app.market.resources.fork_search_hint
+import com.app.market.resources.repo_kind_app
+import com.app.market.resources.repo_kind_module
+import com.app.market.resources.repo_kind_home
+import com.app.market.resources.repo_kind_other
 import org.jetbrains.compose.resources.stringResource
 import com.app.market.ui.component.SelectChip
 import com.app.market.ui.component.EmptyHint
@@ -276,7 +282,19 @@ private fun GithubForkCard(
 ) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(text = "${fork.owner}/${fork.repo}", style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "${fork.owner}/${fork.repo}",
+                    style = MiuixTheme.textStyles.body1,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                // 右侧类型标识：决定这个仓库打包出的是 apk 还是 zip
+                TypeTag(
+                    text = repoKindLabel(fork.kind),
+                    highlighted = fork.kind == RepoKind.APP,
+                )
+            }
             Text(
                 text = stringResource(Res.string.fork_upstream_line, fork.parentOwner, fork.parentRepo, fork.parentBranch),
                 style = MiuixTheme.textStyles.footnote1,
@@ -300,8 +318,13 @@ private fun GithubForkCard(
                 },
             )
                         // 打包状态常驻这一行：不用点「刷新打包状态」也能看到最近一次运行结果
-            val packText = fork.packStatus?.let { packStateLabel(it) }
-                ?: stringResource(Res.string.fork_pack_not_run)
+            // 只显示本 App 派发过的那次：没点过就是「未发起」，不拿仓库里别的运行冒充
+            val packText = if (fork.packRequestedAt <= 0L) {
+                stringResource(Res.string.fork_pack_not_run)
+            } else {
+                fork.packStatus?.let { packStateLabel(it) }
+                    ?: stringResource(Res.string.pack_state_queued)
+            }
             Text(
                 text = stringResource(Res.string.fork_pack_line, packText),
                 style = MiuixTheme.textStyles.footnote1,
@@ -328,12 +351,12 @@ Row(
                     )
                 }
                 AppCompactButton(
-                    text = if (packing || fork.packing) {
+                    text = if (packing) {
                             stringResource(Res.string.fork_packing)
                         } else {
                             stringResource(Res.string.fork_pack)
                         },
-                    enabled = !packing && !fork.packing,
+                    enabled = !packing,
                     onClick = onPackage,
                 )
                 if (fork.error != null) {
@@ -360,10 +383,16 @@ Row(
     }
 }
 
-/**
- * 把 compare 失败的原因归成几类，先说结论再给原文：
- * 限流、令牌、仓库不存在、超时、其他网络问题。
- */
+/** 类型标识的短文案：APK 高亮，其余淡色。 */
+@Composable
+private fun repoKindLabel(kind: String): String = when (kind) {
+    RepoKind.APP -> stringResource(Res.string.repo_kind_app)
+    RepoKind.MODULE -> stringResource(Res.string.repo_kind_module)
+    RepoKind.HOME -> stringResource(Res.string.repo_kind_home)
+    else -> stringResource(Res.string.repo_kind_other)
+}
+
+/** 打包状态编码翻成当前语言。 */
 @Composable
 private fun packStateLabel(code: String): String = when (code) {
     PackStatus.QUEUED -> stringResource(Res.string.pack_state_queued)

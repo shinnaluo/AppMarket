@@ -39,6 +39,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.app.market.domain.model.github.GithubFork
 import com.app.market.domain.model.github.PackStatus
+import com.app.market.domain.model.github.RepoKind
 import com.app.market.domain.repository.GithubForkRepository
 import com.app.market.platform.UiPlatform
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,6 +83,11 @@ class GithubForkViewModel(
                     checked = cached.isNotEmpty(),
                     lastCheckedAt = checkedAt,
                 )
+                // 上次点过打包、App 却被关掉的：只续查这一条自己派发的运行，不碰别的仓库
+                cached.filter {
+                    it.packRunId > 0L &&
+                        (it.packStatus == PackStatus.QUEUED || it.packStatus == PackStatus.RUNNING)
+                }.forEach { fork -> launch { pollPackage(fork, quiet = true) } }
             }
         }
     }
@@ -119,49 +125,67 @@ class GithubForkViewModel(
     private val _packing = MutableStateFlow<Set<String>>(emptySet())
     val packing: StateFlow<Set<String>> = _packing.asStateFlow()
 
-    /** 触发打包并轮询最近一次运行状态；状态文字回写到列表卡片。 */
+    /**
+     * 手动打包：按仓库类型派发工作流，之后只轮询「这次派发出来的运行」。
+     *
+     * 不再读「仓库最近一次运行」——push 触发的 CI、别人在网页上跑的任务都会混进来，
+     * 造成没点过打包也显示成功。
+     */
     fun triggerPackage(fork: GithubFork) {
         val id = "${fork.owner}/${fork.repo}"
+        if (id in _packing.value) return
         viewModelScope.launch {
             _packing.value = _packing.value + id
             _actionMessage.value = getString(Res.string.fork_pack_start, id)
-            val result = repo.triggerPackage(fork)
-            _actionMessage.value = result.fold(
-                onSuccess = { getString(Res.string.fork_pack_triggered, id) },
+            repo.triggerPackage(fork).fold(
+                onSuccess = { started ->
+                    patchFork(started)
+                    _actionMessage.value = getString(Res.string.fork_pack_triggered, id)
+                    pollPackage(started)
+                },
                 onFailure = {
-                    getString(Res.string.fork_pack_trigger_failed, id, packFailureReason(it.message.orEmpty()))
+                    _actionMessage.value = getString(
+                        Res.string.fork_pack_trigger_failed,
+                        id,
+                        packFailureReason(it.message.orEmpty()),
+                    )
                 },
             )
-            if (result.isSuccess) {
-                for (round in 1..6) {
-                    kotlinx.coroutines.delay(10_000)
-                    val refreshed = repo.refreshPackage(fork).getOrNull() ?: continue
-                    _uiState.update { state ->
-                        state.copy(
-                            forks = state.forks.map {
-                                if (it.repoUrl == refreshed.repoUrl) {
-                                    it.copy(packStatus = refreshed.packStatus, packUrl = refreshed.packUrl)
-                                } else {
-                                    it
-                                }
-                            },
-                        )
-                    }
-                    val status = refreshed.packStatus
-                    if (status == PackStatus.SUCCESS || status == PackStatus.FAILED) {
-                        val label = getString(
-                            if (status == PackStatus.SUCCESS) Res.string.pack_state_success else Res.string.pack_state_failed,
-                        )
-                        _actionMessage.value = getString(Res.string.fork_pack_result, id, label)
-                        break
-                    }
-                    if (round == 6) {
-                        _actionMessage.value = getString(Res.string.fork_pack_still_running, id)
-                    }
-                }
-            }
             _packing.value = _packing.value - id
         }
+    }
+
+    /** 每 10 秒看一次这次运行，最多 5 分钟；出结果就收。 */
+    private suspend fun pollPackage(started: GithubFork, quiet: Boolean = false) {
+        if (started.packRunId == 0L) return
+        val id = "${started.owner}/${started.repo}"
+        var current = started
+        repeat(30) {
+            kotlinx.coroutines.delay(10_000)
+            val refreshed = repo.refreshPackage(current).getOrNull() ?: return@repeat
+            current = refreshed
+            patchFork(current)
+            if (current.packStatus == PackStatus.SUCCESS || current.packStatus == PackStatus.FAILED) {
+                val label = getString(
+                    if (current.packStatus == PackStatus.SUCCESS) {
+                        Res.string.pack_state_success
+                    } else {
+                        Res.string.pack_state_failed
+                    },
+                )
+                if (!quiet) _actionMessage.value = getString(Res.string.fork_pack_result, id, label)
+                return
+            }
+        }
+        if (!quiet) _actionMessage.value = getString(Res.string.fork_pack_still_running, id)
+    }
+
+    /** 单条 fork 的最新状态写回列表并落缓存，别的条目不动。 */
+    private fun patchFork(updated: GithubFork) {
+        _uiState.update { state ->
+            state.copy(forks = state.forks.map { if (it.repoUrl == updated.repoUrl) updated else it })
+        }
+        viewModelScope.launch { runCatching { repo.saveCachedForks(_uiState.value.forks) } }
     }
 
     /** 触发失败的原因编码翻成当前语言的短句，未知就原样给出。 */
@@ -171,19 +195,6 @@ class GithubForkViewModel(
         raw.startsWith("http_404") -> getString(Res.string.fork_err_no_workflow)
         raw.startsWith("http_") -> getString(Res.string.fork_err_http, raw.removePrefix("http_"))
         else -> raw
-    }
-
-    /** 只刷新打包状态，不触发。 */
-    fun refreshPackages() {
-        viewModelScope.launch {
-            _uiState.value.forks.forEach { fork ->
-                repo.refreshPackage(fork).getOrNull()?.let { refreshed ->
-                    _uiState.update { state ->
-                        state.copy(forks = state.forks.map { if (it.repoUrl == refreshed.repoUrl) it.copy(packStatus = refreshed.packStatus, packUrl = refreshed.packUrl) else it })
-                    }
-                }
-            }
-        }
     }
 
     fun fastForward(fork: GithubFork) {
@@ -351,7 +362,20 @@ class GithubForkViewModel(
                     uiPlatform.showCheckProgress(checkTitle, "$progressPrefix $done/$total", done, total, SESSION)
                 }
                     .onSuccess { forks ->
-                        val sorted = forks.sortedForDisplay()
+                        // compare 每次都新建对象：把「本 App 派发过的打包记录」按仓库地址接回来，
+                        // 否则一检查就把打包状态清成「未发起」
+                        val previous = _uiState.value.forks.associateBy { it.repoUrl }
+                        val sorted = forks.map { fresh ->
+                            previous[fresh.repoUrl]?.let {
+                                fresh.copy(
+                                    packStatus = it.packStatus,
+                                    packUrl = it.packUrl,
+                                    packRequestedAt = it.packRequestedAt,
+                                    packRunId = it.packRunId,
+                                    kind = if (fresh.kind == RepoKind.OTHER) it.kind else fresh.kind,
+                                )
+                            } ?: fresh
+                        }.sortedForDisplay()
                         _uiState.value = GithubForkUiState(
                             loading = false,
                             forks = sorted,
@@ -370,8 +394,6 @@ class GithubForkViewModel(
                             6,
                             SESSION,
                         )
-                        // 列表里直接带上打包状态，不用再手动点「刷新打包状态」
-                        if (sorted.isNotEmpty()) refreshPackages()
                     }
                     .onFailure { error ->
                         _uiState.value = GithubForkUiState(

@@ -51,6 +51,40 @@ object StarClassifier {
 
     fun looksLikeApp(score: Int): Boolean = score >= APP_THRESHOLD
 
+    /**
+     * 判仓库类型：决定打包时挑哪个工作流、产物是 apk 还是 zip，以及列表右侧那个小标识。
+     *
+     * 顺序是先认「不是应用」的 topic（面具模块、HA 集成），再看应用信号。
+     * 只用仓库详情里免费给的 name / description / language / topics，不额外发请求。
+     */
+    fun repoKind(
+        name: String,
+        description: String,
+        language: String,
+        topics: List<String> = emptyList(),
+    ): String {
+        val lowerTopics = topics.map { it.lowercase() }
+        val lang = language.trim().lowercase()
+        val text = "$name $description ${topics.joinToString(" ")}".lowercase()
+        if (lowerTopics.any { it in moduleTopics } ||
+            text.contains("magisk") || text.contains("面具模块") ||
+            text.contains("zygisk") || text.contains("kernelsu") || text.contains("lsposed")
+        ) {
+            return RepoKind.MODULE
+        }
+        if (lowerTopics.any { it in homeTopics } ||
+            text.contains("home assistant") || text.contains("home-assistant") ||
+            text.contains("hacs") || text.contains("lovelace")
+        ) {
+            return RepoKind.HOME
+        }
+        val androidTopic = lowerTopics.any { it in appTopics } ||
+            text.contains("android") || text.contains("安卓")
+        if (androidTopic) return RepoKind.APP
+        if (lang in appLanguages || lang in mobileLanguages) return RepoKind.APP
+        return RepoKind.OTHER
+    }
+
     // ---- 导入器的分桶规则（照 G-Update 的 StarClassifier）----
 
     private val homeTopics = setOf(

@@ -323,8 +323,12 @@
     <string name="fork_behind">%1$s commits behind upstream</string>
     <string name="fork_ahead">%1$s commits ahead of upstream</string>
     <string name="fork_identical">Up to date with upstream</string>
-    <string name="fork_pack_not_run">not run</string>
+    <string name="fork_pack_not_run">not started</string>
     <string name="fork_pack_line">Pack: %1$s</string>
+    <string name="repo_kind_app">APK</string>
+    <string name="repo_kind_module">Module</string>
+    <string name="repo_kind_home">HA</string>
+    <string name="repo_kind_other">Other</string>
     <string name="fork_ff_running">Fast-forwarding…</string>
     <string name="fork_ff_action">Fast-forward</string>
     <string name="fork_packing">Packing…</string>

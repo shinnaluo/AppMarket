@@ -323,8 +323,12 @@
     <string name="fork_behind">落后上游 %1$s 个提交</string>
     <string name="fork_ahead">领先上游 %1$s 个提交</string>
     <string name="fork_identical">与上游一致</string>
-    <string name="fork_pack_not_run">未运行</string>
+    <string name="fork_pack_not_run">未发起</string>
     <string name="fork_pack_line">打包：%1$s</string>
+    <string name="repo_kind_app">APK</string>
+    <string name="repo_kind_module">模块</string>
+    <string name="repo_kind_home">HA</string>
+    <string name="repo_kind_other">其他</string>
     <string name="fork_ff_running">快进中…</string>
     <string name="fork_ff_action">快进更新</string>
     <string name="fork_packing">打包中…</string>

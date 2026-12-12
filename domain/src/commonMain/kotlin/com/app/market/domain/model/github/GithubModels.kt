@@ -85,6 +85,21 @@ data class GithubUpdate(
 }
 
 /** 一个 fork 与其上游的对比结果。status: ahead(落后上游) / behind(领先上游) / identical / diverged。 */
+/** 仓库类型：决定打包时挑哪个工作流、产物是什么格式，以及列表右侧的标识。 */
+object RepoKind {
+    /** Android 应用，产物是 .apk。 */
+    const val APP = "app"
+
+    /** 面具 / KernelSU 模块，产物是 .zip。 */
+    const val MODULE = "module"
+
+    /** Home Assistant 集成 / 前端卡片，产物是 .zip。 */
+    const val HOME = "home"
+
+    /** 认不出类型的仓库，产物按工作流自身决定。 */
+    const val OTHER = "other"
+}
+
 /** 打包（Actions 运行）状态的稳定编码，跨层传递一律用它。 */
 object PackStatus {
     const val QUEUED = "queued"
@@ -106,19 +121,22 @@ data class GithubFork(
     val status: String = "",
     val error: String? = null,
     /**
-     * 该仓库最近一次 Actions 运行的状态编码：queued / running / success / failed，
-     * 及拿不到结论时的原始值；未跑过为 null。文案由界面层翻译。
+     * 本 App 自己派发的那次打包（Actions 运行）的状态编码：queued / running / success / failed。
+     * 没在本 App 点过「打包」就是 null，界面显示「未发起」，不会拿仓库里别的运行来充数。
      */
     val packStatus: String? = null,
     val packUrl: String? = null,
+    /** 仓库类型，见 [RepoKind]：导入/列表右侧标识、打包挑工作流都用它。 */
+    val kind: String = RepoKind.OTHER,
+    /** 本 App 点「打包」的时间（毫秒），0 表示没点过。 */
+    val packRequestedAt: Long = 0L,
+    /** 本 App 派发出来的那次 Actions 运行 id，0 表示还没定位到。 */
+    val packRunId: Long = 0L,
 ) {
     val repoUrl: String get() = "https://github.com/$owner/$repo"
     val parentUrl: String get() = "https://github.com/$parentOwner/$parentRepo"
     val compareUrl: String
         get() = "https://github.com/$parentOwner/$parentRepo/compare/$parentBranch...$owner:$branch"
-
-    /** 正在打包 */
-    val packing: Boolean get() = packStatus == PackStatus.QUEUED || packStatus == PackStatus.RUNNING
 
     /** 落后且没有自己的提交 → 可快进。 */
     val canFastForward: Boolean get() = error == null && behindBy > 0 && aheadBy == 0

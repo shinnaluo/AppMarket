@@ -4,6 +4,8 @@ import com.app.market.data.local.PreferencesDataSource
 import com.app.market.data.local.preferences.GithubPreferenceKeys
 import com.app.market.domain.model.github.CheckFailure
 import com.app.market.domain.model.github.PackStatus
+import com.app.market.domain.model.github.RepoKind
+import com.app.market.domain.model.github.StarClassifier
 import com.app.market.domain.model.github.GithubFork
 import com.app.market.domain.repository.GithubForkRepository
 import io.ktor.client.HttpClient
@@ -62,6 +64,8 @@ internal class GithubForkRepositoryImpl(
         val parentName: String,
         val branch: String,
         val parentBranch: String,
+        /** 仓库类型（app / module / home / other）：列表右侧标识与打包挑工作流都用它。 */
+        val kind: String = RepoKind.OTHER,
     )
 
     private val _token = MutableStateFlow("")
@@ -152,6 +156,7 @@ internal class GithubForkRepositoryImpl(
         if (raw.isNullOrBlank()) return@runCatching emptyList<GithubFork>()
         json.parseToJsonElement(raw).jsonArray.mapNotNull { element ->
             val obj = element as? JsonObject ?: return@mapNotNull null
+            val requestedAt = obj.optString("packRequestedAt").toLongOrNull() ?: 0L
             GithubFork(
                 owner = obj.optString("owner"),
                 repo = obj.optString("repo"),
@@ -163,8 +168,13 @@ internal class GithubForkRepositoryImpl(
                 aheadBy = obj.optInt("aheadBy"),
                 status = obj.optString("status"),
                 error = obj.optString("error").takeIf { it.isNotBlank() },
-                packStatus = obj.optString("packStatus").takeIf { it.isNotBlank() },
-                packUrl = obj.optString("packUrl").takeIf { it.isNotBlank() },
+                // 老缓存里没有 packRequestedAt：那些「成功」多半是 push 触发的 CI，
+                // 不是本 App 派发的，一律清掉，重新点打包才算数
+                packStatus = obj.optString("packStatus").takeIf { it.isNotBlank() && requestedAt > 0L },
+                packUrl = obj.optString("packUrl").takeIf { it.isNotBlank() && requestedAt > 0L },
+                kind = obj.optString("kind").ifBlank { RepoKind.OTHER },
+                packRequestedAt = requestedAt,
+                packRunId = (obj.optString("packRunId")).toLongOrNull() ?: 0L,
             ).takeIf { it.owner.isNotBlank() && it.repo.isNotBlank() }
         }
     }.getOrDefault(emptyList())
@@ -177,6 +187,7 @@ internal class GithubForkRepositoryImpl(
             parentName = fork.parentRepo,
             branch = fork.branch,
             parentBranch = fork.parentBranch,
+            kind = fork.kind,
         )
         withTimeoutOrNull(20_000) { compare(head) }
             ?: fork.copy(error = CheckFailure.format(CheckFailure.TIMEOUT, ""))
@@ -199,6 +210,9 @@ internal class GithubForkRepositoryImpl(
                         fork.error?.let { put("error", it) }
                         fork.packStatus?.let { put("packStatus", it) }
                         fork.packUrl?.let { put("packUrl", it) }
+                        put("kind", fork.kind)
+                        put("packRequestedAt", fork.packRequestedAt.toString())
+                        put("packRunId", fork.packRunId.toString())
                     },
                 )
             }
@@ -236,6 +250,15 @@ internal class GithubForkRepositoryImpl(
             parentName = parentName,
             branch = optString("default_branch").ifBlank { "main" },
             parentBranch = parent.optString("default_branch").ifBlank { "main" },
+            // 仓库详情是同一份响应，顺手把类型算出来，不额外发请求
+            kind = StarClassifier.repoKind(
+                name = name,
+                description = optString("description"),
+                language = optString("language"),
+                topics = (this["topics"] as? JsonArray)
+                    ?.mapNotNull { (it as? JsonPrimitive)?.content }
+                    .orEmpty(),
+            ),
         )
     }
 
@@ -253,6 +276,7 @@ internal class GithubForkRepositoryImpl(
             behindBy = body.optInt("behind_by"),
             aheadBy = body.optInt("ahead_by"),
             status = body.optString("status"),
+            kind = head.kind,
         )
     }.getOrElse { error ->
         GithubFork(
@@ -263,6 +287,7 @@ internal class GithubForkRepositoryImpl(
             branch = head.branch,
             parentBranch = head.parentBranch,
             error = describeFailure(error),
+            kind = head.kind,
         )
     }
 
@@ -361,7 +386,6 @@ internal class GithubForkRepositoryImpl(
         if (merge.status.value !in 200..299) {
             error(errorDetail(merge.bodyAsText(), merge.status.value).ifBlank { lastError })
         }
-        Unit
     }
 
     /** 上游分支当前的 head sha；分支取不到时试 main / master。 */
@@ -400,12 +424,20 @@ internal class GithubForkRepositoryImpl(
         }
     }
 
-    override suspend fun triggerPackage(fork: GithubFork): Result<Unit> = runCatching {
+    /**
+     * 按类型挑工作流派发，并且只认「这次派发」产生的那条运行。
+     *
+     * 之前的做法是派发完直接读「仓库最近一次运行」，push 触发的 CI 也会被算进来，
+     * 于是没点过打包的仓库也显示「成功」。现在：
+     *   派发前记下该工作流最新一条 workflow_dispatch 运行的 id，
+     *   派发后只找 id 更大的那条（运行 id 全局递增），再按 id 轮询。
+     */
+    override suspend fun triggerPackage(fork: GithubFork): Result<GithubFork> = runCatching {
         if (_token.value.isBlank()) error("需要先填写 GitHub 令牌")
-        // 优先跑仓库里约定名字的打包工作流；没有就给一条能看懂的原因。
-        var triggered: String? = null
+        val branch = fork.branch.ifBlank { "main" }
         var lastError: String? = null
-        for (file in PACKAGE_WORKFLOWS) {
+        for (file in packWorkflows(fork.kind)) {
+            val baseline = latestDispatchRunId(fork, file, branch)
             val url = "https://api.github.com/repos/${fork.owner}/${fork.repo}/actions/workflows/$file/dispatches"
             val response = client.post(url) {
                 header(HttpHeaders.Accept, "application/vnd.github+json")
@@ -413,29 +445,84 @@ internal class GithubForkRepositoryImpl(
                 header(HttpHeaders.Authorization, "Bearer ${_token.value}")
                 header("X-GitHub-Api-Version", "2022-11-28")
                 contentType(ContentType.Application.Json)
-                setBody(buildJsonObject { put("ref", fork.branch) }.toString())
+                setBody(buildJsonObject { put("ref", branch) }.toString())
             }
-            if (response.status.value in 200..299) {
-                triggered = file
-                break
+            if (response.status.value !in 200..299) {
+                lastError = describeHttp(response.status.value)
+                continue
             }
-            lastError = describeHttp(response.status.value)
+            val requestedAt = Clock.System.now().toEpochMilliseconds()
+            // 派发接口不回 run id，运行记录还要几秒才出现在列表里：最多等 16 秒定位它
+            var run = findDispatchedRun(fork, file, branch, baseline)
+            var waited = 0
+            while (run == null && waited < 8) {
+                delay(2_000)
+                waited++
+                run = findDispatchedRun(fork, file, branch, baseline)
+            }
+            return@runCatching fork.copy(
+                packRequestedAt = requestedAt,
+                packRunId = run?.id ?: 0L,
+                packStatus = run?.status ?: PackStatus.QUEUED,
+                packUrl = run?.url ?: "https://github.com/${fork.owner}/${fork.repo}/actions",
+            )
         }
-        triggered ?: error(lastError ?: "打包失败")
-        Unit
+        error(lastError ?: "http_404")
     }
 
     override suspend fun refreshPackage(fork: GithubFork): Result<GithubFork> = runCatching {
-        val json = getJson("https://api.github.com/repos/${fork.owner}/${fork.repo}/actions/runs?per_page=1")
-        val run = (json["workflow_runs"] as? JsonArray)?.firstOrNull() as? JsonObject
-        if (run == null) {
-            fork.copy(packStatus = null, packUrl = null)
-        } else {
-            fork.copy(
-                packStatus = describeRun(run.optString("status"), run.optString("conclusion")),
-                packUrl = run.optString("html_url").ifBlank { null },
+        // 没在本 App 点过打包就不查：不拿仓库里别的运行来冒充
+        if (fork.packRunId == 0L) return@runCatching fork
+        val run = getJson("https://api.github.com/repos/${fork.owner}/${fork.repo}/actions/runs/${fork.packRunId}")
+        fork.copy(
+            packStatus = describeRun(run.optString("status"), run.optString("conclusion")),
+            packUrl = run.optString("html_url").ifBlank { fork.packUrl },
+        )
+    }
+
+    /** 本次派发对应的运行（id 比派发前那条大）。 */
+    private data class PackRun(val id: Long, val status: String, val url: String)
+
+    /** 该工作流上一次由 workflow_dispatch 触发的最新 run id；没有就是 0。 */
+    private suspend fun latestDispatchRunId(fork: GithubFork, file: String, branch: String): Long =
+        runCatching {
+            val json = getJson(
+                "https://api.github.com/repos/${fork.owner}/${fork.repo}/actions/workflows/$file/runs" +
+                    "?event=workflow_dispatch&branch=$branch&per_page=1",
             )
-        }
+            (json["workflow_runs"] as? JsonArray)?.firstOrNull()
+                ?.let { (it as? JsonObject)?.optLong("id") } ?: 0L
+        }.getOrDefault(0L)
+
+    /** 在派发过的运行里找 id 比 baseline 大的那条（列表按时间倒序，取第一条）。 */
+    private suspend fun findDispatchedRun(
+        fork: GithubFork,
+        file: String,
+        branch: String,
+        baseline: Long,
+    ): PackRun? = runCatching {
+        val json = getJson(
+            "https://api.github.com/repos/${fork.owner}/${fork.repo}/actions/workflows/$file/runs" +
+                "?event=workflow_dispatch&branch=$branch&per_page=10",
+        )
+        (json["workflow_runs"] as? JsonArray)
+            ?.mapNotNull { it as? JsonObject }
+            ?.firstOrNull { it.optLong("id") > baseline }
+            ?.let {
+                PackRun(
+                    id = it.optLong("id"),
+                    status = describeRun(it.optString("status"), it.optString("conclusion")),
+                    url = it.optString("html_url"),
+                )
+            }
+    }.getOrNull()
+
+    /** 按类型挑工作流：应用要 apk，模块和 HA 集成要 zip，认不出类型就按通用顺序试。 */
+    private fun packWorkflows(kind: String): List<String> = when (kind) {
+        RepoKind.APP -> listOf("build-apk.yml", "release.yml", "android.yml", "build.yml")
+        RepoKind.MODULE -> listOf("build-module.yml", "module.yml", "release.yml", "build.yml", "android.yml")
+        RepoKind.HOME -> listOf("release.yml", "hacs.yml", "build.yml", "validate.yml")
+        else -> listOf("release.yml", "build.yml", "build-apk.yml", "android.yml")
     }
 
     /** Actions 运行状态归一成稳定编码，界面按当前语言翻译。 */
@@ -517,7 +604,6 @@ internal class GithubForkRepositoryImpl(
     private fun JsonObject.optBoolean(name: String): Boolean =
         (this[name] as? JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: false
 
-    private companion object {
-        val PACKAGE_WORKFLOWS = listOf("build-apk.yml", "release.yml", "android.yml")
-    }
+    private fun JsonObject.optLong(name: String): Long =
+        (this[name] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
 }

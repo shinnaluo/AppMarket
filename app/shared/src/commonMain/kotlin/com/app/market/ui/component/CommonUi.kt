@@ -79,6 +79,38 @@ fun SelectChip(
 }
 
 /**
+ * 列表右侧的类型标识：APK / 模块 / HA / 其他。
+ *
+ * 只占一个 pill，不进点击区域，避免和右侧按钮抢手势。
+ */
+@Composable
+fun TypeTag(
+    text: String,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+) {
+    Box(
+        modifier = modifier
+            .background(
+                color = if (highlighted) {
+                    MiuixTheme.colorScheme.primary
+                } else {
+                    MiuixTheme.colorScheme.surfaceContainer
+                },
+                shape = AppShapes.Pill,
+            )
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.footnote1,
+            color = if (highlighted) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
  * 统一的「什么都没有」状态：整宽居中、灰色一句说明。
  *
  * 对齐应用更新页原来的整屏居中样式，GitHub / Fork 之前那种左上角贴边的灰字都改成这个。

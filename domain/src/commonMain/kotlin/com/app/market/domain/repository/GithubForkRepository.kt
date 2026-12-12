@@ -20,9 +20,15 @@ interface GithubForkRepository {
     /** 只重算单个 fork 与上游的提交差（失败条目单条重试用）。 */
     suspend fun compareOne(fork: GithubFork): Result<GithubFork>
 
-    /** 触发该 fork 的打包工作流，并把最近一次运行状态写回列表。 */
-    suspend fun triggerPackage(fork: GithubFork): Result<Unit>
+    /**
+     * 按仓库类型派发打包工作流，并记下「这次派发」对应的运行。
+     *
+     * 返回值里带着 packRequestedAt / packRunId：后续只按这个 run id 轮询，
+     * 不会把仓库里别的 Actions 运行（push 触发的 CI 等）当成打包结果。
+     */
+    suspend fun triggerPackage(fork: GithubFork): Result<GithubFork>
 
+    /** 只查本 App 派发的那次运行；没派发过就直接返回原样。 */
     suspend fun refreshPackage(fork: GithubFork): Result<GithubFork>
 
     /** 把上游合并进 fork（落后且没有本地提交时才有意义）。 */
