@@ -24,13 +24,9 @@ import com.app.market.resources.no_release_ever
 import com.app.market.resources.platform_no_file_write
 import com.app.market.resources.pref_auto_refresh_summary
 import com.app.market.resources.pref_auto_refresh_title
-import com.app.market.resources.pref_bg_check_summary
-import com.app.market.resources.pref_bg_check_title
 import com.app.market.resources.pref_bg_guard_action
 import com.app.market.resources.pref_bg_guard_summary
 import com.app.market.resources.pref_bg_guard_title
-import com.app.market.resources.pref_bg_hours
-import com.app.market.resources.pref_bg_off
 import com.app.market.resources.pref_download_accel_summary
 import com.app.market.resources.pref_download_accel_title
 import com.app.market.resources.pref_language_title
@@ -627,10 +623,8 @@ private fun GithubCheckSettingsContent(
     val searchEnabled by viewModel.githubSearchEnabled.collectAsStateWithLifecycle()
     val wifiOnly by viewModel.wifiOnly.collectAsStateWithLifecycle()
     val mirror by viewModel.mirrorPrefix.collectAsStateWithLifecycle()
-    val interval by viewModel.checkIntervalHours.collectAsStateWithLifecycle()
     val rate by viewModel.rate.collectAsStateWithLifecycle()
     val proxies = com.app.market.domain.model.github.GithubMirror.proxies
-    val hours = listOf(0, 6, 12, 24)
 
     Column {
         SwitchPreference(
@@ -670,23 +664,9 @@ private fun GithubCheckSettingsContent(
             selectedIndex = proxies.indexOfFirst { it.first == mirror }.coerceAtLeast(0),
             onSelectedIndexChange = { viewModel.setMirror(proxies[it].first) },
         )
-        if (viewModel.backgroundCheckSupported) {
-            WindowDropdownPreference(
-                title = stringResource(Res.string.pref_bg_check_title),
-                summary = stringResource(Res.string.pref_bg_check_summary),
-                items = listOf(
-                    stringResource(Res.string.pref_bg_off),
-                    stringResource(Res.string.pref_bg_hours, "6"),
-                    stringResource(Res.string.pref_bg_hours, "12"),
-                    stringResource(Res.string.pref_bg_hours, "24"),
-                ),
-                selectedIndex = hours.indexOf(interval).coerceAtLeast(0),
-                onSelectedIndexChange = { viewModel.setCheckInterval(hours[it]) },
-            )
-        }
         // 前台服务只能保证不被当 cached 冻结；系统还要求应用被允许「后台运行」，
         // 没放开时检测仍可能停在中途，这里直接给状态和入口。
-        if (viewModel.backgroundCheckSupported && viewModel.batteryGuardSupported) {
+        if (viewModel.batteryGuardSupported) {
             val protected by viewModel.batteryProtected.collectAsStateWithLifecycle()
             LaunchedEffect(Unit) { viewModel.refreshBatteryGuard() }
             if (!protected) {

@@ -52,11 +52,6 @@ interface GithubUpdateRepository {
 
     suspend fun setAutoRefreshOnOpen(value: Boolean)
 
-    /** 后台定时检查间隔（小时），0 表示关闭。 */
-    val checkIntervalHours: StateFlow<Int>
-
-    suspend fun setCheckInterval(hours: Int)
-
     /** 当前令牌（私有仓库下载要带）。 */
     val token: StateFlow<String>
 

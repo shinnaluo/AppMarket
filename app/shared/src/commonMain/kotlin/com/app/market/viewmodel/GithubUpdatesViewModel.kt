@@ -214,19 +214,6 @@ class GithubUpdatesViewModel(
         uiPlatform.requestBackgroundDownloadProtection()
     }
 
-    /** 后台定时检查间隔（小时），0 = 关闭；只有 Android 生效。 */
-    val checkIntervalHours: StateFlow<Int> = repo.checkIntervalHours
-
-    fun setCheckInterval(hours: Int) {
-        viewModelScope.launch {
-            repo.setCheckInterval(hours)
-            uiPlatform.scheduleBackgroundCheck(hours)
-        }
-    }
-
-    /** 桌面端没有后台任务，设置里就不显示这一项 */
-    val backgroundCheckSupported: Boolean = uiPlatform.backgroundCheckSupported
-
     init {
         // 只把上一次的结果铺出来（缓存）：进页面不自动联网检查，
         // 要刷新由用户下拉或点右上角按钮；设置里开了「进入页面自动刷新」才自动跑。

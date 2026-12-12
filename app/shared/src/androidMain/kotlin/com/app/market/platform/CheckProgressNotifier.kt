@@ -209,7 +209,6 @@ object CheckProgressNotifier {
                     LaunchAppIntent.create(context).apply {
                         flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
                             android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
-                        putExtra(GithubCheckReceiver.EXTRA_OPEN_GITHUB, true)
                     },
                     android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
                 ),

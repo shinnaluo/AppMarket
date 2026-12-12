@@ -412,10 +412,6 @@
     <string name="pref_bg_guard_title">Background running blocked</string>
     <string name="pref_bg_guard_summary">Checks hold a foreground service, but the system also has to allow background running. Without it the process can still be frozen mid-check.</string>
     <string name="pref_bg_guard_action">Open settings</string>
-    <string name="pref_bg_check_title">Background check</string>
-    <string name="pref_bg_check_summary">Silently check tracked repos and forks on a schedule and post one notification</string>
-    <string name="pref_bg_off">Off</string>
-    <string name="pref_bg_hours">%1$s hours</string>
     <string name="pref_github_quota_title">GitHub quota</string>
     <string name="pref_github_quota_summary">%1$s / %2$s remaining</string>
     <string name="pref_github_quota_hint">Tap to query the remaining quota of the current token</string>

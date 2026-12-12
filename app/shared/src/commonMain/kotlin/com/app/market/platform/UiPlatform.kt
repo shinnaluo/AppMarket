@@ -46,10 +46,8 @@ interface UiPlatform {
     suspend fun readLatestBackupFile(): Pair<String, String>? = null
 
     /** 是否支持下后台定时检查 GitHub 更新（只有 Android 有） */
-    val backgroundCheckSupported: Boolean get() = false
 
     /** 安排/取消后台定时检查；hours <= 0 表示取消 */
-    fun scheduleBackgroundCheck(hours: Int) {}
 
     /** 本应用自己的包名（应用自更新用） */
     val appPackageName: String get() = ""

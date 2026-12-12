@@ -346,15 +346,6 @@ internal class GithubUpdateRepositoryImpl(
         preferences.put(GithubPreferenceKeys.AutoRefreshOnOpen, value)
     }
 
-    override val checkIntervalHours: StateFlow<Int> = preferences
-        .observe(GithubPreferenceKeys.CheckIntervalHours)
-        .map { it?.toIntOrNull() ?: 0 }
-        .stateIn(scope, SharingStarted.Eagerly, 0)
-
-    override suspend fun setCheckInterval(hours: Int) {
-        preferences.put(GithubPreferenceKeys.CheckIntervalHours, hours.toString())
-    }
-
     override suspend fun checkOne(app: GithubTrackedApp): GithubUpdate =
         runCatching { fetchLatest(app) }.getOrElse { GithubUpdate(app, error = describe(it)) }
 

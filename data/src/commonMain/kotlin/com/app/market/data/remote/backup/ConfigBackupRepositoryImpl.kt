@@ -343,7 +343,6 @@ internal class ConfigBackupRepositoryImpl(
         put("githubAutoRefreshOnOpen", github.autoRefreshOnOpen.value)
         put("githubWifiOnly", github.wifiOnly.value)
         put("githubMirrorPrefix", github.mirrorPrefix.value)
-        put("githubCheckIntervalHours", github.checkIntervalHours.value)
         // 安装器：这几项以前完全没进备份，换机后要重设一遍
         put(
             "installer",
@@ -394,9 +393,6 @@ internal class ConfigBackupRepositoryImpl(
         settings.bool("githubAutoRefreshOnOpen")?.let { github.setAutoRefreshOnOpen(it); applied++ }
         settings.bool("githubWifiOnly")?.let { github.setWifiOnly(it); applied++ }
         settings.str("githubMirrorPrefix")?.let { github.setMirrorPrefix(it); applied++ }
-        settings.str("githubCheckIntervalHours")?.takeIf { it.toIntOrNull() != null }?.let {
-            github.setCheckInterval(it.toInt()); applied++
-        }
         settings.bool("showPromotions")?.let { updates.setShowPromotions(it); applied++ }
         settings.bool("stripAppNameSubtitle")?.let { updates.setStripAppNameSubtitle(it); applied++ }
         settings.bool("enableFloatingBottomBar")?.let { theme.setEnableFloatingBottomBar(it); applied++ }

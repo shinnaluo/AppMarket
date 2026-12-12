@@ -30,7 +30,6 @@ class AndroidUiPlatform(
 ) : UiPlatform {
     override val packageInstallationSupported: Boolean = true
 
-    override val backgroundCheckSupported: Boolean = true
 
     override val appPackageName: String get() = context.packageName
 
@@ -131,10 +130,6 @@ class AndroidUiPlatform(
         get() = runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
         }.getOrDefault("")
-
-    override fun scheduleBackgroundCheck(hours: Int) {
-        runCatching { GithubCheckAlarm.schedule(context, hours) }
-    }
 
     /** 华为/荣耀、OPPO/realme/一加、vivo/iQOO 同厂归一。 */
     override val vendorMarketSource: AppSource? by lazy {
