@@ -1,5 +1,6 @@
 package com.app.market.domain.repository
 
+import com.app.market.domain.model.github.GithubApkAsset
 import com.app.market.domain.model.github.GithubRateLimit
 import com.app.market.domain.model.github.GithubRepoSummary
 import com.app.market.domain.model.github.GithubTrackedApp
@@ -10,7 +11,12 @@ import kotlinx.coroutines.flow.StateFlow
 interface GithubUpdateRepository {
     val tracked: StateFlow<List<GithubTrackedApp>>
 
-    /** 新增跟踪；返回 false 表示仓库或包名解析不出来。 */
+    /**
+     * 新增跟踪；返回 false 表示 owner/repo 解析不出来。
+     *
+     * [packageName] 允许为空：从星标列表批量导入时，包名要靠「验证 APK」或检测时才确定，
+     * 不能因为还没包名就拒绝加入。
+     */
     suspend fun add(owner: String, repo: String, packageName: String, label: String): Boolean
 
     suspend fun remove(key: String)
@@ -83,6 +89,24 @@ interface GithubUpdateRepository {
 
     /** 别人的 star（公开仓库，不需要令牌也能看一部分）。 */
     suspend fun userStars(username: String): Result<List<GithubRepoSummary>>
+
+    /**
+     * 别人的星标列表（`github.com/stars/owner/lists/slug`）。
+     *
+     * REST 没有「读别人的 star 列表」的接口（GraphQL 又要额外 scope），这里跟 G-Update 一样
+     * 抓列表页 HTML，只取 owner/repo，所以这些条目没有描述和 topics。
+     */
+    suspend fun starListRepos(owner: String, slug: String): Result<List<GithubRepoSummary>>
+
+    /** 最新 Release 里最适合安装的那个 apk（跳过 armeabi/x86 分包），没有则 null。 */
+    suspend fun latestApkAsset(owner: String, repo: String): Result<GithubApkAsset?>
+
+    /** 导入器里被「忽略」的仓库（owner/repo），下次不再出现在候选里。 */
+    val starIgnored: StateFlow<Set<String>>
+
+    suspend fun ignoreStar(fullName: String)
+
+    suspend fun restoreStarIgnores()
 
     /** 只查一个仓库（应用自更新用）。 */
     suspend fun checkOne(app: GithubTrackedApp): GithubUpdate

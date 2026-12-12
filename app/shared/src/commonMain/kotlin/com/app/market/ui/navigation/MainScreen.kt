@@ -400,6 +400,7 @@ private fun HomePage.toTab(): MainTab = when (this) {
     HomePage.TODAY -> MainTab.Today
     HomePage.UPDATES -> MainTab.Software
     HomePage.SEARCH -> MainTab.Search
+    HomePage.SETTINGS -> MainTab.Settings
 }
 
 private val MainTab.icon

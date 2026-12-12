@@ -54,4 +54,8 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object ThemeSettings : Route
+
+    /** GitHub 仓库导入（星标 / 他人星标 / 星标列表 / 搜索）。 */
+    @Serializable
+    data object GithubImport : Route
 }

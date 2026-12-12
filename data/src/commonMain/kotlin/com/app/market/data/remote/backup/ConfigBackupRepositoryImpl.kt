@@ -1,13 +1,16 @@
 package com.app.market.data.remote.backup
 
 import com.app.market.domain.model.github.GithubTrackedApp
+import com.app.market.domain.model.installer.InstallerMode
 import com.app.market.domain.model.market.AppSource
+import com.app.market.domain.model.preference.HomePage
 import com.app.market.domain.model.update.IgnoredUpdate
 import com.app.market.domain.model.update.UpdateHistoryEntry
 import com.app.market.domain.repository.BackupImportResult
 import com.app.market.domain.repository.ConfigBackupRepository
 import com.app.market.domain.repository.GithubForkRepository
 import com.app.market.domain.repository.GithubUpdateRepository
+import com.app.market.domain.repository.InstallerPreferencesRepository
 import com.app.market.domain.repository.SearchHistoryRepository
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.domain.repository.UpdateHistoryRepository
@@ -42,6 +45,7 @@ internal class ConfigBackupRepositoryImpl(
     private val theme: ThemePreferencesRepository,
     private val searchHistory: SearchHistoryRepository,
     private val updateHistory: UpdateHistoryRepository,
+    private val installer: InstallerPreferencesRepository,
 ) : ConfigBackupRepository {
 
     override suspend fun export(includeToken: Boolean): String {
@@ -192,6 +196,11 @@ internal class ConfigBackupRepositoryImpl(
     private fun ignoredJson(): JsonObject = buildJsonObject {
         put("permanent", buildJsonArray { updates.permanentIgnores.value.forEach { add(ignoreJson(it)) } })
         put("once", buildJsonArray { updates.onceIgnores.value.forEach { add(ignoreJson(it)) } })
+        // 导入页里被「忽略」的仓库：换机后不该又把整批 star 重新推一遍
+        put(
+            "starIgnored",
+            buildJsonArray { github.starIgnored.value.forEach { add(JsonPrimitive(it)) } },
+        )
     }
 
     private fun ignoreJson(item: IgnoredUpdate): JsonObject = buildJsonObject {
@@ -269,6 +278,17 @@ internal class ConfigBackupRepositoryImpl(
                 updates.restoreIgnores(permanent, once)
                 applied += permanent.size + once.size
             }
+            // 导入页的忽略清单：逐条补进当前集合，不清空用户已有的
+            val starIgnored = (ignored["starIgnored"] as? JsonArray)?.mapNotNull {
+                (it as? JsonPrimitive)?.contentOrNull?.takeIf { v -> v.isNotBlank() }
+            }.orEmpty()
+            val existing = github.starIgnored.value.map { it.lowercase() }.toSet()
+            starIgnored.forEach { full ->
+                if (full.lowercase() !in existing) {
+                    github.ignoreStar(full)
+                    applied++
+                }
+            }
         }
         val searchArray = (holder["searchHistory"] as? JsonArray) ?: (root["searchHistory"] as? JsonArray)
         if (searchArray != null) {
@@ -289,9 +309,16 @@ internal class ConfigBackupRepositoryImpl(
         return applied
     }
 
-    private fun settingsJson(): JsonObject = buildJsonObject {
+    private suspend fun settingsJson(): JsonObject = buildJsonObject {
+        // 页面与语言
+        put("homePage", updates.homePage.value.token)
+        put("appLanguage", updates.appLanguage.value)
+        // 搜索 / 商店来源
         put("searchSourceOrder", updates.searchSourceOrder.value.joinToString(",") { it.name })
+        put("searchSources", updates.searchSources.value.joinToString(",") { it.name })
+        put("todaySource", updates.todaySource.value.name)
         put("updateSource", updates.updateSource.value.name)
+        // 列表筛选
         put("showSystemUpdates", updates.showSystemUpdates.value)
         put("removeSearchAds", updates.removeSearchAds.value)
         put("filterQuickGames", updates.filterQuickGames.value)
@@ -300,16 +327,42 @@ internal class ConfigBackupRepositoryImpl(
         put("showSameDeveloper", updates.showSameDeveloper.value)
         put("showPromotions", updates.showPromotions.value)
         put("stripAppNameSubtitle", updates.stripAppNameSubtitle.value)
+        // 检测通知
+        put("notifyCheckProgress", updates.notifyCheckProgress.value)
+        put("notifyCheckResult", updates.notifyCheckResult.value)
+        // 外观
+        put("enableBlur", theme.enableBlur.value)
         put("enableFloatingBottomBar", theme.enableFloatingBottomBar.value)
+        put("enableFloatingBottomBarBlur", theme.enableFloatingBottomBarBlur.value)
         put("enableNavigationBadge", theme.enableNavigationBadge.value)
+        put("navRailExpanded", theme.navRailExpanded.value)
         put("enablePredictiveBack", theme.enablePredictiveBack.value)
         put("pageScale", theme.pageScale.value)
-        // GitHub 检查 / 下载相关：以前只在设置页里，换机导入后要重设一遍
+        // GitHub 检查 / 下载
         put("githubSearchEnabled", github.githubSearchEnabled.value)
         put("githubAutoRefreshOnOpen", github.autoRefreshOnOpen.value)
         put("githubWifiOnly", github.wifiOnly.value)
         put("githubMirrorPrefix", github.mirrorPrefix.value)
         put("githubCheckIntervalHours", github.checkIntervalHours.value)
+        // 安装器：这几项以前完全没进备份，换机后要重设一遍
+        put(
+            "installer",
+            buildJsonObject {
+                put("mode", installer.mode().key)
+                put("thirdPartyPackage", installer.thirdPartyInstallerPackage())
+                put("saveToDownloads", installer.saveToDownloads())
+                if (installer.userActionNotRequiredConfigurable()) {
+                    put("userActionNotRequired", installer.userActionNotRequiredEnabled())
+                }
+                if (installer.deltaUpdateSupported()) {
+                    put("deltaUpdate", installer.deltaUpdateEnabled())
+                    put("deltaFallbackNotice", installer.deltaFallbackNoticeEnabled())
+                }
+                if (installer.focusNotificationSupported()) {
+                    put("xiaomiIslandOptimization", installer.xiaomiIslandOptimizationEnabled())
+                }
+            },
+        )
     }
 
     private suspend fun importSettings(settings: JsonObject?): Int {
@@ -353,6 +406,74 @@ internal class ConfigBackupRepositoryImpl(
             primitive.content.toFloatOrNull()?.let {
                 theme.setPageScale(it)
                 applied++
+            }
+        }
+        // 页面与语言
+        settings.str("homePage").takeIf { it.isNotBlank() }?.let { token ->
+            updates.setHomePage(HomePage.fromToken(token))
+            applied++
+        }
+        settings.str("appLanguage")?.takeIf { settings.containsKey("appLanguage") }?.let { tag ->
+            updates.setAppLanguage(tag)
+            applied++
+        }
+        // 搜索来源集合与商店来源
+        settings.str("searchSources").takeIf { it.isNotBlank() }?.let { raw ->
+            val parsed = raw.split(',').mapNotNull { name ->
+                AppSource.entries.firstOrNull { it.name == name.trim() }
+            }
+            if (parsed.isNotEmpty()) {
+                updates.setSearchSources(parsed.toSet())
+                applied++
+            }
+        }
+        settings.str("todaySource").takeIf { it.isNotBlank() }?.let { name ->
+            AppSource.entries.firstOrNull { it.name == name }?.let {
+                updates.setTodaySource(it)
+                applied++
+            }
+        }
+        // 检测通知
+        settings.bool("notifyCheckProgress")?.let { updates.setNotifyCheckProgress(it); applied++ }
+        settings.bool("notifyCheckResult")?.let { updates.setNotifyCheckResult(it); applied++ }
+        // 外观
+        settings.bool("enableBlur")?.let { theme.setEnableBlur(it); applied++ }
+        settings.bool("enableFloatingBottomBarBlur")?.let { theme.setEnableFloatingBottomBarBlur(it); applied++ }
+        settings.bool("navRailExpanded")?.let { theme.setNavRailExpanded(it); applied++ }
+        // 安装器
+        (settings["installer"] as? JsonObject)?.let { block ->
+            block.str("mode").takeIf { it.isNotBlank() }?.let {
+                installer.setMode(InstallerMode.fromKey(it))
+                applied++
+            }
+            if (block.containsKey("thirdPartyPackage")) {
+                installer.setThirdPartyInstallerPackage(block.str("thirdPartyPackage"))
+                applied++
+            }
+            block.bool("saveToDownloads")?.let { installer.setSaveToDownloads(it); applied++ }
+            block.bool("userActionNotRequired")?.let {
+                if (installer.userActionNotRequiredConfigurable()) {
+                    installer.setUserActionNotRequiredEnabled(it)
+                    applied++
+                }
+            }
+            block.bool("deltaUpdate")?.let {
+                if (installer.deltaUpdateSupported()) {
+                    installer.setDeltaUpdateEnabled(it)
+                    applied++
+                }
+            }
+            block.bool("deltaFallbackNotice")?.let {
+                if (installer.deltaUpdateSupported()) {
+                    installer.setDeltaFallbackNoticeEnabled(it)
+                    applied++
+                }
+            }
+            block.bool("xiaomiIslandOptimization")?.let {
+                if (installer.focusNotificationSupported()) {
+                    installer.setXiaomiIslandOptimizationEnabled(it)
+                    applied++
+                }
             }
         }
         return applied

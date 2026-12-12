@@ -34,6 +34,9 @@ object GithubPreferenceKeys {
     /** 上一次检查的完整结果（JSON 数组），启动时先读它铺列表。 */
     val UpdatesCache = StringPreferenceKey(NS, "updates_cache")
 
+    /** 导入器里被忽略的仓库（JSON 数组，元素为 owner/repo）。 */
+    val StarIgnored = StringPreferenceKey(NS, "star_ignored")
+
     /** 上一次 fork 对比完成的时间戳（毫秒），Fork 跟进页标题旁显示。 */
     val ForkLastCheck = StringPreferenceKey(NS, "fork_last_check")
 

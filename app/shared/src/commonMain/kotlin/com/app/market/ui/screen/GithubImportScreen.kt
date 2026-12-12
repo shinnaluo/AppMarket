@@ -1,0 +1,396 @@
+package com.app.market.ui.screen
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.app.market.domain.model.github.StarClassifier
+import com.app.market.resources.Res
+import com.app.market.resources.github_import
+import com.app.market.resources.import_action
+import com.app.market.resources.import_action_empty
+import com.app.market.resources.import_already
+import com.app.market.resources.import_clear_selection
+import com.app.market.resources.import_count
+import com.app.market.resources.import_empty
+import com.app.market.resources.import_filter_all
+import com.app.market.resources.import_filter_app
+import com.app.market.resources.import_filter_selected
+import com.app.market.resources.import_ignore
+import com.app.market.resources.import_input_list
+import com.app.market.resources.import_input_search
+import com.app.market.resources.import_input_user
+import com.app.market.resources.import_load
+import com.app.market.resources.import_pkg
+import com.app.market.resources.import_pkg_none
+import com.app.market.resources.import_quality_app
+import com.app.market.resources.import_quality_archived
+import com.app.market.resources.import_quality_maybe
+import com.app.market.resources.import_quality_other
+import com.app.market.resources.import_reason_archived
+import com.app.market.resources.import_reason_evidence
+import com.app.market.resources.import_reason_fork
+import com.app.market.resources.import_reason_home
+import com.app.market.resources.import_reason_language
+import com.app.market.resources.import_reason_list
+import com.app.market.resources.import_reason_module
+import com.app.market.resources.import_reason_no_clue
+import com.app.market.resources.import_reason_verify
+import com.app.market.resources.import_reason_word
+import com.app.market.resources.import_restore_ignored
+import com.app.market.resources.import_select_recommended
+import com.app.market.resources.import_tab_list
+import com.app.market.resources.import_tab_mine
+import com.app.market.resources.import_tab_search
+import com.app.market.resources.import_tab_user
+import com.app.market.resources.import_verify_apk
+import com.app.market.resources.import_verify_progress
+import com.app.market.resources.loading
+import com.app.market.ui.component.AppCompactButton
+import com.app.market.ui.component.AppQuietButton
+import com.app.market.ui.component.EmptyHint
+import com.app.market.ui.component.ErrorLine
+import com.app.market.ui.component.MarketScaffold
+import com.app.market.ui.component.SelectChip
+import com.app.market.viewmodel.GithubImportViewModel
+import com.app.market.viewmodel.ImportCandidate
+import com.app.market.viewmodel.ImportFilter
+import com.app.market.viewmodel.ImportSource
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * 导入 GitHub 仓库：四个来源 + 分类候选 + 批量动作。
+ *
+ * 和 G-Update 的 StarListActivity 一个路子：默认不勾选任何项，主操作只留「导入 N 项」，
+ * 其余（选推荐 / 验证 APK / 清空选择 / 恢复忽略）都是并排的次要按钮。
+ */
+@Composable
+fun GithubImportScreen(
+    viewModel: GithubImportViewModel,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    MarketScaffold(
+        title = stringResource(Res.string.github_import),
+        onBack = onBack,
+        bottomContent = {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AppQuietButton(
+                        text = stringResource(Res.string.import_select_recommended),
+                        onClick = viewModel::selectRecommended,
+                        enabled = state.suggestedCount > 0,
+                    )
+                    AppQuietButton(
+                        text = stringResource(Res.string.import_verify_apk),
+                        onClick = viewModel::verifySelected,
+                        enabled = state.selectedCount > 0,
+                    )
+                    AppQuietButton(
+                        text = stringResource(Res.string.import_clear_selection),
+                        onClick = viewModel::clearSelection,
+                        enabled = state.selectedCount > 0,
+                    )
+                    AppQuietButton(
+                        text = stringResource(Res.string.import_restore_ignored),
+                        onClick = viewModel::restoreIgnored,
+                    )
+                }
+                AppCompactButton(
+                    text = if (state.selectedCount > 0) {
+                        stringResource(Res.string.import_action, state.selectedCount)
+                    } else {
+                        stringResource(Res.string.import_action_empty)
+                    },
+                    onClick = viewModel::importSelected,
+                    enabled = state.selectedCount > 0 && !state.loading,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+    ) { innerPadding, backdropModifier, _ ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().then(backdropModifier),
+            contentPadding = PaddingValues(
+                start = 12.dp,
+                end = 12.dp,
+                top = innerPadding.calculateTopPadding() + 8.dp,
+                bottom = innerPadding.calculateBottomPadding() + 12.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item(key = "sources") {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ImportSource.entries.forEach { source ->
+                        SelectChip(
+                            text = stringResource(source.labelRes),
+                            active = state.source == source,
+                            onClick = { viewModel.setSource(source) },
+                        )
+                    }
+                }
+            }
+            if (state.source != ImportSource.MINE) {
+                item(key = "input") {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            TextField(
+                                value = state.input,
+                                onValueChange = viewModel::setInput,
+                                label = stringResource(state.source.inputHintRes),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AppCompactButton(
+                                    text = stringResource(Res.string.import_load),
+                                    onClick = viewModel::load,
+                                    enabled = !state.loading,
+                                )
+                                if (state.loading) {
+                                    Text(
+                                        text = stringResource(Res.string.loading),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            state.message?.let { message ->
+                item(key = "message") {
+                    Text(
+                        text = message,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    )
+                }
+            }
+            if (state.verifyTotal > 0) {
+                item(key = "verify") {
+                    Text(
+                        text = stringResource(
+                            Res.string.import_verify_progress,
+                            state.verifyDone,
+                            state.verifyTotal,
+                        ),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+            }
+            item(key = "filters") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(
+                            Res.string.import_count,
+                            state.items.size,
+                            state.suggestedCount,
+                            state.selectedCount,
+                        ),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ImportFilter.entries.forEach { filter ->
+                            SelectChip(
+                                text = stringResource(filter.labelRes),
+                                active = state.filter == filter,
+                                onClick = { viewModel.setFilter(filter) },
+                            )
+                        }
+                    }
+                }
+            }
+            val visible = state.visible
+            if (visible.isEmpty() && !state.loading) {
+                item(key = "empty") {
+                    EmptyHint(text = stringResource(Res.string.import_empty), verticalPadding = 32)
+                }
+            }
+            items(visible, key = { it.id }) { item ->
+                ImportCandidateCard(
+                    item = item,
+                    onToggle = { viewModel.toggle(item.id) },
+                    onIgnore = { viewModel.ignore(item.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportCandidateCard(
+    item: ImportCandidate,
+    onToggle: () -> Unit,
+    onIgnore: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = item.fullName,
+                    style = MiuixTheme.textStyles.body1,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                SelectChip(
+                    text = stringResource(item.quality.labelRes),
+                    active = item.selected,
+                    onClick = onToggle,
+                )
+            }
+            Text(
+                text = stringResource(item.reasonRes, item.reasonArg),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            if (item.description.isNotBlank()) {
+                Text(
+                    text = item.description,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 2,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (item.pkg.isBlank()) {
+                        stringResource(Res.string.import_pkg_none)
+                    } else {
+                        stringResource(Res.string.import_pkg, item.pkg)
+                    },
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = if (item.pkg.isBlank()) {
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    } else {
+                        MiuixTheme.colorScheme.primary
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                if (item.verifying) {
+                    Text(
+                        text = stringResource(Res.string.loading),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.primary,
+                    )
+                }
+                if (item.tracked) {
+                    Text(
+                        text = stringResource(Res.string.import_already),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                Text(
+                    text = stringResource(Res.string.import_ignore),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier
+                        .padding(horizontal = 2.dp)
+                        .then(
+                            if (item.tracked) Modifier else Modifier.clickable(onClick = onIgnore),
+                        ),
+                )
+            }
+            if (item.error.isNotBlank()) {
+                ErrorLine(text = item.error)
+            }
+        }
+    }
+}
+
+private val ImportSource.labelRes: StringResource
+    get() = when (this) {
+        ImportSource.MINE -> Res.string.import_tab_mine
+        ImportSource.USER -> Res.string.import_tab_user
+        ImportSource.LIST -> Res.string.import_tab_list
+        ImportSource.SEARCH -> Res.string.import_tab_search
+    }
+
+private val ImportSource.inputHintRes: StringResource
+    get() = when (this) {
+        ImportSource.USER -> Res.string.import_input_user
+        ImportSource.LIST -> Res.string.import_input_list
+        else -> Res.string.import_input_search
+    }
+
+private val ImportFilter.labelRes: StringResource
+    get() = when (this) {
+        ImportFilter.ALL -> Res.string.import_filter_all
+        ImportFilter.APP -> Res.string.import_filter_app
+        ImportFilter.SELECTED -> Res.string.import_filter_selected
+    }
+
+private val StarClassifier.StarQuality.labelRes: StringResource
+    get() = when (this) {
+        StarClassifier.StarQuality.APP -> Res.string.import_quality_app
+        StarClassifier.StarQuality.MAYBE -> Res.string.import_quality_maybe
+        StarClassifier.StarQuality.OTHER -> Res.string.import_quality_other
+        StarClassifier.StarQuality.ARCHIVED -> Res.string.import_quality_archived
+    }
+
+private val ImportCandidate.reasonRes: StringResource
+    get() = when (reasonCode) {
+        StarClassifier.StarReasonCode.ARCHIVED -> Res.string.import_reason_archived
+        StarClassifier.StarReasonCode.FORK -> Res.string.import_reason_fork
+        StarClassifier.StarReasonCode.HOME_TOPIC -> Res.string.import_reason_home
+        StarClassifier.StarReasonCode.MODULE_TOPIC -> Res.string.import_reason_module
+        StarClassifier.StarReasonCode.NON_APP_WORD -> Res.string.import_reason_word
+        StarClassifier.StarReasonCode.NON_APP_LANGUAGE -> Res.string.import_reason_language
+        StarClassifier.StarReasonCode.EVIDENCE -> Res.string.import_reason_evidence
+        StarClassifier.StarReasonCode.NEED_VERIFY -> Res.string.import_reason_verify
+        StarClassifier.StarReasonCode.LIST_NO_META -> Res.string.import_reason_list
+        StarClassifier.StarReasonCode.NO_CLUE -> Res.string.import_reason_no_clue
+    }

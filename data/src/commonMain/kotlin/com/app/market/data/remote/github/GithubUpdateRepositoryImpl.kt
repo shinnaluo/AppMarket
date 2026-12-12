@@ -2,6 +2,7 @@ package com.app.market.data.remote.github
 
 import com.app.market.data.local.PreferencesDataSource
 import com.app.market.data.local.preferences.GithubPreferenceKeys
+import com.app.market.domain.model.github.GithubApkAsset
 import com.app.market.domain.model.github.GithubAsset
 import com.app.market.domain.model.github.GithubRateLimit
 import com.app.market.domain.model.github.GithubRepoSummary
@@ -87,13 +88,14 @@ internal class GithubUpdateRepositoryImpl(
     }
 
     override suspend fun add(owner: String, repo: String, packageName: String, label: String): Boolean {
-        val key = "$owner/$repo#$packageName"
-        if (owner.isBlank() || repo.isBlank() || packageName.isBlank()) return false
+        val pkg = packageName.trim()
+        val key = "$owner/$repo#$pkg"
+        if (owner.isBlank() || repo.isBlank()) return false
         if (_tracked.value.any { it.key == key }) return false
         val next = _tracked.value + GithubTrackedApp(
             owner = owner,
             repo = repo,
-            packageName = packageName,
+            packageName = pkg,
             label = label.ifBlank { repo },
         )
         persist(next)
@@ -267,7 +269,7 @@ internal class GithubUpdateRepositoryImpl(
         val owner = appObj.optString("owner")
         val repo = appObj.optString("repo")
         val packageName = appObj.optString("packageName")
-        if (owner.isBlank() || repo.isBlank() || packageName.isBlank()) return null
+        if (owner.isBlank() || repo.isBlank()) return null
         val app = GithubTrackedApp(
             owner = owner,
             repo = repo,
@@ -447,6 +449,104 @@ internal class GithubUpdateRepositoryImpl(
         readRepos(json.parseToJsonElement(response.bodyAsText()).jsonArray)
     }
 
+    /**
+     * 星标列表页只有 HTML 可读（REST 没有「读别人的列表」的接口）。
+     *
+     * 和 G-Update 一样按 `href="/owner/repo"` 抓，过滤 github 自己的保留路径，翻页看
+     * `rel="next"`，最多 10 页 —— 再多也不是「顺手导入」的量级了。
+     */
+    override suspend fun starListRepos(owner: String, slug: String): Result<List<GithubRepoSummary>> = runCatching {
+        if (owner.isBlank() || slug.isBlank()) error("请粘贴星标列表链接（/stars/用户/lists/分类）")
+        val found = LinkedHashMap<String, GithubRepoSummary>()
+        var page = 1
+        var more = true
+        while (page <= 10 && more) {
+            val response = client.get("https://github.com/stars/$owner/lists/$slug?page=$page") {
+                header(HttpHeaders.UserAgent, "Mozilla/5.0 AppMarket")
+                if (_token.value.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${_token.value}")
+            }
+            if (response.status.value == 404) error("列表不存在或不是公开列表（404）")
+            if (response.status.value !in 200..299) error(describeHttpError(response.status.value))
+            val body = response.bodyAsText()
+            val before = found.size
+            REPO_HREF.findAll(body).forEach { match ->
+                val pair = repoPathOf(match.groupValues[1]) ?: return@forEach
+                val (o, r) = pair
+                val key = "$o/$r".lowercase()
+                if (key !in found) {
+                    found[key] = GithubRepoSummary(
+                        owner = o,
+                        name = r,
+                        description = "",
+                        language = "",
+                        updatedAt = "",
+                        hasApk = apkCache["$o/$r"] ?: false,
+                    )
+                }
+            }
+            more = found.size > before && NEXT_PAGE.containsMatchIn(body)
+            page++
+        }
+        found.values.toList()
+    }
+
+    override suspend fun latestApkAsset(owner: String, repo: String): Result<GithubApkAsset?> = runCatching {
+        val obj = runCatching { requestGet("https://api.github.com/repos/$owner/$repo/releases/latest") }
+            .getOrNull() ?: return@runCatching null
+        val tag = obj.optString("tag_name")
+        val assets = (obj["assets"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+        var best: GithubApkAsset? = null
+        var bestRank = Long.MAX_VALUE
+        assets.forEach { asset ->
+            val name = asset.optString("name")
+            if (!name.endsWith(".apk", ignoreCase = true)) return@forEach
+            val size = asset.optString("size").toLongOrNull() ?: 0L
+            val lower = name.lowercase()
+            // 同一版本里优先带全部 ABI 的主包，armeabi / x86 分包排后面
+            val otherAbi = lower.contains("armeabi") || lower.contains("x86") || lower.contains("universal")
+            val rank = (if (otherAbi) 1L shl 40 else 0L) + size
+            if (rank < bestRank) {
+                bestRank = rank
+                best = GithubApkAsset(
+                    tag = tag,
+                    name = name,
+                    url = asset.optString("browser_download_url"),
+                    id = asset.optString("id").toLongOrNull() ?: 0L,
+                    size = size,
+                )
+            }
+        }
+        best
+    }
+
+    override val starIgnored: StateFlow<Set<String>> = preferences
+        .observe(GithubPreferenceKeys.StarIgnored)
+        .map { raw ->
+            if (raw.isNullOrBlank()) {
+                emptySet()
+            } else {
+                runCatching {
+                    json.parseToJsonElement(raw).jsonArray
+                        .mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { v -> v.isNotBlank() } }
+                        .toSet()
+                }.getOrDefault(emptySet())
+            }
+        }
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    override suspend fun ignoreStar(fullName: String) {
+        if (fullName.isBlank()) return
+        val next = starIgnored.value + fullName
+        preferences.put(
+            GithubPreferenceKeys.StarIgnored,
+            buildJsonArray { next.forEach { add(JsonPrimitive(it)) } }.toString(),
+        )
+    }
+
+    override suspend fun restoreStarIgnores() {
+        preferences.put(GithubPreferenceKeys.StarIgnored, "[]")
+    }
+
     private fun readRepos(array: JsonArray): List<GithubRepoSummary> = array.mapNotNull { element ->
         val obj = element as? JsonObject ?: return@mapNotNull null
         val ownerObj = obj["owner"] as? JsonObject
@@ -460,6 +560,9 @@ internal class GithubUpdateRepositoryImpl(
         val stars = obj.optString("stargazers_count").toIntOrNull() ?: 0
         val hasApk = apkCache["$owner/$name"] ?: false
         val updatedRecent = isUpdatedRecent(updatedAt)
+        val topics = (obj["topics"] as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.content?.trim()?.takeIf { t -> t.isNotEmpty() } }
+            .orEmpty()
         GithubRepoSummary(
             owner = owner,
             name = name,
@@ -479,6 +582,8 @@ internal class GithubUpdateRepositoryImpl(
                 archived = archived,
                 stars = stars,
             ),
+            topics = topics,
+            fork = obj.optString("fork").toBooleanStrictOrNull() ?: false,
         )
     }
 
@@ -503,6 +608,26 @@ internal class GithubUpdateRepositoryImpl(
         val parts = cleaned.split('/').filter { it.isNotBlank() }
         if (parts.size < 2) return null
         return parts[0] to parts[1]
+    }
+
+    /** 列表页里 `href="/owner/repo"` 这形态的链接。 */
+    private fun repoPathOf(href: String): Pair<String, String>? {
+        var path = href
+        val scheme = path.indexOf("://")
+        if (scheme >= 0) {
+            val slash = path.indexOf('/', scheme + 3)
+            if (slash < 0) return null
+            path = path.substring(slash)
+        }
+        if (!path.startsWith("/")) return null
+        val clean = path.substring(1).substringBefore('?').substringBefore('#')
+        val parts = clean.split('/').filter { it.isNotEmpty() }
+        if (parts.size < 2) return null
+        val owner = parts[0]
+        val repo = parts[1]
+        if (owner.lowercase() in RESERVED_PATH || !OWNER_PATTERN.matches(owner)) return null
+        if (!REPO_NAME_PATTERN.matches(repo)) return null
+        return owner to repo
     }
 
     /** 带令牌的 GET，返回解析后的 JSON 对象；非 2xx 抛出 GitHub 原文。 */
@@ -712,7 +837,8 @@ internal class GithubUpdateRepositoryImpl(
             val owner = obj.optString("owner")
             val repo = obj.optString("repo")
             val packageName = obj.optString("packageName")
-            if (owner.isBlank() || repo.isBlank() || packageName.isBlank()) return@mapNotNull null
+            // 包名可以待定：从星标列表导入时先只记仓库，检测/验证时再补
+            if (owner.isBlank() || repo.isBlank()) return@mapNotNull null
             GithubTrackedApp(
                 owner = owner,
                 repo = repo,
@@ -733,4 +859,20 @@ internal class GithubUpdateRepositoryImpl(
 
     private fun JsonObject.optLong(name: String): Long =
         (this[name] as? JsonPrimitive)?.longOrNull ?: 0L
+
+    private companion object {
+        val REPO_HREF = Regex("href=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
+        val NEXT_PAGE = Regex("rel=[\"']next[\"']", RegexOption.IGNORE_CASE)
+        val OWNER_PATTERN = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
+        val REPO_NAME_PATTERN = Regex("[A-Za-z0-9_.-]+")
+
+        /** github.com 下这些路径不是用户，抓列表页时要把它们的链接丢掉。 */
+        val RESERVED_PATH = setOf(
+            "about", "apps", "collections", "contact", "events", "explore", "features",
+            "github", "marketplace", "new", "notifications", "organizations", "pricing",
+            "settings", "sponsors", "topics", "trending", "login", "join", "repos",
+            "stars", "users", "orgs", "site", "security", "enterprise", "readme", "search",
+            "team", "customer-stories", "solutions", "dashboard", "account", "codespaces",
+        )
+    }
 }

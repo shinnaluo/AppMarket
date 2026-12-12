@@ -15,6 +15,7 @@ import com.app.market.resources.filter_failed
 import com.app.market.resources.filter_latest
 import com.app.market.resources.filter_updating
 import com.app.market.resources.github_assets_count
+import com.app.market.resources.github_import_entry
 import com.app.market.resources.github_empty_no_repos
 import com.app.market.resources.github_empty_not_checked
 import com.app.market.resources.github_latest_version
@@ -125,6 +126,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.app.market.ui.util.relativeCheckedAt
 import com.app.market.ui.component.PrimaryPillButton
 import com.app.market.ui.component.EmptyHint
+import com.app.market.ui.navigation.LocalNavigator
 import com.app.market.ui.component.ErrorLine
 import com.app.market.ui.component.AppCompactButton
 import com.app.market.ui.component.AppQuietButton
@@ -429,6 +431,7 @@ private fun GithubUpdatesPane(
 
         // 低频操作收进两个文字入口，默认不占版面
         item(key = "manage") {
+            val navigator = LocalNavigator.current
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -443,6 +446,16 @@ private fun GithubUpdatesPane(
                     fontWeight = FontWeight.Bold,
                     color = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.clickable { showAdd = !showAdd },
+                )
+                // 从星标 / 他人星标 / 星标列表 / 搜索批量导入，不用先手抄 owner/repo
+                Text(
+                    text = stringResource(Res.string.github_import_entry),
+                    style = MiuixTheme.textStyles.footnote1,
+                    fontWeight = FontWeight.Bold,
+                    color = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier.clickable {
+                        navigator.push(com.app.market.ui.navigation.Route.GithubImport)
+                    },
                 )
             }
         }

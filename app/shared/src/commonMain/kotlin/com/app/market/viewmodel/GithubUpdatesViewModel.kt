@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.app.market.domain.model.download.DownloadMeta
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.github.GithubTrackedApp
+import com.app.market.domain.model.github.RepoLink
+import com.app.market.domain.model.github.RepoLinkKind
 import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.model.github.compareVersion
 import com.app.market.domain.repository.DownloadRepository
@@ -38,6 +40,9 @@ import com.app.market.resources.github_check_kept_previous
 import com.app.market.resources.github_check_repos_line
 import com.app.market.resources.github_check_running_title
 import com.app.market.resources.github_check_start_line
+import com.app.market.resources.github_link_is_list
+import com.app.market.resources.github_link_is_user
+import com.app.market.resources.github_pkg_unreadable
 import com.app.market.resources.github_metered_download
 import com.app.market.resources.github_metered_download_hint
 import com.app.market.resources.github_need_package_name
@@ -66,6 +71,7 @@ class GithubUpdatesViewModel(
     private val downloads: DownloadRepository,
     private val uiPlatform: UiPlatform,
     private val installed: InstalledPackagesRepository,
+    private val probe: com.app.market.platform.GithubPackageProbe,
 ) : ViewModel() {
 
     val tracked: StateFlow<List<GithubTrackedApp>> = repo.tracked
@@ -418,20 +424,37 @@ class GithubUpdatesViewModel(
         uiPlatform.clearCheckProgress(SESSION)
     }
 
-    /** [raw] 支持 "owner/repo" 或整条仓库链接。 */
+    /**
+     * [raw] 支持 "owner/repo" 或整条仓库链接；包名留空时自动从最新 Release 里读。
+     * 粘进来的如果是用户主页或星标列表，会指到「从星标导入」，而不是丢一句格式错误。
+     */
     fun add(raw: String, packageName: String, label: String) {
-        val parsed = repo.parseRepoUrl(raw)
+        val link = RepoLink.parse(raw)
         viewModelScope.launch {
-            if (parsed == null) {
-                _uiState.update { it.copy(message = getString(Res.string.github_repo_format_hint)) }
+            when (link.kind) {
+                RepoLinkKind.NONE -> {
+                    _uiState.update { it.copy(message = getString(Res.string.github_repo_format_hint)) }
+                    return@launch
+                }
+                RepoLinkKind.USER -> {
+                    _uiState.update { it.copy(message = getString(Res.string.github_link_is_user)) }
+                    return@launch
+                }
+                RepoLinkKind.LIST -> {
+                    _uiState.update { it.copy(message = getString(Res.string.github_link_is_list)) }
+                    return@launch
+                }
+                RepoLinkKind.REPO -> Unit
+            }
+            val pkg = packageName.trim().ifBlank {
+                _uiState.update { it.copy(message = null) }
+                probe.probe(link.owner, link.repo).getOrDefault("")
+            }
+            if (pkg.isBlank()) {
+                _uiState.update { it.copy(message = getString(Res.string.github_pkg_unreadable)) }
                 return@launch
             }
-            if (packageName.isBlank()) {
-                _uiState.update { it.copy(message = getString(Res.string.github_need_package_name)) }
-                return@launch
-            }
-            val (owner, name) = parsed
-            val ok = repo.add(owner, name, packageName.trim(), label.trim())
+            val ok = repo.add(link.owner, link.repo, pkg, label.trim())
             _uiState.update {
                 it.copy(message = if (ok) null else getString(Res.string.github_repo_already_tracked))
             }

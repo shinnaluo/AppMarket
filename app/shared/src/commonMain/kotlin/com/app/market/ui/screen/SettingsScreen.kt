@@ -386,12 +386,9 @@ fun SettingsTab(
                     CrashLogPreference()
                     AppSelfUpdatePreference(githubUpdatesViewModel)
                     ConfigBackupSection(backupViewModel = backupViewModel, backupState = backupState, onPickFile = { pickBackup() })
-                    // 桌面端无「更新」页，首页选项相应剔除
-                    val homePageOptions = if (appManagementSupported) {
-                        listOf(HomePage.TODAY, HomePage.UPDATES, HomePage.SEARCH)
-                    } else {
-                        listOf(HomePage.TODAY, HomePage.SEARCH)
-                    }
+                    // 选项直接取 dock 的四页：商店 / 软件 / 搜索 / 设置，文案也用 dock 的写法，
+                    // 不再出现「更新」这种和底部图标对不上的叫法
+                    val homePageOptions = HomePage.entries
                     WindowDropdownPreference(
                         title = stringResource(Res.string.home_page),
                         summary = stringResource(Res.string.home_page_summary),
@@ -442,8 +439,10 @@ fun SettingsTab(
 private val HomePage.labelRes
     get() = when (this) {
         HomePage.TODAY -> Res.string.nav_today
-        HomePage.UPDATES -> Res.string.nav_updates
+        // 「软件」页就是 dock 第二个图标，以前叫「更新」会和「应用更新」子页混淆
+        HomePage.UPDATES -> Res.string.nav_software
         HomePage.SEARCH -> Res.string.nav_search
+        HomePage.SETTINGS -> Res.string.settings
     }
 
 /** 搜索来源排序：长按任意行上下拖动，顺序同步到搜索框右侧的来源选择器。 */

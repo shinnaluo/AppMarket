@@ -279,6 +279,10 @@ fun AppNavigation(
                 val vm = koinViewModel<ThemeSettingsViewModel>()
                 ThemeSettingsScreen(vm, onBack = { navigator.pop() })
             }
+            entry<Route.GithubImport>(swipeDismiss = swipeBackDirection) {
+                val vm = koinViewModel<com.app.market.viewmodel.GithubImportViewModel>()
+                com.app.market.ui.screen.GithubImportScreen(vm, onBack = { navigator.pop() })
+            }
         }
     }
 }

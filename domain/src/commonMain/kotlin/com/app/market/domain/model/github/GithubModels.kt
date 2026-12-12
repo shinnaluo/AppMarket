@@ -162,6 +162,10 @@ data class GithubRepoSummary(
     val updatedRecent: Boolean = false,
     /** 「像应用」的粗打分，见 [StarClassifier]。 */
     val appScore: Int = 0,
+    /** 仓库 topics：导入器判断「是不是 App / 是不是面具模块 / HA 集成」最强的免费信号。 */
+    val topics: List<String> = emptyList(),
+    /** Fork 仓库基本不是上游应用本体，导入时默认归档。 */
+    val fork: Boolean = false,
 ) {
     val fullName: String get() = "$owner/$name"
     val repoUrl: String get() = "https://github.com/$owner/$name"
@@ -169,6 +173,15 @@ data class GithubRepoSummary(
     /** 这看起来是个能装的 App（按语言、描述、apk 综合判定）。 */
     val looksLikeApp: Boolean get() = StarClassifier.looksLikeApp(appScore)
 }
+
+/** 最新 Release 里挑出来的那个 apk，用于「验证 APK」读包名。 */
+data class GithubApkAsset(
+    val tag: String,
+    val name: String,
+    val url: String,
+    val id: Long,
+    val size: Long,
+)
 
 /**
  * 去掉版本号里的「噪声」：build 前缀（`16-2.6.0`、`v16_2.6.0`）

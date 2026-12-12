@@ -6,6 +6,7 @@ import com.app.market.resources.github_need_keyword
 import com.app.market.resources.github_need_username
 import com.app.market.resources.github_search_no_result
 import com.app.market.resources.github_track_failed
+import com.app.market.resources.github_pkg_unreadable
 import com.app.market.resources.github_tracked_ok
 
 import androidx.compose.runtime.Immutable
@@ -63,6 +64,7 @@ data class GithubDiscoverUiState(
 class GithubDiscoverViewModel(
     private val repo: GithubUpdateRepository,
     private val historyStore: SearchHistoryRepository,
+    private val probe: com.app.market.platform.GithubPackageProbe,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(GithubDiscoverUiState())
@@ -251,10 +253,16 @@ class GithubDiscoverViewModel(
         }
     }
 
-    /** 加入 GitHub 软件更新跟踪；包名留空，之后在软件页补。 */
+    /** 加入 GitHub 软件更新跟踪：先把包名读出来，读不出就不加，避免留一条永远判不出更新的死条目。 */
     fun track(item: GithubRepoSummary) {
         viewModelScope.launch {
-            val ok = repo.add(item.owner, item.name, "", item.name)
+            _uiState.update { it.copy(message = null) }
+            val pkg = probe.probe(item.owner, item.name).getOrDefault("")
+            if (pkg.isBlank()) {
+                _uiState.update { it.copy(message = getString(Res.string.github_pkg_unreadable)) }
+                return@launch
+            }
+            val ok = repo.add(item.owner, item.name, pkg, item.name)
             _uiState.update {
                 it.copy(
                     tracked = if (ok) it.tracked + item.fullName else it.tracked,
