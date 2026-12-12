@@ -270,11 +270,11 @@ class GithubImportViewModel(
         val tracked = repo.tracked.value.map { "${it.owner}/${it.repo}".lowercase() }.toSet()
         val ignored = repo.starIgnored.value.map { it.lowercase() }.toSet()
         val seen = HashSet<String>()
-        return summaries.mapNotNull { summary ->
+        val built = summaries.mapIndexedNotNull { index, summary ->
             val id = summary.fullName.lowercase()
-            if (!seen.add(id)) return@mapNotNull null
+            if (!seen.add(id)) return@mapIndexedNotNull null
             // 已经跟过的不再列出来，省得用户在几百行里挑
-            if (id in tracked || id in ignored) return@mapNotNull null
+            if (id in tracked || id in ignored) return@mapIndexedNotNull null
             val fromList = summary.description.isBlank() && summary.topics.isEmpty()
             val verdict = StarClassifier.classify(
                 name = summary.name,
@@ -285,7 +285,7 @@ class GithubImportViewModel(
                 fork = summary.fork,
                 fromList = fromList,
             )
-            ImportCandidate(
+            index to ImportCandidate(
                 owner = summary.owner,
                 name = summary.name,
                 description = summary.description,
@@ -295,6 +295,17 @@ class GithubImportViewModel(
                 reasonArg = verdict.reasonArg,
             )
         }
+        // 底层排序：apk > 待确认 > 归档/fork > 非 app；同档内保持接口返回的原顺序（星标时间倒序）
+        return built
+            .sortedBy { (_, item) -> tierOf(item.quality) }
+            .map { (_, item) -> item }
+    }
+
+    private fun tierOf(quality: StarClassifier.StarQuality): Int = when (quality) {
+        StarClassifier.StarQuality.APP -> 0
+        StarClassifier.StarQuality.MAYBE -> 1
+        StarClassifier.StarQuality.ARCHIVED -> 2
+        StarClassifier.StarQuality.OTHER -> 3
     }
 
     fun toggle(id: String) {
