@@ -116,6 +116,8 @@ android {
                 "PublicSuffixDatabase.list",
                 "assets/PublicSuffixDatabase.list",
                 "**/PublicSuffixDatabase.list",
+                "/assets/assets/PublicSuffixDatabase.list",
+                "/assets/PublicSuffixDatabase.list",
             )
         }
     }
