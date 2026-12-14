@@ -7,6 +7,7 @@ import com.app.market.domain.model.github.GithubAsset
 import com.app.market.domain.model.github.GithubRateLimit
 import com.app.market.domain.model.github.GithubRepoSummary
 import com.app.market.domain.model.github.GithubTrackedApp
+import com.app.market.domain.model.github.CheckFailure
 import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.model.github.StarClassifier
 import com.app.market.domain.repository.GithubUpdateRepository
@@ -161,7 +162,7 @@ internal class GithubUpdateRepositoryImpl(
                 val item = semaphore.withPermit {
                     // 单个仓库最多等 12 秒：卡住的仓库不该拖死整轮检查
                     withTimeoutOrNull(12_000) { runCatching { fetchLatest(app) }.getOrElse { GithubUpdate(app, error = describe(it)) } }
-                        ?: GithubUpdate(app, error = "检查超时")
+                        ?: GithubUpdate(app, error = CheckFailure.format(CheckFailure.TIMEOUT, ""))
                 }
                 val finished = done.updateAndGet { it + 1 }
                 onProgress(finished, total)
@@ -633,11 +634,16 @@ internal class GithubUpdateRepositoryImpl(
         return json.parseToJsonElement(response.bodyAsText()).jsonObject
     }
 
+    /**
+     * HTTP 失败统一编码，与 Fork 页共用同一套翻译。
+     *
+     * 以前这里直接拼中文，英文界面会蹦出中文；现在只给编码，界面负责翻译。
+     */
     private fun describeHttpError(code: Int): String = when (code) {
-        401 -> "令牌无效（401）"
-        403 -> "接口额度用完或没有权限（403）"
-        404 -> "找不到仓库（404）"
-        else -> "请求失败（HTTP $code）"
+        401 -> CheckFailure.format(CheckFailure.AUTH, "401")
+        403 -> CheckFailure.format(CheckFailure.RATE_LIMIT, "403")
+        404 -> CheckFailure.format(CheckFailure.NOT_FOUND, "404")
+        else -> CheckFailure.format(CheckFailure.UNKNOWN, "HTTP $code")
     }
 
     private suspend fun fetchLatest(app: GithubTrackedApp): GithubUpdate {
@@ -666,7 +672,7 @@ internal class GithubUpdateRepositoryImpl(
         }
         when (response.status.value) {
             404 -> return@coroutineScope null
-            403, 429 -> return@coroutineScope GithubUpdate(app, error = "GitHub 接口限流，稍后再试")
+            403, 429 -> return@coroutineScope GithubUpdate(app, error = CheckFailure.format(CheckFailure.RATE_LIMIT, ""))
         }
         if (response.status.value !in 200..299) {
             return@coroutineScope GithubUpdate(app, error = "HTTP ${response.status.value}")
@@ -696,8 +702,8 @@ internal class GithubUpdateRepositoryImpl(
             return@coroutineScope cached.second.copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
         }
         when (response.status.value) {
-            404 -> return@coroutineScope GithubUpdate(app, error = "仓库不存在或没有发布 Release")
-            403, 429 -> return@coroutineScope GithubUpdate(app, error = "GitHub 接口限流，稍后再试")
+            404 -> return@coroutineScope GithubUpdate(app, error = CheckFailure.format(CheckFailure.NOT_FOUND, ""))
+            403, 429 -> return@coroutineScope GithubUpdate(app, error = CheckFailure.format(CheckFailure.RATE_LIMIT, ""))
         }
         if (response.status.value !in 200..299) {
             return@coroutineScope GithubUpdate(app, error = "HTTP ${response.status.value}")
@@ -790,14 +796,17 @@ internal class GithubUpdateRepositoryImpl(
         var depth = 0
         while (cause != null && depth < 8) {
             when (cause::class.simpleName) {
-                "UnknownHostException", "UnresolvedAddressException" -> return "解析不到 api.github.com"
-                "ConnectException", "ConnectTimeoutException", "NoRouteToHostException" -> return "连不上 api.github.com"
-                "SocketTimeoutException", "HttpRequestTimeoutException", "TimeoutCancellationException" -> return "请求超时"
+                "UnknownHostException", "UnresolvedAddressException" ->
+                    return CheckFailure.format(CheckFailure.DNS, "api.github.com")
+                "ConnectException", "ConnectTimeoutException", "NoRouteToHostException" ->
+                    return CheckFailure.format(CheckFailure.CONNECT, "api.github.com")
+                "SocketTimeoutException", "HttpRequestTimeoutException", "TimeoutCancellationException" ->
+                    return CheckFailure.format(CheckFailure.TIMEOUT, "")
             }
             cause = cause.cause
             depth++
         }
-        return error.message?.take(120)?.takeIf { it.isNotBlank() } ?: "检查失败"
+        return error.message?.take(120)?.takeIf { it.isNotBlank() }?.let { "unknown|$it" } ?: "unknown"
     }
 
     private suspend fun persist(list: List<GithubTrackedApp>) {

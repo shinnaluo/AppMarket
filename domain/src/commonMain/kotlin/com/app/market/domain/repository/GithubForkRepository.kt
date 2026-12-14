@@ -1,5 +1,6 @@
 package com.app.market.domain.repository
 
+import com.app.market.domain.model.github.GithubArtifact
 import com.app.market.domain.model.github.GithubFork
 import kotlinx.coroutines.flow.StateFlow
 
@@ -30,6 +31,9 @@ interface GithubForkRepository {
 
     /** 只查本 App 派发的那次运行；没派发过就直接返回原样。 */
     suspend fun refreshPackage(fork: GithubFork): Result<GithubFork>
+
+    /** 该次运行上传的产物列表（只读，不解析压缩包）。 */
+    suspend fun packArtifacts(fork: GithubFork): Result<List<GithubArtifact>>
 
     /** 把上游合并进 fork（落后且没有本地提交时才有意义）。 */
     suspend fun fastForward(fork: GithubFork): Result<Unit>

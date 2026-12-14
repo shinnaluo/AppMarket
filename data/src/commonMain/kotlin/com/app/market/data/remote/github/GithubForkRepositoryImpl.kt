@@ -6,6 +6,7 @@ import com.app.market.domain.model.github.CheckFailure
 import com.app.market.domain.model.github.PackStatus
 import com.app.market.domain.model.github.RepoKind
 import com.app.market.domain.model.github.StarClassifier
+import com.app.market.domain.model.github.GithubArtifact
 import com.app.market.domain.model.github.GithubFork
 import com.app.market.domain.repository.GithubForkRepository
 import io.ktor.client.HttpClient
@@ -50,6 +51,11 @@ import kotlinx.serialization.json.jsonObject
  *
  * 这一版只读：不做 merge，快进留给后续版本（写操作要先跟用户确认）。
  */
+/** 列表最多翻 5 页（500 个仓库），够用又不至于失控。 */
+private const val MAX_LIST_PAGES = 5
+private const val PAGE_SIZE = 100
+private const val DETAIL_CONCURRENCY = 6
+
 internal class GithubForkRepositoryImpl(
     private val client: HttpClient,
     private val preferences: PreferencesDataSource,
@@ -91,11 +97,29 @@ internal class GithubForkRepositoryImpl(
     override suspend fun forks(onProgress: (done: Int, total: Int) -> Unit): Result<List<GithubFork>> = runCatching {
         if (_token.value.isBlank()) error("需要先填写 GitHub 令牌（至少 repo 权限）")
         // 列表接口不返回 parent，只能按名字再取一次仓库详情拿到上游。
-        val heads = getJsonArray("https://api.github.com/user/repos?per_page=100&affiliation=owner&sort=updated")
-            .mapNotNull { it as? JsonObject }
-            .filter { it.optBoolean("fork") }
-            .take(20)
-            .mapNotNull { repo -> runCatching { forkHeadOf(repo) }.getOrNull() }
+        val repos = mutableListOf<JsonObject>()
+        var page = 1
+        while (page <= MAX_LIST_PAGES) {
+            val batch = getJsonArray(
+                "https://api.github.com/user/repos" +
+                    "?per_page=100&page=$page&affiliation=owner&sort=updated",
+            )
+                .mapNotNull { it as? JsonObject }
+                .filter { it.optBoolean("fork") }
+            repos += batch
+            // 不满一页说明到底了；满页但过滤后为空（比如整页都是非 fork）也别停早了
+            if (batch.size < PAGE_SIZE) break
+            page++
+        }
+        // 详情请求按 6 路并发：串行 20 个仓库光这一步就要十几秒
+        val heads = coroutineScope {
+            val gate = Semaphore(DETAIL_CONCURRENCY)
+            repos.map { repo ->
+                async(Dispatchers.Default) {
+                    gate.withPermit { runCatching { forkHeadOf(repo) }.getOrNull() }
+                }
+            }.awaitAll().filterNotNull()
+        }
         coroutineScope {
             val semaphore = Semaphore(6)
             val total = heads.size
@@ -111,7 +135,7 @@ internal class GithubForkRepositoryImpl(
                             parentRepo = head.parentName,
                             branch = head.branch,
                             parentBranch = head.parentBranch,
-                            error = "对比超时",
+                            error = CheckFailure.format(CheckFailure.TIMEOUT, ""),
                         )
                     }
                     val finished = done.updateAndGet { it + 1 }
@@ -477,6 +501,30 @@ internal class GithubForkRepositoryImpl(
             )
         }
         error(lastError ?: "http_404")
+    }
+
+    /**
+     * 这次运行上传了哪些产物。
+     *
+     * 只读接口，不解析 zip：应用只知道文件名和大小，下载交给下载队列，
+     * 装不装由用户决定（APK 能直接装，模块/HA 的包请自行解压）。
+     */
+    override suspend fun packArtifacts(fork: GithubFork): Result<List<GithubArtifact>> = runCatching {
+        if (fork.packRunId == 0L) return@runCatching emptyList()
+        val body = getJson(
+            "https://api.github.com/repos/${fork.owner}/${fork.repo}/actions/runs/${fork.packRunId}/artifacts",
+        )
+        (body["artifacts"] as? JsonArray)
+            ?.mapNotNull { it as? JsonObject }
+            ?.filterNot { it.optBoolean("expired") }
+            ?.map {
+                GithubArtifact(
+                    id = it.optLong("id"),
+                    name = it.optString("name"),
+                    size = it.optLong("size_in_bytes"),
+                )
+            }
+            .orEmpty()
     }
 
     override suspend fun refreshPackage(fork: GithubFork): Result<GithubFork> = runCatching {

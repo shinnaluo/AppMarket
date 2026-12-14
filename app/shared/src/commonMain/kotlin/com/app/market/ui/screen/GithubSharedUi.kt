@@ -1,6 +1,17 @@
 package com.app.market.ui.screen
 
+import com.app.market.domain.model.github.CheckFailure
 import com.app.market.resources.Res
+import com.app.market.resources.check_err_timeout
+import com.app.market.resources.check_err_connect
+import com.app.market.resources.check_err_dns
+import com.app.market.resources.fork_err_network_line
+import com.app.market.resources.fork_err_timeout
+import com.app.market.resources.fork_err_other
+import com.app.market.resources.fork_err_missing
+import com.app.market.resources.fork_err_token
+import com.app.market.resources.fork_err_rate_limit
+import com.app.market.resources.fork_err_line
 import org.jetbrains.compose.resources.stringResource
 import com.app.market.resources.copy
 import com.app.market.resources.dl_downloaded_full
@@ -154,4 +165,40 @@ internal fun AssetRow(
     }
 }
 
-
+@Composable
+internal fun checkFailureText(raw: String): String {
+    // 新格式：仓库层给出机器可读编码（net_dns / timeout / rate_limit …），界面只翻译
+    val kind = CheckFailure.kindOf(raw)
+    val detail = CheckFailure.detailOf(raw)
+    if (kind != null) {
+        return when (kind) {
+            CheckFailure.DNS -> stringResource(Res.string.check_err_dns, detail)
+            CheckFailure.CONNECT -> stringResource(Res.string.check_err_connect, detail)
+            CheckFailure.TIMEOUT -> stringResource(Res.string.check_err_timeout)
+            CheckFailure.RATE_LIMIT ->
+                stringResource(Res.string.fork_err_line, stringResource(Res.string.fork_err_rate_limit), detail)
+            CheckFailure.AUTH ->
+                stringResource(Res.string.fork_err_line, stringResource(Res.string.fork_err_token), detail)
+            CheckFailure.NOT_FOUND ->
+                stringResource(Res.string.fork_err_line, stringResource(Res.string.fork_err_missing), detail)
+            CheckFailure.UNKNOWN ->
+                stringResource(Res.string.fork_err_line, stringResource(Res.string.fork_err_other), detail)
+        }
+    }
+    // 旧缓存里存的还是纯中文句子，按原样兜底（不再作为主判定路径）
+    val text = raw.lowercase()
+    val legacy = when {
+        "403" in text || "rate limit" in text || "限额" in text || "限流" in raw ->
+            stringResource(Res.string.fork_err_rate_limit)
+        "401" in text || "bad credentials" in text || "令牌" in text ->
+            stringResource(Res.string.fork_err_token)
+        "404" in text || "not found" in text || "找不到" in raw ->
+            stringResource(Res.string.fork_err_missing)
+        "超时" in raw || "timeout" in text -> stringResource(Res.string.fork_err_timeout)
+        "解析不到" in raw || "连不上" in raw || "network" in text ||
+            "unable to resolve" in text || "connection" in text ->
+            return stringResource(Res.string.fork_err_network_line, raw)
+        else -> null
+    }
+    return if (legacy != null) stringResource(Res.string.fork_err_line, legacy, raw) else stringResource(Res.string.fork_err_other)
+}

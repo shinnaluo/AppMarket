@@ -189,7 +189,7 @@ internal fun GithubUpdateDetail(
                         )
                         Text(
                             text = when {
-                                item.error != null -> item.error.orEmpty()
+                                item.error != null -> checkFailureText(item.error.orEmpty())
                                 item.tag.isEmpty() -> stringResource(Res.string.no_release_yet)
                                 item.hasUpdate -> stringResource(Res.string.state_update_available) +
                                     if (item.publishedAt.isNotEmpty()) " · ${item.publishedAt}" else ""

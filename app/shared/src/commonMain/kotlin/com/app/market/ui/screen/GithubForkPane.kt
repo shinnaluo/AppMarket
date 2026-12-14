@@ -24,14 +24,31 @@ import com.app.market.resources.fork_filter_identical
 import com.app.market.resources.fork_identical
 import com.app.market.resources.fork_no_token
 import com.app.market.resources.fork_open
+import com.app.market.resources.fork_artifact_install_hint
+import com.app.market.resources.fork_artifacts
+import com.app.market.resources.fork_artifacts_empty
 import com.app.market.resources.fork_pack
+import com.app.market.resources.fork_artifact_install_hint
+import com.app.market.resources.fork_artifacts
+import com.app.market.resources.fork_artifacts_empty
 import com.app.market.resources.fork_pack_all
+import com.app.market.resources.fork_artifact_install_hint
+import com.app.market.resources.fork_artifacts
+import com.app.market.resources.fork_artifacts_empty
 import com.app.market.resources.fork_pack_line
+import com.app.market.resources.fork_artifact_install_hint
+import com.app.market.resources.fork_artifacts
+import com.app.market.resources.fork_artifacts_empty
 import com.app.market.resources.fork_pack_not_run
+import com.app.market.resources.fork_artifact_install_hint
+import com.app.market.resources.fork_artifacts
+import com.app.market.resources.fork_artifacts_empty
 import com.app.market.resources.fork_packing
 import com.app.market.resources.fork_retrying
 import com.app.market.resources.fork_section_title
 import com.app.market.resources.fork_upstream_line
+import com.app.market.resources.download
+import com.app.market.resources.processing
 import com.app.market.resources.retry
 import com.app.market.resources.tab_fork_follow
 
@@ -53,6 +70,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,6 +92,7 @@ import com.app.market.domain.model.github.CheckFailure
 import com.app.market.domain.model.github.GithubFork
 import com.app.market.domain.model.github.PackStatus
 import com.app.market.domain.model.github.RepoKind
+import com.app.market.ui.util.formatSize
 import com.app.market.ui.util.relativeCheckedAt
 import com.app.market.ui.component.AppCompactButton
 import com.app.market.ui.component.AppQuietButton
@@ -142,6 +161,14 @@ internal fun GithubForkPane(
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val kindFilter by viewModel.kindFilter.collectAsStateWithLifecycle()
     val keyword by viewModel.keyword.collectAsStateWithLifecycle()
+    val artifacts by viewModel.artifacts.collectAsStateWithLifecycle()
+    val artifactLoading by viewModel.artifactLoading.collectAsStateWithLifecycle()
+
+    // 页面可见性：切走/切后台就停掉打包轮询的网络请求
+    DisposableEffect(Unit) {
+        viewModel.setVisible(true)
+        onDispose { viewModel.setVisible(false) }
+    }
 
     val fastForwardable = state.forks.count { it.canFastForward }
     val identical = state.forks.count { it.error == null && !it.canFastForward && it.behindBy == 0 && it.aheadBy == 0 }
@@ -283,10 +310,14 @@ internal fun GithubForkPane(
                     fork = fork,
                     busy = id in forwarding,
                     packing = id in packing,
+                    artifacts = artifacts[id].orEmpty(),
+                    artifactLoading = id in artifactLoading,
                     onOpen = viewModel::openUrl,
                     onPackage = { viewModel.triggerPackage(fork) },
                     onFastForward = { viewModel.fastForward(fork) },
                     onRetry = { viewModel.retry(fork) },
+                    onLoadArtifacts = { viewModel.loadArtifacts(fork) },
+                    onDownloadArtifact = { viewModel.downloadArtifact(fork, it) },
                 )
             }
         } else if (!state.checked && state.error == null && savedToken.isNotBlank() && !state.loading) {
@@ -312,10 +343,14 @@ private fun GithubForkCard(
     fork: GithubFork,
     busy: Boolean,
     packing: Boolean,
+    artifacts: List<com.app.market.domain.model.github.GithubArtifact>,
+    artifactLoading: Boolean,
     onOpen: (String) -> Unit,
     onPackage: () -> Unit,
     onFastForward: () -> Unit,
     onRetry: () -> Unit,
+    onLoadArtifacts: () -> Unit,
+    onDownloadArtifact: (com.app.market.domain.model.github.GithubArtifact) -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -339,7 +374,7 @@ private fun GithubForkCard(
             )
             Text(
                 text = when {
-                    fork.error != null -> forkErrorHeadline(fork.error.orEmpty())
+                    fork.error != null -> checkFailureText(fork.error.orEmpty())
                     fork.canFastForward -> stringResource(Res.string.fork_behind_ff, fork.behindBy)
                     fork.behindBy > 0 && fork.aheadBy > 0 ->
                         stringResource(Res.string.fork_diverged, fork.behindBy, fork.aheadBy)
@@ -375,7 +410,63 @@ private fun GithubForkCard(
                     fork.packUrl?.let(onOpen)
                 },
             )
-Row(
+            // 打包成功才给产物入口：没产物没运行的时候点它只会白跑一次请求
+            if (fork.packStatus == PackStatus.SUCCESS && fork.packRunId > 0L) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 4.dp),
+                ) {
+                    Text(
+                        text = if (artifactLoading) {
+                            stringResource(Res.string.processing)
+                        } else {
+                            stringResource(Res.string.fork_artifacts)
+                        },
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.clickable(enabled = !artifactLoading) { onLoadArtifacts() },
+                    )
+                    Text(
+                        text = stringResource(Res.string.fork_artifact_install_hint),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                artifacts.forEach { artifact ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = artifact.name,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = if (artifact.size > 0) formatSize(artifact.size) else "",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        AppQuietButton(
+                            text = stringResource(Res.string.download),
+                            onClick = { onDownloadArtifact(artifact) },
+                        )
+                    }
+                }
+                if (artifacts.isEmpty() && !artifactLoading) {
+                    Text(
+                        text = stringResource(Res.string.fork_artifacts_empty),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+
+            Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = 8.dp),
@@ -437,42 +528,4 @@ private fun packStateLabel(code: String): String = when (code) {
     PackStatus.SUCCESS -> stringResource(Res.string.pack_state_success)
     PackStatus.FAILED -> stringResource(Res.string.pack_state_failed)
     else -> stringResource(Res.string.pack_state_unknown)
-}
-
-@Composable
-private fun forkErrorHeadline(raw: String): String {
-    // 新格式：仓库层给出机器可读编码（net_dns / timeout / rate_limit …），界面只翻译
-    val kind = CheckFailure.kindOf(raw)
-    val detail = CheckFailure.detailOf(raw)
-    if (kind != null) {
-        return when (kind) {
-            CheckFailure.DNS -> stringResource(Res.string.check_err_dns, detail)
-            CheckFailure.CONNECT -> stringResource(Res.string.check_err_connect, detail)
-            CheckFailure.TIMEOUT -> stringResource(Res.string.check_err_timeout)
-            CheckFailure.RATE_LIMIT ->
-                stringResource(Res.string.fork_err_line, stringResource(Res.string.fork_err_rate_limit), detail)
-            CheckFailure.AUTH ->
-                stringResource(Res.string.fork_err_line, stringResource(Res.string.fork_err_token), detail)
-            CheckFailure.NOT_FOUND ->
-                stringResource(Res.string.fork_err_line, stringResource(Res.string.fork_err_missing), detail)
-            CheckFailure.UNKNOWN ->
-                stringResource(Res.string.fork_err_line, stringResource(Res.string.fork_err_other), detail)
-        }
-    }
-    // 旧缓存里存的还是纯中文句子，按原样兜底（不再作为主判定路径）
-    val text = raw.lowercase()
-    val legacy = when {
-        "403" in text || "rate limit" in text || "限额" in text || "限流" in raw ->
-            stringResource(Res.string.fork_err_rate_limit)
-        "401" in text || "bad credentials" in text || "令牌" in text ->
-            stringResource(Res.string.fork_err_token)
-        "404" in text || "not found" in text || "找不到" in raw ->
-            stringResource(Res.string.fork_err_missing)
-        "超时" in raw || "timeout" in text -> stringResource(Res.string.fork_err_timeout)
-        "解析不到" in raw || "连不上" in raw || "network" in text ||
-            "unable to resolve" in text || "connection" in text ->
-            return stringResource(Res.string.fork_err_network_line, raw)
-        else -> null
-    }
-    return if (legacy != null) stringResource(Res.string.fork_err_line, legacy, raw) else stringResource(Res.string.fork_err_other)
 }

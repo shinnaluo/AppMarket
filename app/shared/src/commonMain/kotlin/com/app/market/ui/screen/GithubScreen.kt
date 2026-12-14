@@ -731,7 +731,7 @@ private fun GithubUpdateCard(
             Spacer(Modifier.height(6.dp))
             when {
                 item.error != null -> Text(
-                    text = item.error.orEmpty(),
+                    text = checkFailureText(item.error.orEmpty()),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.error,
                 )

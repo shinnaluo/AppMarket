@@ -219,3 +219,16 @@ internal fun normalizeVersion(raw: String): String {
     Regex("^\\d+[-_](?=\\d).*").find(value)?.let { value = value.substringAfter('-', value).substringAfter('_', value) }
     return value
 }
+
+/**
+ * Actions 运行上传的一个产物。
+ *
+ * [name] 就是打包时声明的名字（`.apk` / `.zip`），界面据此提示能不能直接安装。
+ */
+data class GithubArtifact(
+    val id: Long,
+    val name: String,
+    val size: Long = 0L,
+) {
+    val isApk: Boolean get() = name.endsWith(".apk", ignoreCase = true)
+}

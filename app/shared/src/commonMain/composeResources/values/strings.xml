@@ -337,6 +337,12 @@
     <string name="fork_pack_all_start">Packing %1$s APK repos…</string>
     <string name="fork_pack_all_done">Dispatched: %1$s ok, %2$s failed</string>
     <string name="fork_pack_none">No APK repo to pack</string>
+    <string name="fork_artifacts">Artifacts</string>
+    <string name="fork_artifacts_empty">This run has no downloadable artifact</string>
+    <string name="fork_artifacts_failed">Failed to read artifacts, try again later</string>
+    <string name="fork_artifact_install_hint">APK can be installed; unzip archives yourself</string>
+    <string name="fork_download_queued">Queued: %1$s</string>
+    <string name="fork_pack_done_title">Pack finished</string>
     <string name="fork_retrying">Retrying…</string>
     <string name="fork_compare">Compare</string>
     <string name="fork_open">Open</string>

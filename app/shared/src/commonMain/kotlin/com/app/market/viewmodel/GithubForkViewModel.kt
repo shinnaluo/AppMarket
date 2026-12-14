@@ -20,6 +20,10 @@ import com.app.market.resources.fork_ff_start
 import com.app.market.resources.fork_ff_summary
 import com.app.market.resources.fork_pack_all_done
 import com.app.market.resources.fork_pack_all_start
+import com.app.market.resources.fork_artifacts_empty
+import com.app.market.resources.fork_artifacts_failed
+import com.app.market.resources.fork_download_queued
+import com.app.market.resources.fork_pack_done_title
 import com.app.market.resources.fork_pack_none
 import com.app.market.resources.fork_pack_result
 import com.app.market.resources.fork_pack_start
@@ -40,9 +44,12 @@ import com.app.market.resources.token_saved_verifying
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.app.market.domain.model.download.DownloadMeta
+import com.app.market.domain.model.github.GithubArtifact
 import com.app.market.domain.model.github.GithubFork
 import com.app.market.domain.model.github.PackStatus
 import com.app.market.domain.model.github.RepoKind
+import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.GithubForkRepository
 import com.app.market.platform.UiPlatform
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +58,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
+
+/** 轮询节奏：每 3 秒看一眼可见性，可见时最快 8 秒查一次，总共最多跟 12 分钟。 */
+private const val POLL_TICK_MS = 3_000L
+private const val POLL_INTERVAL_MS = 8_000L
+private const val POLL_BUDGET_MS = 12 * 60_000L
+private const val PACK_SESSION = "fork-pack"
 
 @Immutable
 data class GithubForkUiState(
@@ -65,10 +78,30 @@ data class GithubForkUiState(
 /** GitHub 页的「Fork 项目跟进」子页：列自家 fork 与上游的提交差。 */
 class GithubForkViewModel(
     private val repo: GithubForkRepository,
+    private val downloads: DownloadRepository,
     private val uiPlatform: UiPlatform,
 ) : ViewModel() {
 
     val token: StateFlow<String> = repo.token
+
+    /**
+     * 当前页面是否在前台可见。
+     *
+     * 打包轮询一次最多跟 12 分钟，如果用户切走还在每 10 秒发请求，纯属白耗电耗流量；
+     * 不可见时暂停网络请求，回到页面立刻补一次。
+     */
+    private val _visible = MutableStateFlow(false)
+
+    fun setVisible(value: Boolean) {
+        _visible.value = value
+    }
+
+    /** 每次运行的产物：key 是 owner/repo，只在用户点「产物」时才去拉。 */
+    private val _artifacts = MutableStateFlow<Map<String, List<GithubArtifact>>>(emptyMap())
+    val artifacts: StateFlow<Map<String, List<GithubArtifact>>> = _artifacts.asStateFlow()
+
+    private val _artifactLoading = MutableStateFlow<Set<String>>(emptySet())
+    val artifactLoading: StateFlow<Set<String>> = _artifactLoading.asStateFlow()
 
     private val _uiState = MutableStateFlow(GithubForkUiState())
     val uiState: StateFlow<GithubForkUiState> = _uiState.asStateFlow()
@@ -89,7 +122,8 @@ class GithubForkViewModel(
                 )
                 // 上次点过打包、App 却被关掉的：只续查这一条自己派发的运行，不碰别的仓库
                 cached.filter {
-                    it.packRunId > 0L &&
+                    it.packRequestedAt > 0L &&
+                        (it.packRunId > 0L || it.packWorkflow.isNotBlank()) &&
                         (it.packStatus == PackStatus.QUEUED || it.packStatus == PackStatus.RUNNING)
                 }.forEach { fork -> launch { pollPackage(fork, quiet = true) } }
             }
@@ -205,38 +239,111 @@ class GithubForkViewModel(
     }
 
     /**
-     * 每 10 秒看一次这次运行，最多 12 分钟。
+     * 跟着这次运行看结果：可见时每 8 秒查一次，最多跟 12 分钟。
      *
-     * 派发后运行可能十几秒才出现在列表里，所以 runId 还是 0 时也要继续（仓库层会按
-     * 工作流 + 基线继续定位），不能一进来就退出——那正是「打包完列表不刷新」的原因。
+     * 三条规则：
+     * 1. 派发后运行可能十几秒才出现在列表里，runId 还是 0 时也要继续（仓库层按工作流 + 基线继续定位）；
+     * 2. 页面不可见（切走 / 切后台）不发请求，只等到可见再补，避免后台每 10 秒打一次 GitHub；
+     * 3. 出结果就停下，并在系统通知里留一条，人不在页面上也能知道。
      */
     private suspend fun pollPackage(started: GithubFork, quiet: Boolean = false) {
         val id = "${started.owner}/${started.repo}"
         var current = started
-        repeat(72) { round ->
-            kotlinx.coroutines.delay(10_000)
-            val refreshed = repo.refreshPackage(current).getOrNull() ?: return@repeat
+        // 第一次可见才开始计时：一直没打开页面就不该把 12 分钟耗掉
+        var deadline = 0L
+        var lastPoll = 0L
+        var visibleRounds = 0
+        while (true) {
+            kotlinx.coroutines.delay(POLL_TICK_MS)
+            if (!_visible.value) {
+                lastPoll = 0L
+                continue
+            }
+            val now = Clock.System.now().toEpochMilliseconds()
+            if (deadline == 0L) deadline = now + POLL_BUDGET_MS
+            if (now > deadline) break
+            if (lastPoll != 0L && now - lastPoll < POLL_INTERVAL_MS) continue
+            lastPoll = now
+            val refreshed = repo.refreshPackage(current).getOrNull() ?: continue
             // 状态没变也回写：第一次定位到 run、拿到 html_url 都靠这一步
             current = refreshed
             patchFork(current)
-            if (!quiet && round % 3 == 0 && current.packStatus != PackStatus.SUCCESS &&
+            visibleRounds++
+            if (!quiet && visibleRounds % 3 == 0 && current.packStatus != PackStatus.SUCCESS &&
                 current.packStatus != PackStatus.FAILED
             ) {
                 _actionMessage.value = getString(Res.string.fork_pack_still_running, id)
             }
             if (current.packStatus == PackStatus.SUCCESS || current.packStatus == PackStatus.FAILED) {
+                val ok = current.packStatus == PackStatus.SUCCESS
                 val label = getString(
-                    if (current.packStatus == PackStatus.SUCCESS) {
-                        Res.string.pack_state_success
-                    } else {
-                        Res.string.pack_state_failed
-                    },
+                    if (ok) Res.string.pack_state_success else Res.string.pack_state_failed,
                 )
-                if (!quiet) _actionMessage.value = getString(Res.string.fork_pack_result, id, label)
+                _actionMessage.value = getString(Res.string.fork_pack_result, id, label)
+                // 系统通知：人切走了也能看到结果（沿用检测结果通知的通道与开关）
+                uiPlatform.showCheckResult(
+                    getString(Res.string.fork_pack_done_title),
+                    getString(Res.string.fork_pack_result, id, label),
+                    4,
+                    PACK_SESSION,
+                )
                 return
             }
         }
-        if (!quiet) _actionMessage.value = getString(Res.string.fork_pack_still_running, id)
+        _actionMessage.value = getString(Res.string.fork_pack_still_running, id)
+    }
+
+    /** 拉一次这次运行上传的产物；同一仓库重复点不重复请求。 */
+    fun loadArtifacts(fork: GithubFork) {
+        val id = "${fork.owner}/${fork.repo}"
+        if (id in _artifactLoading.value) return
+        viewModelScope.launch {
+            _artifactLoading.value = _artifactLoading.value + id
+            repo.packArtifacts(fork).fold(
+                onSuccess = { list ->
+                    _artifacts.value = _artifacts.value + (id to list)
+                    if (list.isEmpty()) _actionMessage.value = getString(Res.string.fork_artifacts_empty, id)
+                },
+                onFailure = {
+                    _actionMessage.value = getString(Res.string.fork_artifacts_failed, id)
+                },
+            )
+            _artifactLoading.value = _artifactLoading.value - id
+        }
+    }
+
+    /**
+     * 把产物交给应用内下载队列，落在「下载/AppMarket」。
+     *
+     * 不走自动安装：产物可能是模块或 HA 的 zip，硬装只会失败；用户拿到文件自己决定。
+     */
+    fun downloadArtifact(fork: GithubFork, artifact: GithubArtifact) {
+        val token = repo.token.value
+        if (token.isBlank()) {
+            viewModelScope.launch { _actionMessage.value = getString(Res.string.fork_err_token) }
+            return
+        }
+        downloads.start(
+            DownloadMeta(
+                appId = 0L,
+                packageName = "gh-artifact-${fork.owner}-${fork.repo}-${artifact.id}",
+                displayName = artifact.name,
+                versionName = "",
+                versionCode = 0L,
+                url = "https://api.github.com/repos/${fork.owner}/${fork.repo}/actions/artifacts/${artifact.id}/zip",
+                size = artifact.size,
+                changeLog = "",
+                requestHeaders = mapOf(
+                    "Accept" to "application/octet-stream",
+                    "Authorization" to "Bearer $token",
+                    "X-GitHub-Api-Version" to "2022-11-28",
+                ),
+            ),
+            installAfterDownload = false,
+        )
+        viewModelScope.launch {
+            _actionMessage.value = getString(Res.string.fork_download_queued, artifact.name)
+        }
     }
 
     /** 单条 fork 的最新状态写回列表并落缓存，别的条目不动。 */
