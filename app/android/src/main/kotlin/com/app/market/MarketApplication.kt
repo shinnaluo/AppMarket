@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import com.app.market.data.platform.DebugLogging
+import com.app.market.data.platform.clearResilientDns
 import com.app.market.data.platform.ThemePlatformPreferenceContract
 import com.app.market.di.dataModules
 import com.app.market.di.uiPlatformModule
@@ -54,6 +55,15 @@ class MarketApplication : Application(), KoinComponent {
                 Context.MODE_PRIVATE,
             ).getBoolean(ThemePlatformPreferenceContract.PREDICTIVE_BACK_KEY, false)
             setEnableOnBackInvokedCallback(applicationInfo, predictiveBackEnabled)
+        }
+        // 换网后旧 DNS 缓存里的地址基本连不通：直接作废，让下一次 GitHub 请求重新解析
+        runCatching {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            cm?.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    clearResilientDns()
+                }
+            })
         }
         val applicationModule = module {
             single<Context> { this@MarketApplication.applicationContext }

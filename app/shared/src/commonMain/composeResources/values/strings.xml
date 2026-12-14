@@ -166,6 +166,16 @@
     <string name="installer_delta_fallback_toast">Delta update failed for %1$s, downloading full package: %2$s</string>
     <string name="installer_save_to_downloads">Save to Download</string>
     <string name="installer_save_to_downloads_summary">Also save the package to the system Download folder</string>
+    <string name="download_target">Download method</string>
+    <string name="download_target_summary">Who handles external direct links such as GitHub assets</string>
+    <string name="download_target_builtin">In-app download</string>
+    <string name="download_target_builtin_summary">Resumable and delta downloads, installs right after finishing</string>
+    <string name="download_target_system">System download manager</string>
+    <string name="download_target_system_summary">Saves to the system Download folder, auto-resumes, shows progress in the shade</string>
+    <string name="download_target_browser">Browser</string>
+    <string name="download_target_browser_summary">Opens the direct link in a browser or another downloader</string>
+    <string name="github_external_system">Handed to the system download manager, check progress in the notification shade</string>
+    <string name="github_external_browser">Opened the download link in your browser</string>
     <string name="installer_no_user_action">No user confirmation</string>
     <string name="installer_no_user_action_summary">Try to install apps without user interaction</string>
     <string name="installer_delete_after_install">Delete APK after installation</string>

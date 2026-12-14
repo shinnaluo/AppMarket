@@ -7,6 +7,7 @@ import com.app.market.data.install.HyperOsFocusCapability
 import com.app.market.data.local.PreferenceChanges
 import com.app.market.data.local.PreferencesDataSource
 import com.app.market.data.local.preferences.InstallerPreferenceKeys
+import com.app.market.domain.model.installer.DownloadTarget
 import com.app.market.domain.model.installer.InstallerMode
 import com.app.market.domain.repository.InstallerPreferencesRepository
 import kotlinx.coroutines.sync.Mutex
@@ -40,6 +41,13 @@ internal class InstallerPreferencesRepositoryImpl(
     override suspend fun setSaveToDownloads(enabled: Boolean) {
         migrateSavePreference()
         preferences.put(InstallerPreferenceKeys.SaveToDownloads, enabled)
+    }
+
+    override suspend fun downloadTarget(): DownloadTarget =
+        DownloadTarget.fromKey(preferences.read(InstallerPreferenceKeys.DownloadTarget))
+
+    override suspend fun setDownloadTarget(target: DownloadTarget) {
+        preferences.put(InstallerPreferenceKeys.DownloadTarget, target.key)
     }
 
     override fun userActionNotRequiredConfigurable(): Boolean =

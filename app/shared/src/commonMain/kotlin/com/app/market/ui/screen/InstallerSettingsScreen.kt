@@ -20,9 +20,18 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.app.market.domain.model.installer.DownloadTarget
 import com.app.market.domain.model.installer.InstallerMode
 import com.app.market.resources.Res
 import com.app.market.resources.cancel
+import com.app.market.resources.download_target
+import com.app.market.resources.download_target_browser
+import com.app.market.resources.download_target_browser_summary
+import com.app.market.resources.download_target_builtin
+import com.app.market.resources.download_target_builtin_summary
+import com.app.market.resources.download_target_summary
+import com.app.market.resources.download_target_system
+import com.app.market.resources.download_target_system_summary
 import com.app.market.resources.installer_background_protection
 import com.app.market.resources.installer_background_protection_hint
 import com.app.market.resources.installer_background_protection_off
@@ -159,6 +168,39 @@ fun InstallerSettingsScreen(
                             onCheckedChange = viewModel::setUserActionNotRequiredEnabled,
                         )
                     }
+                }
+            }
+
+            item(key = "download_target") {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(Res.string.download_target),
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    InstallerModeRow(
+                        label = stringResource(Res.string.download_target_builtin),
+                        summary = stringResource(Res.string.download_target_builtin_summary),
+                        selected = state.downloadTarget == DownloadTarget.BUILT_IN,
+                        onClick = { viewModel.setDownloadTarget(DownloadTarget.BUILT_IN) },
+                    )
+                    InstallerModeRow(
+                        label = stringResource(Res.string.download_target_system),
+                        summary = stringResource(Res.string.download_target_system_summary),
+                        selected = state.downloadTarget == DownloadTarget.SYSTEM,
+                        onClick = { viewModel.setDownloadTarget(DownloadTarget.SYSTEM) },
+                    )
+                    InstallerModeRow(
+                        label = stringResource(Res.string.download_target_browser),
+                        summary = stringResource(Res.string.download_target_browser_summary),
+                        selected = state.downloadTarget == DownloadTarget.BROWSER,
+                        onClick = { viewModel.setDownloadTarget(DownloadTarget.BROWSER) },
+                    )
+                    Text(
+                        text = stringResource(Res.string.download_target_summary),
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
                 }
             }
 

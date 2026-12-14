@@ -3,6 +3,7 @@ package com.app.market.viewmodel
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.app.market.domain.model.installer.DownloadTarget
 import com.app.market.domain.model.installer.InstallerCandidate
 import com.app.market.domain.model.installer.InstallerMode
 import com.app.market.domain.repository.InstallerDiscoveryRepository
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 data class InstallerSettingsUiState(
     val mode: InstallerMode = InstallerMode.STANDARD,
     val saveToDownloads: Boolean = false,
+    val downloadTarget: DownloadTarget = DownloadTarget.BUILT_IN,
     val userActionNotRequiredConfigurable: Boolean = false,
     val userActionNotRequiredEnabled: Boolean = false,
     val deltaUpdateSupported: Boolean = false,
@@ -77,6 +79,7 @@ class InstallerSettingsViewModel(
         _uiState.value = InstallerSettingsUiState(
             mode = mode,
             saveToDownloads = controller.saveToDownloads(),
+            downloadTarget = controller.downloadTarget(),
             userActionNotRequiredConfigurable = controller.userActionNotRequiredConfigurable(),
             userActionNotRequiredEnabled = controller.userActionNotRequiredEnabled(),
             deltaUpdateSupported = controller.deltaUpdateSupported(),
@@ -169,6 +172,11 @@ class InstallerSettingsViewModel(
     fun setSaveToDownloads(enabled: Boolean) {
         _uiState.update { it.copy(saveToDownloads = enabled) }
         viewModelScope.launch { controller.setSaveToDownloads(enabled) }
+    }
+
+    fun setDownloadTarget(target: DownloadTarget) {
+        _uiState.update { it.copy(downloadTarget = target) }
+        viewModelScope.launch { controller.setDownloadTarget(target) }
     }
 
     fun setUserActionNotRequiredEnabled(enabled: Boolean) {

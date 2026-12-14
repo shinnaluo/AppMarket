@@ -1,6 +1,10 @@
 package com.app.market.ui.screen
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,15 +12,27 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,6 +47,7 @@ import com.app.market.resources.download_finished
 import com.app.market.resources.download_paused
 import com.app.market.resources.download_ready
 import com.app.market.resources.downloading_apps
+import com.app.market.resources.delete
 import com.app.market.resources.downloading_apps_empty
 import com.app.market.resources.downloading_short
 import com.app.market.resources.installing_short
@@ -43,6 +60,7 @@ import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.model.AppActionKind
 import com.app.market.ui.util.appDisplayName
 import com.app.market.viewmodel.DownloadingAppsViewModel
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -95,14 +113,19 @@ fun DownloadingAppsScreen(
                         isLast = index == entries.lastIndex,
                         modifier = Modifier.animateItem(placementSpec = null),
                     ) {
-                        DownloadingAppRow(
-                            state = state,
-                            actionText = downloadText,
+                        SwipeToDeleteRow(
+                            onDelete = { viewModel.remove(state) },
                             onOpenDetail = { onOpenDetail(state) },
-                            onResume = { viewModel.resume(state) },
-                            onInstallDownloaded = viewModel::installDownloaded,
-                            onCancel = viewModel::pause,
-                        )
+                        ) {
+                            DownloadingAppRow(
+                                state = state,
+                                actionText = downloadText,
+                                onOpenDetail = { onOpenDetail(state) },
+                                onResume = { viewModel.resume(state) },
+                                onInstallDownloaded = viewModel::installDownloaded,
+                                onCancel = viewModel::pause,
+                            )
+                        }
                     }
                 }
             }
@@ -183,4 +206,80 @@ private fun statusText(state: DownloadState): String = when (state.phase) {
     }
 
     DownloadPhase.FAILED -> state.errorMessage.ifBlank { stringResource(Res.string.download_failed) }
+}
+
+/**
+ * 左滑露出「删除」，松手超过阈值就删；不足阈值回弹。
+ *
+ * 不用系统 SwipeToDismiss：这一行右侧还有操作按钮，滑动要跟手势实时联动，
+ * 用手指位移而不是速度判定，短滑也不会误删。
+ */
+@Composable
+private fun SwipeToDeleteRow(
+    onDelete: () -> Unit,
+    onOpenDetail: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    val actionWidthPx = with(density) { 96.dp.toPx() }
+    val thresholdPx = actionWidthPx * 0.6f
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val currentOnDelete by rememberUpdatedState(onDelete)
+    val deleteLabel = stringResource(Res.string.delete)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(0.dp)),
+    ) {
+        // 底层删除条：只在滑开时露出来
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(vertical = 2.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFFE5484D)),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            Text(
+                text = deleteLabel,
+                modifier = Modifier
+                    .width(with(density) { 96.dp })
+                    .clickable {
+                        currentOnDelete()
+                    },
+                color = Color.White,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                style = MiuixTheme.textStyles.headline2,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(offset.value.toInt(), 0) }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            scope.launch {
+                                if (offset.value <= -thresholdPx) {
+                                    currentOnDelete()
+                                    offset.snapTo(0f)
+                                } else {
+                                    offset.animateTo(0f, tween(160))
+                                }
+                            }
+                        },
+                        onDragCancel = {
+                            scope.launch { offset.animateTo(0f, tween(160)) }
+                        },
+                    ) { change, dragAmount ->
+                        change.consume()
+                        val next = (offset.value + dragAmount).coerceIn(-actionWidthPx, 0f)
+                        scope.launch { offset.snapTo(next) }
+                    }
+                },
+        ) {
+            content()
+        }
+    }
 }

@@ -23,4 +23,7 @@ interface DownloadRepository {
 
     /** 续传被系统中断（冻结 / 后台起服务被拒）而暂停的任务；回到前台或冷启动时调用。 */
     fun resumeInterrupted() = Unit
+
+    /** 对账：已装成功但状态还停在安装中的任务（回执/广播丢失）；回到前台或冷启动时调用。 */
+    fun reconcilePendingInstalls() = Unit
 }

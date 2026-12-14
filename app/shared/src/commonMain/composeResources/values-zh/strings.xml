@@ -166,6 +166,16 @@
     <string name="installer_delta_fallback_toast">%1$s 增量更新失败，回退全量下载：%2$s</string>
     <string name="installer_save_to_downloads">保存到 Download</string>
     <string name="installer_save_to_downloads_summary">安装时同时保存到系统 Download 目录</string>
+    <string name="download_target">下载方式</string>
+    <string name="download_target_summary">GitHub 等外部直链交给谁下载</string>
+    <string name="download_target_builtin">应用内下载</string>
+    <string name="download_target_builtin_summary">断点续传、增量更新，下完直接调安装器</string>
+    <string name="download_target_system">系统下载管理器</string>
+    <string name="download_target_system_summary">落系统 Download 目录，断网自动续，通知栏看进度</string>
+    <string name="download_target_browser">浏览器</string>
+    <string name="download_target_browser_summary">用浏览器打开直链，交给浏览器或其他下载器</string>
+    <string name="github_external_system">已交给系统下载管理器，可在通知栏查看进度</string>
+    <string name="github_external_browser">已用浏览器打开下载链接</string>
     <string name="installer_no_user_action">无需用户确认</string>
     <string name="installer_no_user_action_summary">尝试在无需用户操作的情况下安装应用</string>
     <string name="installer_delete_after_install">安装完成删除安装包</string>

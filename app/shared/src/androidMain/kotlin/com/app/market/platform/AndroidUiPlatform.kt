@@ -172,6 +172,41 @@ class AndroidUiPlatform(
         return runCatching { context.startActivity(intent) }.isSuccess
     }
 
+    override fun downloadExternally(
+        url: String,
+        fileName: String,
+        mimeType: String,
+        title: String,
+        headers: Map<String, String>,
+        viaBrowser: Boolean,
+    ): Boolean {
+        if (url.isBlank()) return false
+        if (viaBrowser) return openUrl(url)
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? android.app.DownloadManager
+            ?: return false
+        val safeName = fileName.ifBlank { "download.apk" }.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        return runCatching {
+            val request = android.app.DownloadManager.Request(Uri.parse(url))
+                .setTitle(title.ifBlank { safeName })
+                .setDescription(safeName)
+                .setMimeType(mimeType)
+                .setNotificationVisibility(
+                    android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(true)
+            headers.forEach { (name, value) -> request.addRequestHeader(name, value) }
+            // Q 起可以直接写公共 Download 目录；再早的版本没有存储权限时落到应用专属目录
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName)
+            } else {
+                request.setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, safeName)
+            }
+            manager.enqueue(request)
+            true
+        }.getOrDefault(false)
+    }
+
     override fun openAppSettings(): Boolean {
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,

@@ -101,6 +101,8 @@ internal class AndroidDownloadDataSource(
             }
             // 冷启动：把上次被系统冻结/杀掉而中断的任务自动接上
             resumeInterrupted()
+            // 冷启动对账：上次装完但没收到回执的任务直接收尾
+            reconcilePendingInstalls()
         }
     }
 
@@ -336,6 +338,33 @@ internal class AndroidDownloadDataSource(
     override suspend fun onPendingUserAction(taskId: String) {
         restored.await()
         updateRecord(taskId) { it.copy(phase = DownloadPhase.AWAITING_USER_ACTION) }
+        // 用户在系统弹窗里点了安装之后，PACKAGE_ADDED 广播和小米系 ROM 的回执都可能被压制，
+        // 不盯着就会永远停在「等待安装完成」。这里只轮询本机已装版本，命中即收尾。
+        scope.launch { awaitInstallAfterUserAction(taskId) }
+    }
+
+    /**
+     * 等待用户确认后的安装结果。
+     *
+     * 只读 PackageManager（不发广播依赖），命中就按「已安装」收尾；超时不动状态——
+     * 用户可能只是还没点，判失败会更让人困惑。
+     */
+    private suspend fun awaitInstallAfterUserAction(taskId: String) {
+        val record = tasks.get(taskId) ?: return
+        val packageName = record.request.packageName
+        val expected = record.request.versionCode
+        var elapsed = 0L
+        while (elapsed < USER_ACTION_CONFIRM_TIMEOUT_MS) {
+            delay(INSTALL_CONFIRM_INTERVAL_MS)
+            elapsed += INSTALL_CONFIRM_INTERVAL_MS
+            val current = tasks.get(taskId) ?: return
+            if (current.phase != DownloadPhase.AWAITING_USER_ACTION) return
+            val installed = runCatching { packages.freshInstalledVersionCode(packageName) }.getOrNull()
+            if (installed != null && (expected <= 0L || installed >= expected)) {
+                onPackageChanged(packageName)
+                return
+            }
+        }
     }
 
     override suspend fun onResult(taskId: String, status: Int, message: String?) {
@@ -410,6 +439,27 @@ internal class AndroidDownloadDataSource(
             elapsed += INSTALL_CONFIRM_INTERVAL_MS
         }
         timeOutInstall(taskId, "安装结果未回传，请重试")
+    }
+
+    /**
+     * 对账：进程被杀 / 广播丢失后，已装成功的任务还停在 INSTALLING / AWAITING_USER_ACTION。
+     * 只比对 PackageManager 里的版本，命中就按已安装收尾，不改动其他任务。
+     */
+    override fun reconcilePendingInstalls() {
+        scope.launch {
+            restored.await()
+            tasks.all()
+                .filter { it.phase in PendingResultPhases }
+                .forEach { record ->
+                    val expected = record.request.versionCode
+                    val installed = runCatching {
+                        packages.freshInstalledVersionCode(record.request.packageName)
+                    }.getOrNull() ?: return@forEach
+                    if (expected <= 0L || installed >= expected) {
+                        onPackageChanged(record.request.packageName)
+                    }
+                }
+        }
     }
 
     /** 无回执的 INSTALLING / AWAITING_USER_ACTION 收敛回可操作相位：有本地包退回 DOWNLOADED，否则判失败。 */
@@ -803,6 +853,7 @@ internal class AndroidDownloadDataSource(
         const val PRIVILEGED_CONFIRM_TIMEOUT_MS = 30_000L
         const val STANDARD_CONFIRM_TIMEOUT_MS = 180_000L
         const val INSTALL_CONFIRM_INTERVAL_MS = 800L
+        const val USER_ACTION_CONFIRM_TIMEOUT_MS = 600_000L
         const val MAX_CONCURRENT_DOWNLOADS = 3
         const val STALE_INSTALL_AGE_MS = 30 * 60 * 1000L
     }

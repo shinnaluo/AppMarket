@@ -10,9 +10,11 @@ import com.app.market.domain.model.github.RepoLink
 import com.app.market.domain.model.github.RepoLinkKind
 import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.model.github.compareVersion
+import com.app.market.domain.model.installer.DownloadTarget
 import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.GithubUpdateRepository
 import com.app.market.domain.repository.InstalledPackagesRepository
+import com.app.market.domain.repository.InstallerPreferencesRepository
 import com.app.market.platform.ApkManifestInfo
 import com.app.market.platform.UiPlatform
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +42,8 @@ import com.app.market.resources.github_check_kept_previous
 import com.app.market.resources.github_check_repos_line
 import com.app.market.resources.github_check_running_title
 import com.app.market.resources.github_check_start_line
+import com.app.market.resources.github_external_browser
+import com.app.market.resources.github_external_system
 import com.app.market.resources.github_link_is_list
 import com.app.market.resources.github_link_is_user
 import com.app.market.resources.github_pkg_unreadable
@@ -71,6 +75,7 @@ class GithubUpdatesViewModel(
     private val uiPlatform: UiPlatform,
     private val installed: InstalledPackagesRepository,
     private val probe: com.app.market.platform.GithubPackageProbe,
+    private val installerPrefs: InstallerPreferencesRepository,
 ) : ViewModel() {
 
     val tracked: StateFlow<List<GithubTrackedApp>> = repo.tracked
@@ -506,11 +511,15 @@ class GithubUpdatesViewModel(
     /** 排进应用内下载队列：单条下载和批量更新都走这里。 */
     private fun enqueue(item: GithubUpdate, picked: com.app.market.domain.model.github.GithubAsset) {
         val token = repo.token.value
-        val useApi = token.isNotBlank() && picked.id > 0
+        // 公开仓库一律走浏览器直链：资源端点会 302 到带签名的对象存储地址，
+        // 半路带着 Authorization 过去反而被拒，这是「GitHub 包下不动」的主因。
+        // 只有直链缺失（老接口/私有资产）时才退回带令牌的资源端点。
+        val directUrl = picked.url
+        val useApi = directUrl.isBlank() && token.isNotBlank() && picked.id > 0
         val rawUrl = if (useApi) {
             "https://api.github.com/repos/${item.app.owner}/${item.app.repo}/releases/assets/${picked.id}"
         } else {
-            picked.url
+            directUrl
         }
         val headers = if (useApi) {
             mapOf(
@@ -521,19 +530,44 @@ class GithubUpdatesViewModel(
         } else {
             emptyMap()
         }
-        downloads.start(
-            DownloadMeta(
-                appId = 0L,
-                packageName = item.app.packageName,
-                displayName = item.app.label,
-                versionName = item.tag,
-                versionCode = 0L,
-                url = com.app.market.domain.model.github.GithubMirror.route(rawUrl, if (useApi) "" else repo.mirrorPrefix.value),
-                size = picked.size,
-                changeLog = item.notes,
-                requestHeaders = headers,
-            ),
-        )
+        viewModelScope.launch {
+            val target = runCatching { installerPrefs.downloadTarget() }.getOrDefault(DownloadTarget.BUILT_IN)
+            if (target != DownloadTarget.BUILT_IN) {
+                // 外置通道一律用浏览器直链：GitHub 的资源端点会 302 到签名地址，
+                // 中间带 Authorization 反而会被拒（403），所以不带令牌的直链最稳。
+                val direct = picked.url.ifBlank { rawUrl }
+                val fileName = picked.name.ifBlank { "${item.app.repo}-${item.tag}.apk" }
+                val handed = uiPlatform.downloadExternally(
+                    url = direct,
+                    fileName = fileName,
+                    mimeType = "application/vnd.android.package-archive",
+                    title = item.app.label.ifBlank { item.app.repo },
+                    viaBrowser = target == DownloadTarget.BROWSER,
+                )
+                if (handed) {
+                    val text = if (target == DownloadTarget.BROWSER) {
+                        Res.string.github_external_browser
+                    } else {
+                        Res.string.github_external_system
+                    }
+                    _uiState.update { it.copy(message = getString(text)) }
+                    return@launch
+                }
+            }
+            downloads.start(
+                DownloadMeta(
+                    appId = 0L,
+                    packageName = item.app.packageName,
+                    displayName = item.app.label,
+                    versionName = item.tag,
+                    versionCode = 0L,
+                    url = com.app.market.domain.model.github.GithubMirror.route(rawUrl, if (useApi) "" else repo.mirrorPrefix.value),
+                    size = picked.size,
+                    changeLog = item.notes,
+                    requestHeaders = headers,
+                ),
+            )
+        }
     }
 
     val mirrorPrefix: StateFlow<String> = repo.mirrorPrefix

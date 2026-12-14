@@ -47,6 +47,9 @@ class DownloadingAppsViewModel(
     }
 
     fun installDownloaded(packageName: String) = downloads.install(packageName)
+
+    /** 列表左滑删除：取消仍在跑的任务、丢掉暂存，并从历史里移除。 */
+    fun remove(state: DownloadState) = downloads.clear(state.packageName)
     fun pause(packageName: String) = downloads.cancel(packageName)
 
     private fun DownloadState.toAppInfo(source: AppSource) = MarketAppInfo(

@@ -1,11 +1,16 @@
 package com.app.market.domain.repository
 
+import com.app.market.domain.model.installer.DownloadTarget
 import com.app.market.domain.model.installer.InstallerMode
 
 /** Persisted installer settings and availability of platform-dependent installer options. */
 interface InstallerPreferencesRepository {
     suspend fun mode(): InstallerMode
     suspend fun setMode(mode: InstallerMode)
+
+    /** 下载由谁执行：应用内 / 系统下载管理器 / 浏览器。 */
+    suspend fun downloadTarget(): DownloadTarget = DownloadTarget.BUILT_IN
+    suspend fun setDownloadTarget(target: DownloadTarget) {}
     suspend fun thirdPartyInstallerPackage(): String
     suspend fun setThirdPartyInstallerPackage(packageName: String)
     suspend fun saveToDownloads(): Boolean

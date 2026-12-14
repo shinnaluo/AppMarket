@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
@@ -56,6 +57,8 @@ import kotlinx.serialization.json.put
  * 优先稳定版，只有当用户为该仓库打开"偏好预发布"时才取 prerelease；没有任何非 draft 条目时
  * 回退到最新一条。资源过滤同 G-Update：arm64 存在时丢掉 armeabi/x86 分包。
  */
+private const val CHECK_TIMEOUT_MS = 20_000L
+
 @OptIn(ExperimentalTime::class)
 internal class GithubUpdateRepositoryImpl(
     private val client: HttpClient,
@@ -150,25 +153,61 @@ internal class GithubUpdateRepositoryImpl(
 
     override suspend fun checkAll(onProgress: (done: Int, total: Int) -> Unit): List<GithubUpdate> = coroutineScope {
         // 并行度对齐 G-Update：12 路同时在飞（OkHttp 默认每域名 5 个连接会把它卡成串行，
-        // 真正的上限在 HttpClientFactory 里放开），单仓库 12 秒没结果就算超时，不让一个仓库拖住整轮。
+        // 真正的上限在 HttpClientFactory 里放开），单仓库 20 秒没结果就算超时，不让一个仓库拖住整轮。
+        // 20 秒是给 Ktor 自带的两轮重试留出余量：之前 12 秒经常在重试途中被掐断，
+        // 表现出来就是「莫名其妙一大片红色超时」。
         val semaphore = Semaphore(12)
         val list = _tracked.value
         val total = list.size
         val done = MutableStateFlow(0)
         onProgress(0, total)
         ensureCacheLoaded()
-        list.map { app ->
+        val first = list.map { app ->
             async(Dispatchers.Default) {
                 val item = semaphore.withPermit {
-                    // 单个仓库最多等 12 秒：卡住的仓库不该拖死整轮检查
-                    withTimeoutOrNull(12_000) { runCatching { fetchLatest(app) }.getOrElse { GithubUpdate(app, error = describe(it)) } }
-                        ?: GithubUpdate(app, error = CheckFailure.format(CheckFailure.TIMEOUT, ""))
+                    withTimeoutOrNull(CHECK_TIMEOUT_MS) {
+                        runCatching { fetchLatest(app) }.getOrElse { GithubUpdate(app, error = describe(it)) }
+                    } ?: GithubUpdate(app, error = CheckFailure.format(CheckFailure.TIMEOUT, ""))
                 }
                 val finished = done.updateAndGet { it + 1 }
                 onProgress(finished, total)
                 item
             }
-        }.awaitAll().also { persistEtags() }
+        }.awaitAll()
+        retryNetworkFailures(list, first).also { persistEtags() }
+    }
+
+    /**
+     * 网络类失败补跑一轮。
+     *
+     * DNS 抖动、切 Wi-Fi、TLS 握手被 reset 都是一过性的：只要还有别的仓库成功，
+     * 说明网络是通的，把这些条目单独再问一次，成功率比整轮重来高得多。
+     */
+    private suspend fun retryNetworkFailures(
+        apps: List<GithubTrackedApp>,
+        first: List<GithubUpdate>,
+    ): List<GithubUpdate> {
+        val stale = first.withIndex().filter { entry ->
+            entry.value.error?.let { CheckFailure.isNetwork(it) } == true
+        }
+        if (stale.isEmpty() || stale.size == first.size) return first
+        delay(1_200)
+        val fixed = first.toMutableList()
+        coroutineScope {
+            val semaphore = Semaphore(6)
+            stale.map { (index, _) ->
+                async(Dispatchers.Default) {
+                    val app = apps.getOrNull(index) ?: return@async
+                    val again = semaphore.withPermit {
+                        withTimeoutOrNull(CHECK_TIMEOUT_MS) {
+                            runCatching { fetchLatest(app) }.getOrNull()
+                        }
+                    } ?: return@async
+                    if (again.error == null) fixed[index] = again
+                }
+            }.awaitAll()
+        }
+        return fixed
     }
 
     /**

@@ -161,6 +161,8 @@ class MainActivity : ComponentActivity(), KoinComponent {
         permissions.checkInstalledAppsOnResume()
         // 回到前台是系统允许启动前台服务的时机：接上被冻结打断的下载
         runCatching { downloads.resumeInterrupted() }
+        // 用户在系统安装器里装完回来：广播可能被 ROM 压制，这里按包版本对账一次
+        runCatching { downloads.reconcilePendingInstalls() }
     }
 
     override fun onDestroy() {
