@@ -98,7 +98,15 @@ internal class InstallNotificationCoordinator(
         }
     }
 
-    /** 前台直接拉起系统确认页；后台或拉起失败时改发通知让用户点回，返回是否已拉起。 */
+    /**
+     * 拉起系统安装确认页。
+     *
+     * 前台直接 startActivity；后台时 startActivity 会被系统拦掉（Android 10+ 后台启动限制），
+     * 所以改发一条带全屏 Intent 的高优先级通知——这是系统允许的、页面不在前台也能弹确认页的通道。
+     * Android 14+ 全屏 Intent 需要用户授权，未授权则退回普通高优先级通知，点一下也能装。
+     *
+     * @return 是否已经把确认页推到前台
+     */
     suspend fun handleUserConfirmation(packageName: String, displayName: String, confirmIntent: Intent?): Boolean {
         confirmIntent?.let { confirmIntents[packageName] = it }
         if (confirmIntent != null && appInForeground()) {
@@ -108,12 +116,27 @@ internal class InstallNotificationCoordinator(
             if (launched) return true
         }
         val icon = downloads.states.value[packageName]?.icon?.let { icons.remoteIcon(it) }
+        val fullScreen = confirmIntent != null && canUseFullScreenIntent()
         notificationManager.notify(
             InstallNotifications.alertId(packageName),
-            InstallNotifications.awaitingConfirm(context, displayName, confirmIntent, icon),
+            InstallNotifications.awaitingConfirm(
+                context = context,
+                displayName = displayName,
+                confirmIntent = confirmIntent,
+                largeIcon = icon,
+                fullScreen = fullScreen,
+            ),
         )
-        return false
+        return fullScreen
     }
+
+    /** Android 14 起全屏 Intent 是运行时能力：没授权就只能发普通通知。 */
+    private fun canUseFullScreenIntent(): Boolean =
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            runCatching { notificationManager.canUseFullScreenIntent() }.getOrDefault(false)
+        } else {
+            true
+        }
 
     /** 用户在系统确认页主动取消：抑制紧随其后的失败态通知。 */
     fun onUserAborted(packageName: String) {

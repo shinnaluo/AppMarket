@@ -167,7 +167,7 @@
     <string name="installer_save_to_downloads">保存到 Download</string>
     <string name="installer_save_to_downloads_summary">安装时同时保存到系统 Download 目录</string>
     <string name="download_target">下载方式</string>
-    <string name="download_target_summary">GitHub 等外部直链交给谁下载</string>
+    <string name="download_target_summary">应用商店更新始终应用内下载；GitHub 软件与 Fork 产物按此设置</string>
     <string name="download_target_builtin">应用内下载</string>
     <string name="download_target_builtin_summary">断点续传、增量更新，下完直接调安装器</string>
     <string name="download_target_system">系统下载管理器</string>
@@ -187,6 +187,9 @@
     <string name="installer_background_protection_on">已加入省电白名单，息屏或切后台仍可继续下载</string>
     <string name="installer_background_protection_off">未加入白名单，切到后台后系统可能冻结下载</string>
     <string name="installer_background_protection_hint">小米 / 红米机型还需在系统设置里把省电策略设为「无限制」，并允许「自启动」与「后台弹出界面」。</string>
+    <string name="installer_full_screen_intent">后台弹出安装确认</string>
+    <string name="installer_full_screen_intent_on">已允许：后台下载完直接把安装页弹到前台</string>
+    <string name="installer_full_screen_intent_off">未允许：后台下载完只能发通知，需点一下才进安装页</string>
 
     <!-- App detail -->
     <string name="app_detail">应用详情</string>
@@ -352,6 +355,7 @@
     <string name="fork_artifacts_failed">读取产物失败，稍后再试</string>
     <string name="fork_artifact_install_hint">APK 可安装，压缩包请自行解压</string>
     <string name="fork_download_queued">已加入下载队列：%1$s</string>
+    <string name="fork_artifact_external">打包产物需要登录才能下载，已打开这次运行的页面</string>
     <string name="fork_pack_done_title">打包完成</string>
     <string name="fork_retrying">重试中…</string>
     <string name="fork_compare">对比</string>

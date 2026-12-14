@@ -207,6 +207,26 @@ class AndroidUiPlatform(
         }.getOrDefault(false)
     }
 
+    override val fullScreenIntentConfigurable: Boolean
+        get() = Build.VERSION.SDK_INT >= 34
+
+    override fun isFullScreenIntentAllowed(): Boolean =
+        if (Build.VERSION.SDK_INT >= 34) {
+            runCatching { androidx.core.app.NotificationManagerCompat.from(context).canUseFullScreenIntent() }
+                .getOrDefault(false)
+        } else {
+            true
+        }
+
+    override fun openFullScreenIntentSettings(): Boolean {
+        if (Build.VERSION.SDK_INT < 34) return false
+        val intent = Intent(
+            Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+            Uri.parse("package:" + context.packageName),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { context.startActivity(intent) }.isSuccess
+    }
+
     override fun openAppSettings(): Boolean {
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,

@@ -22,6 +22,7 @@ import com.app.market.resources.fork_pack_all_done
 import com.app.market.resources.fork_pack_all_start
 import com.app.market.resources.fork_artifacts_empty
 import com.app.market.resources.fork_artifacts_failed
+import com.app.market.resources.fork_artifact_external
 import com.app.market.resources.fork_download_queued
 import com.app.market.resources.fork_pack_done_title
 import com.app.market.resources.fork_pack_none
@@ -49,8 +50,10 @@ import com.app.market.domain.model.github.GithubArtifact
 import com.app.market.domain.model.github.GithubFork
 import com.app.market.domain.model.github.PackStatus
 import com.app.market.domain.model.github.RepoKind
+import com.app.market.domain.model.installer.DownloadTarget
 import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.GithubForkRepository
+import com.app.market.domain.repository.InstallerPreferencesRepository
 import com.app.market.platform.UiPlatform
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -80,6 +83,7 @@ class GithubForkViewModel(
     private val repo: GithubForkRepository,
     private val downloads: DownloadRepository,
     private val uiPlatform: UiPlatform,
+    private val installerPrefs: InstallerPreferencesRepository,
 ) : ViewModel() {
 
     val token: StateFlow<String> = repo.token
@@ -323,6 +327,26 @@ class GithubForkViewModel(
             viewModelScope.launch { _actionMessage.value = getString(Res.string.fork_err_token) }
             return
         }
+        viewModelScope.launch {
+            val target = runCatching { installerPrefs.downloadTarget() }.getOrDefault(DownloadTarget.BUILT_IN)
+            if (target != DownloadTarget.BUILT_IN) {
+                // 打包产物是 Actions artifact，必须带令牌才能取，浏览器/系统下载器拿不到权限；
+                // 这里改成打开这次运行的页面，让用户在网页里点下载。
+                val runId = fork.packRunId
+                val page = if (runId > 0) {
+                    "https://github.com/${fork.owner}/${fork.repo}/actions/runs/$runId"
+                } else {
+                    "https://github.com/${fork.owner}/${fork.repo}/actions"
+                }
+                uiPlatform.openUrl(page)
+                _actionMessage.value = getString(Res.string.fork_artifact_external)
+                return@launch
+            }
+            downloadArtifactInApp(fork, artifact, token)
+        }
+    }
+
+    private fun downloadArtifactInApp(fork: GithubFork, artifact: GithubArtifact, token: String) {
         downloads.start(
             DownloadMeta(
                 appId = 0L,

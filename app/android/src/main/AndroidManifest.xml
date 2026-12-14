@@ -22,6 +22,8 @@
         android:name="android.permission.INSTALL_PACKAGES"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- 后台下载完成时把系统安装确认页直接推到前台（Android 14+ 需用户在系统设置里允许） -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="com.xiaomi.permission.ACCESS_SECURITY_DEVICE_CREDENTIAL" />
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"

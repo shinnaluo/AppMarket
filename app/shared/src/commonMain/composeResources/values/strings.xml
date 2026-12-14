@@ -167,7 +167,7 @@
     <string name="installer_save_to_downloads">Save to Download</string>
     <string name="installer_save_to_downloads_summary">Also save the package to the system Download folder</string>
     <string name="download_target">Download method</string>
-    <string name="download_target_summary">Who handles external direct links such as GitHub assets</string>
+    <string name="download_target_summary">Store updates always use the in-app queue; GitHub apps and fork artifacts follow this setting</string>
     <string name="download_target_builtin">In-app download</string>
     <string name="download_target_builtin_summary">Resumable and delta downloads, installs right after finishing</string>
     <string name="download_target_system">System download manager</string>
@@ -187,6 +187,9 @@
     <string name="installer_background_protection_on">Allowed to run in background; downloads survive screen-off</string>
     <string name="installer_background_protection_off">Not allowed; the system may freeze downloads once you leave the app</string>
     <string name="installer_background_protection_hint">On HyperOS / MIUI also set Battery saver to “No restrictions”, and allow Autostart and Background pop-ups.</string>
+    <string name="installer_full_screen_intent">Show install prompt in background</string>
+    <string name="installer_full_screen_intent_on">Allowed: the installer opens right after a background download</string>
+    <string name="installer_full_screen_intent_off">Not allowed: a notification is posted instead, tap it to install</string>
 
     <!-- App detail -->
     <string name="app_detail">App detail</string>
@@ -352,6 +355,7 @@
     <string name="fork_artifacts_failed">Failed to read artifacts, try again later</string>
     <string name="fork_artifact_install_hint">APK can be installed; unzip archives yourself</string>
     <string name="fork_download_queued">Queued: %1$s</string>
+    <string name="fork_artifact_external">Packaged artifacts need a signed-in download, opened this run page</string>
     <string name="fork_pack_done_title">Pack finished</string>
     <string name="fork_retrying">Retrying…</string>
     <string name="fork_compare">Compare</string>

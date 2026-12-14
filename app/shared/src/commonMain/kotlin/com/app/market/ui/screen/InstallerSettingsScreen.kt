@@ -38,6 +38,9 @@ import com.app.market.resources.installer_background_protection_off
 import com.app.market.resources.installer_background_protection_on
 import com.app.market.resources.installer_delete_after_install
 import com.app.market.resources.installer_delete_after_install_summary
+import com.app.market.resources.installer_full_screen_intent
+import com.app.market.resources.installer_full_screen_intent_off
+import com.app.market.resources.installer_full_screen_intent_on
 import com.app.market.resources.installer_mode_default
 import com.app.market.resources.installer_mode_default_summary
 import com.app.market.resources.installer_mode_root
@@ -78,6 +81,7 @@ fun InstallerSettingsScreen(
     // 用户从系统白名单/省电策略页面返回时状态会变，回前台重读一次
     LifecycleResumeEffect(Unit) {
         viewModel.refreshBackgroundProtection()
+        viewModel.refreshFullScreenIntent()
         onPauseOrDispose {}
     }
 
@@ -201,6 +205,25 @@ fun InstallerSettingsScreen(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
+                }
+            }
+
+            if (state.fullScreenIntentConfigurable) {
+                item(key = "full_screen_intent") {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        SwitchPreference(
+                            title = stringResource(Res.string.installer_full_screen_intent),
+                            summary = stringResource(
+                                if (state.fullScreenIntentAllowed) {
+                                    Res.string.installer_full_screen_intent_on
+                                } else {
+                                    Res.string.installer_full_screen_intent_off
+                                }
+                            ),
+                            checked = state.fullScreenIntentAllowed,
+                            onCheckedChange = { viewModel.requestFullScreenIntent() },
+                        )
+                    }
                 }
             }
 

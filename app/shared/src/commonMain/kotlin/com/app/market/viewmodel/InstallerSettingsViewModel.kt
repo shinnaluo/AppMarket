@@ -31,6 +31,8 @@ data class InstallerSettingsUiState(
     val installationSupported: Boolean = false,
     val backgroundProtectionSupported: Boolean = false,
     val backgroundProtected: Boolean = true,
+    val fullScreenIntentConfigurable: Boolean = false,
+    val fullScreenIntentAllowed: Boolean = true,
     val installerCandidates: List<InstallerCandidate> = emptyList(),
     val thirdPartyInstallerPackage: String = "",
     val showInstallerPicker: Boolean = false,
@@ -91,6 +93,8 @@ class InstallerSettingsViewModel(
             installationSupported = installationSupported,
             backgroundProtectionSupported = platform.backgroundDownloadProtectionSupported,
             backgroundProtected = platform.isBackgroundDownloadProtected(),
+            fullScreenIntentConfigurable = platform.fullScreenIntentConfigurable,
+            fullScreenIntentAllowed = platform.isFullScreenIntentAllowed(),
             installerCandidates = candidates,
             thirdPartyInstallerPackage = selectedPackage,
         )
@@ -101,6 +105,29 @@ class InstallerSettingsViewModel(
         if (!platform.backgroundDownloadProtectionSupported) return
         val protected = platform.isBackgroundDownloadProtected()
         _uiState.update { if (it.backgroundProtected == protected) it else it.copy(backgroundProtected = protected) }
+    }
+
+    /** 从系统设置回来重读全屏通知授权状态。 */
+    fun refreshFullScreenIntent() {
+        val configurable = platform.fullScreenIntentConfigurable
+        val allowed = platform.isFullScreenIntentAllowed()
+        _uiState.update {
+            if (it.fullScreenIntentConfigurable == configurable && it.fullScreenIntentAllowed == allowed) {
+                it
+            } else {
+                it.copy(fullScreenIntentConfigurable = configurable, fullScreenIntentAllowed = allowed)
+            }
+        }
+    }
+
+    /** 打开系统的「全屏通知」授权页；已授权或系统不支持时不做任何跳转。 */
+    fun requestFullScreenIntent() {
+        if (!platform.fullScreenIntentConfigurable) return
+        if (platform.isFullScreenIntentAllowed()) {
+            refreshFullScreenIntent()
+            return
+        }
+        platform.openFullScreenIntentSettings()
     }
 
     /** 拉起白名单/省电策略页面；已授权时不做任何跳转。 */

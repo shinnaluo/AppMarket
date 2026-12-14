@@ -146,6 +146,7 @@ internal object InstallNotifications {
         displayName: String,
         confirmIntent: Intent?,
         largeIcon: Bitmap? = null,
+        fullScreen: Boolean = false,
     ): Notification {
         val contentIntent = if (confirmIntent != null) {
             PendingIntent.getActivity(
@@ -164,6 +165,8 @@ internal object InstallNotifications {
             .setContentIntent(contentIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            // 后台被限制启动 Activity 时，全屏 Intent 是系统认可的拉起方式
+            .apply { if (fullScreen) setFullScreenIntent(contentIntent, true) }
             .apply { largeIcon?.let(::setLargeIcon) }
             .build()
     }

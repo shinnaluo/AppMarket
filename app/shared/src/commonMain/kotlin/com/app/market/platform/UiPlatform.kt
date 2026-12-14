@@ -49,6 +49,11 @@ interface UiPlatform {
     /** 是否已在系统省电白名单内；未加入时息屏或切后台可能被冻结，下载会中断 */
     fun isBackgroundDownloadProtected(): Boolean = true
 
+    /** 后台把安装确认页弹到前台需要「全屏通知」能力（Android 14+ 需用户授权） */
+    val fullScreenIntentConfigurable: Boolean get() = false
+    fun isFullScreenIntentAllowed(): Boolean = true
+    fun openFullScreenIntentSettings(): Boolean = false
+
     /** 拉起系统的省电白名单 / 厂商省电策略页面；返回是否成功打开 */
     fun requestBackgroundDownloadProtection(): Boolean = false
 
