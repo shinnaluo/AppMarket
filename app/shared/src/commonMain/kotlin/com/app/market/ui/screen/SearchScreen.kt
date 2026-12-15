@@ -27,6 +27,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -39,6 +40,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,8 +70,11 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
@@ -228,112 +234,93 @@ fun SearchTab(
                     color = barColor,
                     scrollBehavior = scrollBehavior,
                     bottomContent = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 6.dp).then(collapsingTopPadding),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(start = 12.dp)
-                                    .padding(bottom = 6.dp).then(collapsingTopPadding),
-                            ) {
-                                InputField(
-                                    query = state.keyword,
-                                    onQueryChange = viewModel::setKeyword,
-                                    onSearch = {
-                                        if (githubMode) {
-                                            githubViewModel.searchQuery(state.keyword)
-                                        } else {
-                                            viewModel.runSearch()
-                                        }
-                                        dismissSearchInput()
-                                    },
-                                    expanded = searchExpanded,
-                                    onExpandedChange = { searchExpanded = it },
-                                    label = stringResource(Res.string.search_hint),
-                                    interactionSource = interactionSource,
-                                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                                )
-                            }
                             val currentSource = state.sources.firstOrNull() ?: AppSource.Default.first()
-                            // 来源选择放在输入框外侧：输入框右端自带的清空「×」不能再被盖住
-                            Box(
-                                modifier = Modifier
-                                    .padding(start = 8.dp, end = 12.dp)
-                                    .padding(bottom = 6.dp).then(collapsingTopPadding),
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .clip(AppShapes.Pill)
-                                        .background(MiuixTheme.colorScheme.surfaceVariant)
-                                        .clickable(interactionSource = null, indication = null) { sourceMenuOpen = true }
-                                        .padding(start = 10.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = if (githubMode) "GitHub" else appSourceLabel(currentSource),
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = 72.dp),
-                                    )
-                                    Icon(
-                                        imageVector = MiuixIcons.ExpandMore,
-                                        contentDescription = null,
-                                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        modifier = Modifier.padding(start = 2.dp).size(14.dp),
-                                    )
-                                }
-                                if (sourceMenuOpen) {
-                                    Popup(alignment = Alignment.TopEnd, onDismissRequest = { sourceMenuOpen = false }) {
-                                        Column(
+                            // 来源与取消都收进输入框右端：自带清空图标被 trailingIcon 顶替，不会再叠在一起
+                            InputField(
+                                query = state.keyword,
+                                onQueryChange = viewModel::setKeyword,
+                                onSearch = {
+                                    if (githubMode) {
+                                        githubViewModel.searchQuery(state.keyword)
+                                    } else {
+                                        viewModel.runSearch()
+                                    }
+                                    dismissSearchInput()
+                                },
+                                expanded = searchExpanded,
+                                onExpandedChange = { searchExpanded = it },
+                                label = stringResource(Res.string.search_hint),
+                                interactionSource = interactionSource,
+                                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                                trailingIcon = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Row(
                                             modifier = Modifier
-                                                .padding(top = 38.dp)
-                                                .widthIn(min = 116.dp)
-                                                .clip(AppShapes.Card)
-                                                .background(MiuixTheme.colorScheme.surface)
-                                                .padding(vertical = 4.dp),
+                                                .clip(AppShapes.Pill)
+                                                .clickable(interactionSource = null, indication = null) { sourceMenuOpen = true }
+                                                .padding(start = 4.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            val githubEnabled by githubViewModel.enabled.collectAsStateWithLifecycle()
-                                            if (githubEnabled) SourceMenuItem(
-                                                label = "GitHub",
-                                                active = githubMode,
+                                            Text(
+                                                text = if (githubMode) "GitHub" else appSourceLabel(currentSource),
+                                                style = MiuixTheme.textStyles.footnote1,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.widthIn(max = 64.dp),
+                                            )
+                                            Icon(
+                                                imageVector = MiuixIcons.ExpandMore,
+                                                contentDescription = null,
+                                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                modifier = Modifier.padding(start = 1.dp).size(12.dp),
+                                            )
+                                        }
+                                        if (searchActive) {
+                                            Spacer(Modifier.width(6.dp))
+                                            SearchCancelDot(onClick = cancelSearch)
+                                        }
+                                    }
+                                },
+                            )
+                            if (sourceMenuOpen) {
+                                Popup(alignment = Alignment.TopEnd, onDismissRequest = { sourceMenuOpen = false }) {
+                                    Column(
+                                        modifier = Modifier
+                                            .padding(top = 46.dp, end = 6.dp)
+                                            .widthIn(min = 116.dp)
+                                            .clip(AppShapes.Card)
+                                            .background(MiuixTheme.colorScheme.surface)
+                                            .padding(vertical = 4.dp),
+                                    ) {
+                                        val githubEnabled by githubViewModel.enabled.collectAsStateWithLifecycle()
+                                        if (githubEnabled) SourceMenuItem(
+                                            label = "GitHub",
+                                            active = githubMode,
+                                            onClick = {
+                                                sourceMenuOpen = false
+                                                githubMode = true
+                                            },
+                                        )
+                                        searchSourceOrder.forEach { source ->
+                                            SourceMenuItem(
+                                                label = appSourceLabel(source),
+                                                active = !githubMode && source == currentSource,
                                                 onClick = {
                                                     sourceMenuOpen = false
-                                                    githubMode = true
+                                                    githubMode = false
+                                                    viewModel.setSearchSource(source)
                                                 },
                                             )
-                                            searchSourceOrder.forEach { source ->
-                                                SourceMenuItem(
-                                                    label = appSourceLabel(source),
-                                                    active = !githubMode && source == currentSource,
-                                                    onClick = {
-                                                        sourceMenuOpen = false
-                                                        githubMode = false
-                                                        viewModel.setSearchSource(source)
-                                                    },
-                                                )
-                                            }
                                         }
                                     }
                                 }
-                            }
-                            AnimatedVisibility(
-                                visible = searchActive,
-                                enter = expandHorizontally() + fadeIn(),
-                                exit = shrinkHorizontally() + fadeOut(),
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.cancel),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MiuixTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .padding(start = 4.dp, end = 16.dp)
-                                        .padding(bottom = 6.dp).then(collapsingTopPadding)
-                                        .clickable(interactionSource = null, indication = null, onClick = cancelSearch),
-                                )
                             }
                         }
                     },
@@ -743,5 +730,27 @@ private fun GithubSearchResults(
                 )
             }
         }
+    }
+}
+
+/**
+ * 输入框内的取消：灰色圆点里一个叉，替代原来贴在右边的「取消」文字。
+ * 清空关键字、收起键盘、退出搜索态。
+ */
+@Composable
+private fun SearchCancelDot(onClick: () -> Unit) {
+    val dotColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.42f)
+    val crossColor = MiuixTheme.colorScheme.surface
+    Canvas(
+        modifier = Modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .clickable(interactionSource = null, indication = null, onClick = onClick),
+    ) {
+        drawCircle(color = dotColor, radius = size.minDimension / 2f)
+        val arm = size.minDimension * 0.21f
+        val stroke = size.minDimension * 0.11f
+        drawLine(crossColor, Offset(center.x - arm, center.y - arm), Offset(center.x + arm, center.y + arm), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(crossColor, Offset(center.x + arm, center.y - arm), Offset(center.x - arm, center.y + arm), strokeWidth = stroke, cap = StrokeCap.Round)
     }
 }
