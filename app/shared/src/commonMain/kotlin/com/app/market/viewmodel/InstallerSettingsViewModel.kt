@@ -9,6 +9,9 @@ import com.app.market.domain.model.installer.InstallerMode
 import com.app.market.domain.repository.InstallerDiscoveryRepository
 import com.app.market.domain.repository.InstallerPreferencesRepository
 import com.app.market.platform.UiPlatform
+import com.app.market.resources.Res
+import com.app.market.resources.installer_candidates_failed
+import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,15 +62,23 @@ class InstallerSettingsViewModel(
     }
 
     private suspend fun loadInitialState() {
-        val candidates = if (installationSupported) {
-            runCatchingCancellable { discovery.listCandidates() }.getOrDefault(emptyList())
+        // 枚举候选失败（系统偶发报错）与「确实没有第三方安装器」不是一回事：
+        // 前者不能当成空列表，否则下面会把用户选好的安装器和模式一起重置掉。
+        val discoveryResult = if (installationSupported) {
+            runCatchingCancellable { discovery.listCandidates() }
         } else {
-            emptyList()
+            null
         }
+        val candidates = discoveryResult?.getOrNull().orEmpty()
+        val discoveryFailed = discoveryResult?.isFailure == true
         val persistedPackage = controller.thirdPartyInstallerPackage()
-        val selectedPackage = persistedPackage.takeIf { packageName ->
-            candidates.any { it.packageName == packageName }
-        }.orEmpty()
+        val selectedPackage = if (discoveryFailed) {
+            persistedPackage
+        } else {
+            persistedPackage.takeIf { packageName ->
+                candidates.any { it.packageName == packageName }
+            }.orEmpty()
+        }
         val persistedMode = controller.mode()
         val mode = if (persistedMode == InstallerMode.THIRD_PARTY && selectedPackage.isBlank()) {
             controller.setMode(InstallerMode.STANDARD)
@@ -153,7 +164,14 @@ class InstallerSettingsViewModel(
         if (!installationSupported) return
         _uiState.update { it.copy(showInstallerPicker = true) }
         viewModelScope.launch {
-            val candidates = runCatchingCancellable { discovery.listCandidates() }.getOrDefault(emptyList())
+            val result = runCatchingCancellable { discovery.listCandidates() }
+            val candidates = result.getOrNull()
+            if (candidates == null) {
+                // 读取失败时保留原来的选择，别因为一次枚举失败把配置清了
+                platform.showToast(getString(Res.string.installer_candidates_failed))
+                _uiState.update { it.copy(showInstallerPicker = false) }
+                return@launch
+            }
             val selectedPackage = _uiState.value.thirdPartyInstallerPackage.takeIf { packageName ->
                 candidates.any { it.packageName == packageName }
             }.orEmpty()

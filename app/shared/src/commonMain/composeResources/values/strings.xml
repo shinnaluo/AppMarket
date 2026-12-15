@@ -138,6 +138,7 @@
     <string name="profile_template_name">Template name</string>
 
     <!-- Installer -->
+    <string name="installer_candidates_failed">Failed to read installed installers, try again later</string>
     <string name="installer_section">Installer</string>
     <string name="installer_section_summary">Choose the installer and package storage options</string>
     <string name="installer_mode_default">Standard installation</string>

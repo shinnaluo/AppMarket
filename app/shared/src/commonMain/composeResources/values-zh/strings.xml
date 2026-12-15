@@ -138,6 +138,7 @@
     <string name="profile_template_name">模板名</string>
 
     <!-- Installer -->
+    <string name="installer_candidates_failed">读取已安装的安装器失败，请稍后重试</string>
     <string name="installer_section">安装方式</string>
     <string name="installer_section_summary">选择安装器与安装包保存选项</string>
     <string name="installer_mode_default">标准安装</string>
