@@ -62,6 +62,12 @@ private const val CHECK_TIMEOUT_MS = 20_000L
 /** 同时在飞的仓库检查数；和 HttpClientFactory 放开的连接数配套。 */
 private const val CHECK_CONCURRENCY = 12
 
+/** 星标仓库一页取多少条：GitHub 上限就是 100。 */
+private const val STAR_PAGE_SIZE = 100
+
+/** 星标最多翻 10 页（1000 个仓库）：再多的量级也不适合每轮全量扫。 */
+private const val MAX_STAR_PAGES = 10
+
 @OptIn(ExperimentalTime::class)
 internal class GithubUpdateRepositoryImpl(
     private val client: HttpClient,
@@ -460,27 +466,57 @@ internal class GithubUpdateRepositoryImpl(
             .substringBefore("/")
             .trim()
         if (user.isBlank()) error("请填写 GitHub 用户名")
-        val response = client.get("https://api.github.com/users/$user/starred?per_page=50&sort=updated") {
-            header(HttpHeaders.Accept, "application/vnd.github+json")
-            header(HttpHeaders.UserAgent, "AppMarket")
-            if (_token.value.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${_token.value}")
-            header("X-GitHub-Api-Version", "2022-11-28")
-        }
-        if (response.status.value !in 200..299) error(describeHttpError(response.status.value))
-        readRepos(json.parseToJsonElement(response.bodyAsText()).jsonArray)
+        fetchAllStarred("users/$user/starred", requireToken = false)
     }
 
     override suspend fun starredRepos(): Result<List<GithubRepoSummary>> = runCatching {
         if (_token.value.isBlank()) error("需要先在设置里填写 GitHub 令牌")
-        val url = "https://api.github.com/user/starred?per_page=50&sort=updated"
-        val response = client.get(url) {
-            header(HttpHeaders.Accept, "application/vnd.github+json")
-            header(HttpHeaders.UserAgent, "AppMarket")
-            header(HttpHeaders.Authorization, "Bearer ${_token.value}")
-            header("X-GitHub-Api-Version", "2022-11-28")
+        fetchAllStarred("user/starred", requireToken = true)
+    }
+
+    /**
+     * 把星标仓库一页不落地拉完。
+     *
+     * 以前只发一次 `per_page=50`，star 过 50 个的人导入进来只有前 50 条，
+     * 后面的仓库在「软件更新」里永远等不到检测——而且这事没有任何提示，
+     * 看起来就像「这个 App 不检查我后面 star 的仓库」。
+     *
+     * 翻页量按 [STAR_PAGE_SIZE] 判断：这一页返回不满一页才是真的到底。
+     *
+     * 中途某页超时/限流不整体作废：已经拿到的页照样返回，只是到此为止。
+     * 几百个 star 时第 5 页偶尔超时，让前 400 个也跟着白拉一遍才是真难受；
+     * 第一页就失败则原样抛出，那说明确实是网络或令牌的问题。
+     */
+    private suspend fun fetchAllStarred(path: String, requireToken: Boolean): List<GithubRepoSummary> {
+        val all = mutableListOf<GithubRepoSummary>()
+        var page = 1
+        while (page <= MAX_STAR_PAGES) {
+            val pageResult = runCatching {
+                val response = client.get(
+                    "https://api.github.com/$path?per_page=$STAR_PAGE_SIZE&sort=updated&page=$page",
+                ) {
+                    header(HttpHeaders.Accept, "application/vnd.github+json")
+                    header(HttpHeaders.UserAgent, "AppMarket")
+                    if (_token.value.isNotBlank()) {
+                        header(HttpHeaders.Authorization, "Bearer ${_token.value}")
+                    } else if (requireToken) {
+                        error("需要先在设置里填写 GitHub 令牌")
+                    }
+                    header("X-GitHub-Api-Version", "2022-11-28")
+                }
+                if (response.status.value !in 200..299) error(describeHttpError(response.status.value))
+                json.parseToJsonElement(response.bodyAsText()).jsonArray
+            }
+            val items = pageResult.getOrElse { cause ->
+                if (all.isEmpty()) throw cause
+                return all
+            }
+            all += readRepos(items)
+            // 用「原始条目数」判断有没有下一页：readRepos 会丢掉字段不全的条目
+            if (items.size < STAR_PAGE_SIZE) break
+            page++
         }
-        if (response.status.value !in 200..299) error(describeHttpError(response.status.value))
-        readRepos(json.parseToJsonElement(response.bodyAsText()).jsonArray)
+        return all
     }
 
     /**

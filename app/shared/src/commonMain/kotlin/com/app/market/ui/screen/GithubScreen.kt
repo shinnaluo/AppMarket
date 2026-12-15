@@ -61,6 +61,7 @@ import com.app.market.resources.view_build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -241,7 +242,13 @@ private fun SubTabRow(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // 三个中文标签在窄屏上会顶出右边界（「软件更新 / GitHub 更新 / Fork 跟进」），
+    // 和筛选行一样交给 FlowRow 换行，别用固定 Row 硬挤。
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         labels.forEachIndexed { index, label ->
             val active = selected == index
             Box(
@@ -288,10 +295,19 @@ private fun GithubUpdatesPane(
     /** 打开的是哪个仓库的详情页（存 key，数据变化后仍能取到最新一条） */
     var detailKey by remember { mutableStateOf<String?>(null) }
 
-    val total = state.items.size
-    val updating = state.items.count { it.hasUpdate }
-    val latest = state.items.count { it.upToDate }
-    val failed = state.items.count { it.error != null }
+    // 四个统计一次遍历算完并 remember：原来每次重组都要跑 4 遍 count，
+    // 列表滚动 + 整轮检查边跑边刷新时这是纯浪费
+    val (total, updating, latest, failed) = remember(state.items) {
+        var up = 0
+        var same = 0
+        var bad = 0
+        state.items.forEach { item ->
+            if (item.hasUpdate) up++
+            if (item.upToDate) same++
+            if (item.error != null) bad++
+        }
+        listOf(state.items.size, up, same, bad)
+    }
     // 每次重组都重跑一遍过滤，滚动时（30+ 仓库、整轮检查中每秒都在刷新）会被重复触发
     val visible = remember(state.items, filter, keyword) {
         val key = keyword.trim()

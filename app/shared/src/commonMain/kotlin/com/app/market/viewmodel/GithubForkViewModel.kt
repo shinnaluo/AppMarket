@@ -18,6 +18,7 @@ import com.app.market.resources.fork_ff_none
 import com.app.market.resources.fork_ff_progress
 import com.app.market.resources.fork_ff_start
 import com.app.market.resources.fork_ff_summary
+import com.app.market.resources.fork_ff_summary_failed
 import com.app.market.resources.fork_pack_all_done
 import com.app.market.resources.fork_pack_all_start
 import com.app.market.resources.fork_artifacts_empty
@@ -76,6 +77,9 @@ private const val PACK_SESSION = "fork-pack"
 
 /** 批量重试失败项的并发：比整页扫描的 6 路低，专门给「刚被打回来的请求」留出余量。 */
 private const val RETRY_CONCURRENCY = 3
+
+/** 批量快进的并发数：写操作限流更紧，3 条一批足够快也够安全。 */
+private const val FORWARD_CONCURRENCY = 3
 
 @Immutable
 data class GithubForkUiState(
@@ -408,10 +412,10 @@ class GithubForkViewModel(
     fun fastForward(fork: GithubFork) {
         viewModelScope.launch {
             val id = "${fork.owner}/${fork.repo}"
-            _forwarding.value = _forwarding.value + id
+            _forwarding.update { it + id }
             _actionMessage.value = getString(Res.string.fork_ff_start, id)
             val result = repo.fastForward(fork)
-            _forwarding.value = _forwarding.value - id
+            _forwarding.update { it - id }
             result.fold(
                 onSuccess = {
                     _actionMessage.value = getString(Res.string.fork_ff_done, id)
@@ -451,8 +455,10 @@ class GithubForkViewModel(
         viewModelScope.launch { runCatching { repo.saveCachedForks(_uiState.value.forks) } }
     }
 
-    /** 把所有「可快进」的 fork 依次推上去。 */
+    /** 把所有「可快进」的 fork 分批推上去。 */
     fun fastForwardAll() {
+        // 连点两下「全部快进」会同时跑两轮，同一批仓库被推两遍；转发标记非空即视为在跑
+        if (_forwarding.value.isNotEmpty()) return
         val targets = _uiState.value.forks.filter { it.canFastForward }
         if (targets.isEmpty()) {
             viewModelScope.launch {
@@ -463,21 +469,39 @@ class GithubForkViewModel(
         }
         viewModelScope.launch {
             var ok = 0
-            var failed = 0
-            for (fork in targets) {
-                val id = "${fork.owner}/${fork.repo}"
-                _forwarding.value = _forwarding.value + id
-                _actionMessage.value = getString(Res.string.fork_ff_progress, ok + failed + 1, targets.size, id)
-                repo.fastForward(fork).fold(
-                    onSuccess = {
+            val failures = mutableListOf<Pair<String, String>>()
+            var done = 0
+            // 3 条一批并发：写操作比读更容易撞二级限流，这个数之前已经验证过安全
+            targets.chunked(FORWARD_CONCURRENCY).forEach { batch ->
+                // 并发块里只发请求并回传结果，计数与状态回写留在单线程，
+                // 否则 ok++ / 集合 += / forwarding 的读改写并发下会互相覆盖
+                val outcomes = batch.map { fork ->
+                    async {
+                        val id = "${fork.owner}/${fork.repo}"
+                        _forwarding.update { it + id }
+                        _actionMessage.value = getString(Res.string.fork_ff_progress, done + 1, targets.size, id)
+                        val outcome = repo.fastForward(fork)
+                        _forwarding.update { it - id }
+                        Triple(fork, outcome.isSuccess, outcome.exceptionOrNull()?.message.orEmpty())
+                    }
+                }.awaitAll()
+                outcomes.forEach { (fork, success, message) ->
+                    if (success) {
                         ok++
                         markForwarded(fork)
-                    },
-                    onFailure = { failed++ },
-                )
-                _forwarding.value = _forwarding.value - id
+                    } else {
+                        // 失败原因以前直接丢掉，用户只看到「失败 1」却不知道是哪条、为什么
+                        failures += "${fork.owner}/${fork.repo}" to message
+                    }
+                }
+                done += batch.size
             }
-            _actionMessage.value = getString(Res.string.fork_ff_summary, ok, failed)
+            val first = failures.firstOrNull()
+            _actionMessage.value = if (first == null) {
+                getString(Res.string.fork_ff_summary, ok, 0)
+            } else {
+                getString(Res.string.fork_ff_summary_failed, ok, failures.size, first.first, first.second)
+            }
             if (ok > 0) scheduleRecheck()
         }
     }
@@ -487,9 +511,9 @@ class GithubForkViewModel(
         val id = "${fork.owner}/${fork.repo}"
         if (id in _forwarding.value) return
         viewModelScope.launch {
-            _forwarding.value = _forwarding.value + id
+            _forwarding.update { it + id }
             val result = repo.compareOne(fork)
-            _forwarding.value = _forwarding.value - id
+            _forwarding.update { it - id }
             result.onSuccess { refreshed ->
                 _uiState.update { state ->
                     state.copy(

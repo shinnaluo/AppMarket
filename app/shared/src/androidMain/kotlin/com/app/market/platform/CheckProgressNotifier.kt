@@ -37,17 +37,6 @@ object CheckProgressNotifier {
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     /**
-     * 是否升级成超级岛（Live Update）。跟着设置页的「小米超级岛优化」开关走：
-     * 开关关着时只发普通低优先级通知，不申请晋升、不带短关键文本。
-     */
-    @Volatile
-    private var liveUpdateEnabled = true
-
-    fun setLiveUpdateEnabled(enabled: Boolean) {
-        liveUpdateEnabled = enabled
-    }
-
-    /**
      * 设置页的「检测进度通知」「检测结果通知」。
      *
      * 开关落在本地 SharedPreferences 里而不是内存字段：后台定时检测是另一个进程冷启动的，
@@ -107,7 +96,7 @@ object CheckProgressNotifier {
             .setOngoing(true)
             .setSilent(true)
             .setProgress(if (total > 0) total else 0, done, total <= 0)
-        if (liveUpdateEnabled && Build.VERSION.SDK_INT >= 36) {
+        if (Build.VERSION.SDK_INT >= 36) {
             val style = NotificationCompat.ProgressStyle()
                 .setProgressSegments(listOf(NotificationCompat.ProgressStyle.Segment(SEGMENT)))
                 .setStyledByProgress(true)
@@ -138,7 +127,7 @@ object CheckProgressNotifier {
             .setOngoing(true)
             .setSilent(true)
             .setProgress(0, 0, false)
-        if (liveUpdateEnabled && Build.VERSION.SDK_INT >= 36) {
+        if (Build.VERSION.SDK_INT >= 36) {
             val style = NotificationCompat.ProgressStyle()
                 .setProgressSegments(listOf(NotificationCompat.ProgressStyle.Segment(SEGMENT)))
                 .setProgress(SEGMENT)
