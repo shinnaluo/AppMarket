@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -53,6 +54,7 @@ import com.app.market.resources.installing_short
 import com.app.market.resources.waiting_install_confirmation
 import com.app.market.ui.component.AppActionButton
 import com.app.market.ui.component.AppColors
+import com.app.market.ui.component.AppCorners
 import com.app.market.ui.component.AppShapes
 import com.app.market.ui.component.AppIcon
 import com.app.market.ui.component.CardSegmentContainer
@@ -67,6 +69,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 
 @Composable
 fun DownloadingAppsScreen(
@@ -117,6 +121,8 @@ fun DownloadingAppsScreen(
                         SwipeToDeleteRow(
                             onDelete = { viewModel.remove(state) },
                             onOpenDetail = { onOpenDetail(state) },
+                            isFirst = index == 0,
+                            isLast = index == entries.lastIndex,
                         ) {
                             DownloadingAppRow(
                                 state = state,
@@ -169,7 +175,12 @@ private fun DownloadingAppRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                // 失败的副标题用警示色，别和「下载中 42%」一个灰
+                color = if (state.phase == DownloadPhase.FAILED) {
+                    AppColors.Danger
+                } else {
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                },
             )
         }
         AppActionButton(
@@ -219,6 +230,8 @@ private fun statusText(state: DownloadState): String = when (state.phase) {
 private fun SwipeToDeleteRow(
     onDelete: () -> Unit,
     onOpenDetail: () -> Unit,
+    isFirst: Boolean,
+    isLast: Boolean,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -233,14 +246,21 @@ private fun SwipeToDeleteRow(
         modifier = Modifier.fillMaxWidth(),
     ) {
         // 底层删除条：只在滑开时露出来
+        // 只铺右侧一条 96dp：以前用 matchParentSize 铺满整卡，内容透明度一高（失败态、深色模式）
+        // 整张卡就成了通红一片，看着像色板反了
+        val cardColors = CardDefaults.defaultColors()
+        val topCorner = if (isFirst) AppCorners.Card else 0.dp
+        val bottomCorner = if (isLast) AppCorners.Card else 0.dp
         Box(
-            modifier = Modifier
-                .matchParentSize()
-                .padding(vertical = 2.dp)
-                .clip(AppShapes.Card)
-                .background(AppColors.Danger),
+            modifier = Modifier.matchParentSize().padding(vertical = 2.dp),
             contentAlignment = Alignment.CenterEnd,
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(with(density) { 96.dp })
+                    .squircleSurface(AppColors.Danger, 0.dp, topCorner, bottomCorner, 0.dp),
+            )
             Text(
                 text = deleteLabel,
                 modifier = Modifier
@@ -256,6 +276,8 @@ private fun SwipeToDeleteRow(
         Box(
             modifier = Modifier
                 .offset { IntOffset(offset.value.toInt(), 0) }
+                // 内容必须自带同色底：卡片底是 Column 画的，这一层透明就会把删除条透出来
+                .squircleSurface(cardColors.color, topCorner, topCorner, bottomCorner, bottomCorner)
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
                         onDragEnd = {

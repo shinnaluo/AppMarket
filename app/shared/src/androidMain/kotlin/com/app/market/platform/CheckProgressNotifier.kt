@@ -117,8 +117,9 @@ object CheckProgressNotifier {
      * 用 ongoing + 主动 cancel，避免系统给结果卡加上「打开 / 关闭」两个按钮。
      */
     fun result(context: Context, title: String, text: String, autoHideSeconds: Int) {
-        // 进度通知关掉时，结果也别单独冒出来打扰
-        if (!toggle(context, KEY_NOTIFY_RESULT) || !toggle(context, KEY_NOTIFY_PROGRESS)) return
+        // 只看「检测结果通知」这一个开关：设置页给的是两个独立开关，
+        // 之前把结果绑在进度开关上，用户单开结果、关掉进度就什么也收不到
+        if (!toggle(context, KEY_NOTIFY_RESULT)) return
         lastProgressKey = null
         ensureChannel(context)
         val builder = base(context)

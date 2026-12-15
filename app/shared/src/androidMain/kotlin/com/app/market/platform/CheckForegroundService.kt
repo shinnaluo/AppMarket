@@ -36,9 +36,15 @@ class CheckForegroundService : Service() {
         intent?.getStringExtra(EXTRA_SESSION)?.takeIf { it.isNotBlank() }?.let { session ->
             synchronized(sessions) { sessions += session }
         }
-        val title = intent?.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "GitHub" }
-        val text = intent?.getStringExtra(EXTRA_TEXT).orEmpty()
-        val notification = CheckProgressNotifier.busy(this, title, text)
+        // 前台服务这条是「合规产物」，别再显示一次进度数字：
+        // 它只在启动时写一次文案，之后不跟随进度，通知栏就会挂着一条永远停在 0/25 的
+        // 「Fork 检测中」，跟真正在走的那条并排，看着像两轮检测卡在一起。
+        // 标题用应用名、内容用检测名，语义固定，也跟进度那条区分开。
+        val sessionTitle = intent?.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "GitHub" }
+        val appLabel = runCatching {
+            packageManager.getApplicationLabel(applicationInfo).toString()
+        }.getOrDefault("AppMarket")
+        val notification = CheckProgressNotifier.busy(this, appLabel, sessionTitle)
         runCatching {
             // Android 12+ 必须在 5 秒内把通知挂上去
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
