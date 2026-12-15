@@ -186,23 +186,26 @@ internal fun GithubForkPane(
         stringResource(Res.string.repo_kind_module) to state.forks.count { it.kind == RepoKind.MODULE },
         stringResource(Res.string.repo_kind_home) to state.forks.count { it.kind == RepoKind.HOME },
     )
-    val visible = state.forks.filter { fork ->
-        val byFilter = when (filter) {
-            1 -> fork.canFastForward
-            2 -> fork.error == null && !fork.canFastForward && fork.behindBy == 0 && fork.aheadBy == 0
-            3 -> fork.error != null
-            else -> true
-        }
-        val byKind = when (kindFilter) {
-            1 -> fork.kind == RepoKind.APP
-            2 -> fork.kind == RepoKind.MODULE
-            3 -> fork.kind == RepoKind.HOME
-            else -> true
-        }
+    // 与 GithubScreen 的 visible 同样处理：过滤结果只在列表或条件变化时重算
+    val visible = remember(state.forks, filter, kindFilter, keyword) {
         val key = keyword.trim()
-        byFilter && byKind && (key.isEmpty() ||
-            "${fork.owner}/${fork.repo}".contains(key, true) ||
-            "${fork.parentOwner}/${fork.parentRepo}".contains(key, true))
+        state.forks.filter { fork ->
+            val byFilter = when (filter) {
+                1 -> fork.canFastForward
+                2 -> fork.error == null && !fork.canFastForward && fork.behindBy == 0 && fork.aheadBy == 0
+                3 -> fork.error != null
+                else -> true
+            }
+            val byKind = when (kindFilter) {
+                1 -> fork.kind == RepoKind.APP
+                2 -> fork.kind == RepoKind.MODULE
+                3 -> fork.kind == RepoKind.HOME
+                else -> true
+            }
+            byFilter && byKind && (key.isEmpty() ||
+                "${fork.owner}/${fork.repo}".contains(key, true) ||
+                "${fork.parentOwner}/${fork.parentRepo}".contains(key, true))
+        }
     }
 
     LazyColumn(

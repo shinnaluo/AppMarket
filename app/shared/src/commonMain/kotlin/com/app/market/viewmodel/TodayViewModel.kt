@@ -2,6 +2,9 @@ package com.app.market.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.app.market.resources.Res
+import com.app.market.resources.load_failed
+import org.jetbrains.compose.resources.getString
 import com.app.market.domain.model.market.AppSource
 import com.app.market.domain.model.today.TodayArticle
 import com.app.market.domain.model.today.TodayFeaturedItem
@@ -105,7 +108,9 @@ class TodayViewModel(
                 ),
                 feedLoading = false,
                 feedLoadingMore = false,
-                feedError = result.exceptionOrNull()?.message.orEmpty(),
+                feedError = result.exceptionOrNull()
+                    ?.friendlyErrorMessage(getString(Res.string.load_failed))
+                    .orEmpty(),
             )
         }
     }
@@ -141,7 +146,7 @@ class TodayViewModel(
                     _uiState.update {
                         it.copy(
                             articleLoading = false,
-                            articleError = error.message ?: "Unable to load article",
+                            articleError = error.friendlyErrorMessage(getString(Res.string.load_failed)),
                         )
                     }
                 }

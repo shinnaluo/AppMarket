@@ -92,7 +92,7 @@ class ManualUpdateViewModel(
                 _uiState.update {
                     it.copy(
                         loading = false,
-                        errorMessage = error.message ?: getString(Res.string.request_failed),
+                        errorMessage = error.friendlyErrorMessage(getString(Res.string.request_failed)),
                         result = null,
                         noApk = false,
                         recognizedNoUpdate = false,
@@ -109,7 +109,9 @@ class ManualUpdateViewModel(
                 runCatchingCancellable {
                     sources.downloadUpdateMeta(app.source, app)
                 }.onSuccess { downloads.start(it) }.onFailure { error ->
-                    _uiState.update { it.copy(errorMessage = error.message ?: getString(Res.string.download_failed)) }
+                    _uiState.update {
+                        it.copy(errorMessage = error.friendlyErrorMessage(getString(Res.string.download_failed)))
+                    }
                 }
             } finally {
                 pendingDownloads.remove(app.packageName)

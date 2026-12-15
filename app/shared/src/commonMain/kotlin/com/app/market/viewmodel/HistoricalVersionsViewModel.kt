@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+import com.app.market.resources.request_failed
 import com.app.market.resources.download_failed
 import com.app.market.resources.Res
 
@@ -58,7 +59,10 @@ class HistoricalVersionsViewModel(
                 }
                 .onFailure { error ->
                     _uiState.update {
-                        it.copy(loading = false, errorMessage = error.message ?: "History request failed")
+                        it.copy(
+                            loading = false,
+                            errorMessage = error.friendlyErrorMessage(getString(Res.string.request_failed)),
+                        )
                     }
                 }
         }
@@ -85,7 +89,7 @@ class HistoricalVersionsViewModel(
                     _uiState.update {
                         it.copy(
                             loadingMore = false,
-                            errorMessage = error.message ?: "History request failed",
+                            errorMessage = error.friendlyErrorMessage(getString(Res.string.request_failed)),
                         )
                     }
                 }
@@ -106,7 +110,7 @@ class HistoricalVersionsViewModel(
         viewModelScope.launch {
             runCatching { wandoujia.historicalDownloadMeta(version) }
                 .onSuccess { downloads.start(it, installAfterDownload = false) }
-                .onFailure { uiPlatform.showToast(it.message ?: getString(Res.string.download_failed)) }
+                .onFailure { uiPlatform.showToast(it.friendlyErrorMessage(getString(Res.string.download_failed))) }
         }
     }
 

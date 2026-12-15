@@ -28,7 +28,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *
  * 以前同一类「操作结果」有四种载体：系统 Toast（19 处）、详情页底部浮层、
  * 缩放对话框、通知结果卡，同一个动作在不同页面长得完全不一样。
- * 现在轻结果一律走这里：底部居中一颗胶囊，2.6 秒自动收起，点一下也能收，
+ * 现在轻结果一律走这里：底部居中一颗胶囊，[HINT_AUTO_DISMISS_MS] 后自动收起，点一下也能收，
  * 由 [HintHost] 在 App 根部统一渲染。
  */
 data class Hint(val id: Long, val text: String)
@@ -74,7 +74,7 @@ fun HintHost(
     }
     LaunchedEffect(hint?.id) {
         val showing = hint ?: return@LaunchedEffect
-        delay(2_600)
+        delay(HINT_AUTO_DISMISS_MS)
         HintBus.dismiss(showing.id)
     }
     val showing = hint ?: return

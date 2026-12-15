@@ -253,7 +253,7 @@ class UpdatesViewModel(
                         loading = false,
                         checkFailed = true,
                         appListPermissionRequired = false,
-                        errorMessage = e.message ?: getString(Res.string.check_updates_failed),
+                        errorMessage = e.friendlyErrorMessage(getString(Res.string.check_updates_failed)),
                     )
                 }
             }
@@ -287,7 +287,7 @@ class UpdatesViewModel(
                     sources.downloadUpdateMeta(app.source, app)
                 }
                     .onSuccess { downloads.start(it) }
-                    .onFailure { uiPlatform.showToast(it.message ?: getString(Res.string.download_failed)) }
+                    .onFailure { uiPlatform.showToast(it.friendlyErrorMessage(getString(Res.string.download_failed))) }
             } finally {
                 pendingDownloads.remove(app.packageName)
             }

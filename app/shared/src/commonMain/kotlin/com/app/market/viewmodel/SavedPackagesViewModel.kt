@@ -43,7 +43,7 @@ class SavedPackagesViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true) }
             val packages = runCatchingCancellable { service.list() }
-                .onFailure { uiPlatform.showToast(it.message ?: getString(Res.string.load_failed)) }
+                .onFailure { uiPlatform.showToast(it.friendlyErrorMessage(getString(Res.string.load_failed))) }
                 .getOrDefault(emptyList())
             _uiState.update { it.copy(loading = false, packages = packages) }
         }
@@ -72,7 +72,7 @@ class SavedPackagesViewModel(
             runCatchingCancellable { service.delete(pkg.id) }
                 .onSuccess { refresh() }
                 .onFailure {
-                    uiPlatform.showToast(it.message ?: getString(Res.string.delete_failed))
+                    uiPlatform.showToast(it.friendlyErrorMessage(getString(Res.string.delete_failed)))
                     refresh()
                 }
         }

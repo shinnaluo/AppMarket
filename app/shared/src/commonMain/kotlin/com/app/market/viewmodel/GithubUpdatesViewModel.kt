@@ -379,7 +379,7 @@ class GithubUpdatesViewModel(
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (error: Throwable) {
-                val reason = error.message ?: getString(Res.string.unknown_error)
+                val reason = error.friendlyErrorMessage(getString(Res.string.unknown_error))
                 _uiState.update {
                     it.copy(loading = false, message = getString(Res.string.github_check_failed, reason))
                 }

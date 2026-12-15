@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+import com.app.market.resources.request_failed
 import com.app.market.resources.download_failed
 import com.app.market.resources.Res
 
@@ -212,7 +213,12 @@ class SearchViewModel(
             val page = result.getOrNull()
             if (page == null) {
                 _uiState.update {
-                    it.copy(loading = false, errorMessage = result.exceptionOrNull()?.message ?: "Search failed")
+                    it.copy(
+                            loading = false,
+                            errorMessage = result.exceptionOrNull()
+                                    ?.friendlyErrorMessage(getString(Res.string.request_failed))
+                                    ?: getString(Res.string.request_failed),
+                        )
                 }
                 return@launch
             }
@@ -375,7 +381,7 @@ class SearchViewModel(
                     }
                 }
                     .onSuccess { downloads.start(it) }
-                    .onFailure { uiPlatform.showToast(it.message ?: getString(Res.string.download_failed)) }
+                    .onFailure { uiPlatform.showToast(it.friendlyErrorMessage(getString(Res.string.download_failed))) }
             } finally {
                 pendingDownloads.remove(app.packageName)
             }

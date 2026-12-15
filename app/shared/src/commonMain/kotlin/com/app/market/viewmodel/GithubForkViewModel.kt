@@ -628,7 +628,7 @@ class GithubForkViewModel(
                             loading = false,
                             forks = _uiState.value.forks,
                             checked = true,
-                            error = error.message ?: getString(Res.string.fork_check_failed),
+                            error = error.friendlyErrorMessage(getString(Res.string.fork_check_failed)),
                         )
                     }
             } finally {

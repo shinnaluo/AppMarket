@@ -292,17 +292,20 @@ private fun GithubUpdatesPane(
     val updating = state.items.count { it.hasUpdate }
     val latest = state.items.count { it.upToDate }
     val failed = state.items.count { it.error != null }
-    val visible = state.items.filter { item ->
-        val byFilter = when (filter) {
-            1 -> item.hasUpdate
-            2 -> item.upToDate
-            3 -> item.error != null
-            else -> true
-        }
+    // 每次重组都重跑一遍过滤，滚动时（30+ 仓库、整轮检查中每秒都在刷新）会被重复触发
+    val visible = remember(state.items, filter, keyword) {
         val key = keyword.trim()
-        byFilter && (key.isEmpty() || item.app.label.contains(key, true) ||
-            item.app.packageName.contains(key, true) ||
-            "${item.app.owner}/${item.app.repo}".contains(key, true))
+        state.items.filter { item ->
+            val byFilter = when (filter) {
+                1 -> item.hasUpdate
+                2 -> item.upToDate
+                3 -> item.error != null
+                else -> true
+            }
+            byFilter && (key.isEmpty() || item.app.label.contains(key, true) ||
+                item.app.packageName.contains(key, true) ||
+                "${item.app.owner}/${item.app.repo}".contains(key, true))
+        }
     }
 
     // 「已排队 3 个」「仓库格式不对」都是一次性反馈，看完自动收掉，别跟「上次检查时间」混在一起

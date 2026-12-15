@@ -36,7 +36,7 @@ class DownloadingAppsViewModel(
                 }
                     .onSuccess { downloads.start(it) }
                     .onFailure { error ->
-                        uiPlatform.showToast(error.message ?: getString(Res.string.download_failed))
+                        uiPlatform.showToast(error.friendlyErrorMessage(getString(Res.string.download_failed)))
                     }
             } finally {
                 pendingResumes.remove(state.packageName)

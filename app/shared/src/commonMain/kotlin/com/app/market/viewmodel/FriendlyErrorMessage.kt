@@ -1,0 +1,44 @@
+package com.app.market.viewmodel
+
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import kotlinx.io.IOException
+
+/**
+ * 把异常转成能给用户看的一句话。
+ *
+ * 直接 `error.message` 有两个问题：网络层抛的 `IOException` / 请求超时，message 是
+ * 「Unable to resolve host "…": No address associated with hostname」这类英文技术文本，
+ * 中文界面里突然冒一行英文；而业务层自己拼的中文提示（如「该应用未上架」）又必须原样保留。
+ *
+ * 所以这里只吃掉“确定是传输问题”的那几类，其余（含空 message）按 [fallback] 兜底，
+ * 业务消息一律不改写。
+ */
+internal fun Throwable.friendlyErrorMessage(fallback: String): String {
+    val raw = message?.takeIf { it.isNotBlank() }
+    return when {
+        this is HttpRequestTimeoutException -> fallback
+        this is IOException -> fallback
+        raw == null -> fallback
+        // 平台实现没套 kotlinx.io 的异常时，靠关键字识别，避免英文原句漏出去
+        looksLikeTransportFailure(raw) -> fallback
+        else -> raw
+    }
+}
+
+private val TRANSPORT_HINTS = listOf(
+    "unable to resolve host",
+    "failed to connect",
+    "connection reset",
+    "connection refused",
+    "software caused connection abort",
+    "timeout",
+    "timed out",
+    "ssl",
+    "handshake",
+    "unexpected end of stream",
+)
+
+private fun looksLikeTransportFailure(text: String): Boolean {
+    val lower = text.lowercase()
+    return TRANSPORT_HINTS.any { it in lower }
+}

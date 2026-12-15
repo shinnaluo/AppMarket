@@ -305,6 +305,14 @@ fun DragHandle(
 internal const val MESSAGE_AUTO_DISMISS_MS = 4_500L
 
 /**
+ * 底部浮层提示（[HintBus]/[HintHost]）的存活时间。
+ *
+ * 比 [MESSAGE_AUTO_DISMISS_MS] 短：页面内提示条占的是标题下方的位置，看慢一点没关系；
+ * 而浮层压在内容之上，停留越久越挡视线，所以收得更快。
+ */
+internal const val HINT_AUTO_DISMISS_MS = 2_600L
+
+/**
  * 操作提示条的自动收尾。
  *
  * 这里的 message 都是「刚才这次操作的结果」（已导出到…、已排队 3 个、仓库格式不对），
