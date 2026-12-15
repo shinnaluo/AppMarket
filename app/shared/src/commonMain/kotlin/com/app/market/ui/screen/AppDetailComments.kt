@@ -143,6 +143,7 @@ import com.app.market.resources.video_play
 import com.app.market.resources.view_more
 import com.app.market.resources.view_offer
 import com.app.market.ui.component.AppActionButton
+import com.app.market.ui.component.AppColors
 import com.app.market.ui.component.AppAsyncImage
 import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.AppIcon
@@ -244,7 +245,7 @@ internal fun CommentHeader(comment: AppComment) {
                                 Res.drawable.ic_star_fill
                             ),
                             contentDescription = null,
-                            tint = Color(0xFFFFC100),
+                            tint = AppColors.Star,
                             modifier = Modifier.size(16.dp)
                         )
                     } else {

@@ -217,7 +217,7 @@ private class SearchPreferences : UpdatePreferencesRepository {
     override val showPromotions = MutableStateFlow(false)
     override val stripAppNameSubtitle = MutableStateFlow(false)
     override val homePage = MutableStateFlow(HomePage.SEARCH)
-    override val searchSources = MutableStateFlow(setOf(AppSource.HONOR))
+    override val searchSource = MutableStateFlow(AppSource.HONOR)
     override val todaySource = MutableStateFlow(AppSource.HONOR)
     override val updateSource = MutableStateFlow(AppSource.HONOR)
     override val permanentIgnores: StateFlow<List<IgnoredUpdate>> = MutableStateFlow(emptyList())
@@ -259,8 +259,8 @@ private class SearchPreferences : UpdatePreferencesRepository {
         homePage.value = value
     }
 
-    override suspend fun setSearchSources(value: Set<AppSource>) {
-        searchSources.value = value
+    override suspend fun setSearchSource(value: AppSource) {
+        searchSource.value = value
     }
 
     override suspend fun setTodaySource(value: AppSource) {

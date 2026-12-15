@@ -141,6 +141,7 @@ import com.app.market.resources.xiaomi_island_optimization
 import com.app.market.resources.xiaomi_island_optimization_summary
 import com.app.market.ui.component.AppCompactButton
 import com.app.market.ui.component.AppQuietButton
+import com.app.market.ui.component.DragHandle
 import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
@@ -188,7 +189,7 @@ fun SettingsTab(
     val installerState by installerSettingsViewModel.uiState.collectAsStateWithLifecycle()
     val homePage by updatesViewModel.homePage.collectAsStateWithLifecycle()
     val appLanguage by updatesViewModel.appLanguage.collectAsStateWithLifecycle()
-    val searchSources by updatesViewModel.searchSources.collectAsStateWithLifecycle()
+    val searchSource by updatesViewModel.searchSource.collectAsStateWithLifecycle()
     val searchSourceOrder by updatesViewModel.searchSourceOrder.collectAsStateWithLifecycle()
     val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
     val pickBackup = rememberBackupFilePicker { picked ->
@@ -198,7 +199,7 @@ fun SettingsTab(
     val showSameDeveloper by updatesViewModel.showSameDeveloper.collectAsStateWithLifecycle()
     val showPromotions by updatesViewModel.showPromotions.collectAsStateWithLifecycle()
     val stripAppNameSubtitle by updatesViewModel.stripAppNameSubtitle.collectAsStateWithLifecycle()
-    val selectedSource = AppSource.entries.firstOrNull { it in searchSources } ?: AppSource.Default.first()
+    val selectedSource = searchSource
     val selectedUpdateSource by updatesViewModel.updateSource.collectAsStateWithLifecycle()
     val searchCapabilities = selectedSource.capabilities
     val showSearchFilters = searchCapabilities.supportsSearchAdsFilter ||
@@ -509,9 +510,7 @@ private fun SearchSourceOrderPreference(
                         color = MiuixTheme.colorScheme.primary,
                     )
                 }
-                Text(
-                    text = "≡",
-                    fontSize = 20.sp,
+                DragHandle(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(start = 4.dp),
                 )

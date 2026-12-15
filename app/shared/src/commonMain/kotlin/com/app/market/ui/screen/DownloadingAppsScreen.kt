@@ -53,6 +53,7 @@ import com.app.market.resources.downloading_short
 import com.app.market.resources.installing_short
 import com.app.market.resources.waiting_install_confirmation
 import com.app.market.ui.component.AppActionButton
+import com.app.market.ui.component.AppColors
 import com.app.market.ui.component.AppIcon
 import com.app.market.ui.component.CardSegmentContainer
 import com.app.market.ui.component.MarketScaffold
@@ -239,7 +240,7 @@ private fun SwipeToDeleteRow(
                 .matchParentSize()
                 .padding(vertical = 2.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFFE5484D)),
+                .background(AppColors.Danger),
             contentAlignment = Alignment.CenterEnd,
         ) {
             Text(

@@ -59,8 +59,10 @@ internal class UpdatePreferencesRepositoryImpl(
 
     private val _homePage = MutableStateFlow(HomePage.TODAY)
     override val homePage: StateFlow<HomePage> = _homePage.asStateFlow()
-    private val _searchSources = MutableStateFlow(AppSource.Default)
-    override val searchSources: StateFlow<Set<AppSource>> = _searchSources.asStateFlow()
+    private val _searchSource = MutableStateFlow(AppSource.Default.first())
+    override val searchSource: StateFlow<AppSource> = _searchSource.asStateFlow()
+    private val _githubSearchMode = MutableStateFlow(false)
+    override val githubSearchMode: StateFlow<Boolean> = _githubSearchMode.asStateFlow()
     private val _searchSourceOrder = MutableStateFlow(AppSource.defaultSearchOrder())
     override val searchSourceOrder: StateFlow<List<AppSource>> = _searchSourceOrder.asStateFlow()
 
@@ -101,6 +103,9 @@ internal class UpdatePreferencesRepositoryImpl(
             observe("searchSources", preferences.observe(UpdatePreferenceKeys.SearchSources)) {
                 activeSearchSource = AppSource.fromToken(it)
                 syncSearchSource()
+            },
+            observe("githubSearchMode", preferences.observe(UpdatePreferenceKeys.GithubSearchMode)) {
+                _githubSearchMode.value = it
             },
             observe("searchSourceOrder", preferences.observe(UpdatePreferenceKeys.SearchSourceOrder)) {
                 _searchSourceOrder.value = AppSource.parseOrder(it)
@@ -187,12 +192,14 @@ internal class UpdatePreferencesRepositoryImpl(
     override suspend fun setHomePage(value: HomePage) =
         preferences.put(UpdatePreferenceKeys.HomePage, value.token)
 
-    override suspend fun setSearchSources(value: Set<AppSource>) {
-        val source = value.firstOrNull() ?: _searchSourceOrder.value.first()
-        activeSearchSource = source
-        _searchSources.value = setOf(source)
-        preferences.put(UpdatePreferenceKeys.SearchSources, source.token)
+    override suspend fun setSearchSource(value: AppSource) {
+        activeSearchSource = value
+        _searchSource.value = value
+        preferences.put(UpdatePreferenceKeys.SearchSources, value.token)
     }
+
+    override suspend fun setGithubSearchMode(value: Boolean) =
+        preferences.put(UpdatePreferenceKeys.GithubSearchMode, value)
 
     override suspend fun setSearchSourceOrder(value: List<AppSource>) {
         val order = AppSource.parseOrder(AppSource.serializeOrder(value))
@@ -212,7 +219,7 @@ internal class UpdatePreferencesRepositoryImpl(
     private fun syncSearchSource() {
         val order = _searchSourceOrder.value
         val source = activeSearchSource?.takeIf { it in order } ?: order.firstOrNull() ?: AppSource.Default.first()
-        _searchSources.value = setOf(source)
+        _searchSource.value = source
     }
 
     override suspend fun setTodaySource(value: AppSource) =

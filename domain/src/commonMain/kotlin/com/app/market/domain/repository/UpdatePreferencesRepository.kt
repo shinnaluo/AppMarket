@@ -19,7 +19,12 @@ interface UpdatePreferencesRepository {
     val showPromotions: StateFlow<Boolean>
     val stripAppNameSubtitle: StateFlow<Boolean>
     val homePage: StateFlow<HomePage>
-    val searchSources: StateFlow<Set<AppSource>>
+    /**
+     * 生效中的搜索来源。搜索永远只有一个来源（用户手选 > 排序首位），
+     * 以前用 `Set<AppSource>` 表达多源，调用处到处 `firstOrNull()` 兜底，语义含混。
+     */
+    val searchSource: StateFlow<AppSource>
+        get() = MutableStateFlow(AppSource.Default.first())
     /** 搜索来源排序（含搜索框右侧来源选择器的顺序）。 */
     val searchSourceOrder: StateFlow<List<AppSource>>
         get() = MutableStateFlow(AppSource.defaultSearchOrder())
@@ -48,8 +53,12 @@ interface UpdatePreferencesRepository {
     suspend fun setShowPromotions(value: Boolean)
     suspend fun setStripAppNameSubtitle(value: Boolean)
     suspend fun setHomePage(value: HomePage)
-    suspend fun setSearchSources(value: Set<AppSource>)
+    suspend fun setSearchSource(value: AppSource) = Unit
     suspend fun setSearchSourceOrder(value: List<AppSource>) = Unit
+    /** 搜索页是否停在 GitHub 源；持久化，冷启动不回落。 */
+    val githubSearchMode: StateFlow<Boolean>
+        get() = MutableStateFlow(false)
+    suspend fun setGithubSearchMode(value: Boolean) = Unit
 
     /** 首次启动按系统厂商写默认顺序；已有用户排序时不动。 */
     suspend fun seedSearchSourceOrder(vendor: AppSource?) = Unit

@@ -64,7 +64,6 @@ import com.app.market.resources.search_quickapp_tag
 import com.app.market.ui.model.AppActionKind
 import com.app.market.ui.util.allowColorSampling
 import com.app.market.ui.util.appDisplayName
-import com.app.market.ui.util.appSourceLabel
 import com.app.market.ui.util.dominantImageColor
 import com.app.market.ui.util.formatSize
 import kotlinx.coroutines.Dispatchers
@@ -293,8 +292,6 @@ fun AppRow(
     onIgnorePermanent: (() -> Unit)? = null,
     showUpdateLog: Boolean = false,
     showSearchTags: Boolean = false,
-    /** 单源没有歧义，只在多源时标来源。 */
-    showSourceTag: Boolean = false,
     initialChangeLogExpanded: Boolean = false,
     grouped: Boolean = false,
 ) {
@@ -362,12 +359,6 @@ fun AppRow(
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        if (showSourceTag) {
-                            SearchTag(
-                                text = appSourceLabel(app.source),
-                                modifier = Modifier.padding(start = 6.dp),
-                            )
-                        }
                         if (showSearchTags && app.isAd) {
                             SearchTag(
                                 text = stringResource(Res.string.search_ad_tag),

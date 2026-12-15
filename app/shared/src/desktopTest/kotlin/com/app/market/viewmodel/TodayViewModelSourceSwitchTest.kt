@@ -65,7 +65,7 @@ class TodayViewModelSourceSwitchTest {
             advanceUntilIdle()
             assertEquals("OPPO", viewModel.uiState.value.feed.items.single().title)
 
-            preferences.setSearchSources(setOf(AppSource.VIVO))
+            preferences.setSearchSource(AppSource.VIVO)
             advanceUntilIdle()
 
             assertEquals("OPPO", viewModel.uiState.value.feed.items.single().title)
@@ -127,7 +127,7 @@ private class FakePreferences(
     override val showPromotions = MutableStateFlow(false)
     override val stripAppNameSubtitle = MutableStateFlow(false)
     override val homePage = MutableStateFlow(HomePage.TODAY)
-    override val searchSources = MutableStateFlow(setOf(AppSource.XIAOMI))
+    override val searchSource = MutableStateFlow(AppSource.XIAOMI)
     override val todaySource = MutableStateFlow(today)
     override val updateSource = MutableStateFlow(AppSource.XIAOMI)
     override val permanentIgnores: StateFlow<List<IgnoredUpdate>> = MutableStateFlow(emptyList())
@@ -169,8 +169,8 @@ private class FakePreferences(
         homePage.value = value
     }
 
-    override suspend fun setSearchSources(value: Set<AppSource>) {
-        searchSources.value = value
+    override suspend fun setSearchSource(value: AppSource) {
+        searchSource.value = value
     }
 
     override suspend fun setTodaySource(value: AppSource) {

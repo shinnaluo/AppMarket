@@ -177,7 +177,8 @@ fun SearchTab(
     )
     var searchExpanded by remember { mutableStateOf(false) }
     var sourceMenuOpen by remember { mutableStateOf(false) }
-    var githubMode by rememberSaveable { mutableStateOf(false) }
+    // GitHub 源跟着偏好走：以前是 rememberSaveable，冷启动就回落成商店源
+    val githubMode by viewModel.githubMode.collectAsStateWithLifecycle()
     val githubState by githubViewModel.uiState.collectAsStateWithLifecycle()
     val githubHistory by githubViewModel.history.collectAsStateWithLifecycle()
     val searchSourceOrder by viewModel.searchSourceOrder.collectAsStateWithLifecycle()
@@ -187,6 +188,11 @@ fun SearchTab(
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     var handledFocusRequestId by remember { mutableIntStateOf(focusRequestId) }
+
+    // GitHub 源的搜索也写同一份历史，切回商店源时重新读一次，免得历史栏还是旧的
+    LaunchedEffect(githubMode) {
+        if (!githubMode) viewModel.refreshHistory()
+    }
 
     LaunchedEffect(focusRequestId) {
         if (isCurrentPage && focusRequestId != handledFocusRequestId) {
@@ -242,7 +248,7 @@ fun SearchTab(
                                 .padding(horizontal = 12.dp)
                                 .padding(bottom = 6.dp).then(collapsingTopPadding),
                         ) {
-                            val currentSource = state.sources.firstOrNull() ?: AppSource.Default.first()
+                            val currentSource = state.source
                             // 来源与取消都收进输入框右端：自带清空图标被 trailingIcon 顶替，不会再叠在一起
                             InputField(
                                 query = state.keyword,
@@ -321,7 +327,7 @@ fun SearchTab(
                                             active = githubMode,
                                             onClick = {
                                                 sourceMenuOpen = false
-                                                githubMode = true
+                                                viewModel.setGithubMode(true)
                                             },
                                         )
                                         searchSourceOrder.forEach { source ->
@@ -330,7 +336,7 @@ fun SearchTab(
                                                 active = !githubMode && source == currentSource,
                                                 onClick = {
                                                     sourceMenuOpen = false
-                                                    githubMode = false
+                                                    viewModel.setGithubMode(false)
                                                     viewModel.setSearchSource(source)
                                                 },
                                             )
@@ -364,7 +370,11 @@ fun SearchTab(
                     onRecentOnlyChange = githubViewModel::setRecentOnly,
                     onLanguageCycle = githubViewModel::cycleLanguage,
                     history = githubHistory,
-                    onHistoryPick = { githubViewModel.searchQuery(it) },
+                    onHistoryPick = {
+                        // 输入框跟着历史走，切回商店源时看得见刚搜过什么
+                        viewModel.setKeyword(it)
+                        githubViewModel.searchQuery(it)
+                    },
                     onHistoryRemove = githubViewModel::removeHistory,
                 )
             } else Crossfade(
@@ -563,7 +573,6 @@ private fun SearchResultsList(
                 onInstallDownloaded = viewModel::installDownloaded,
                 onCancel = viewModel::cancelDownload,
                 showSearchTags = true,
-                showSourceTag = state.sources.size > 1,
             )
         }
 

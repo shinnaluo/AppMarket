@@ -56,6 +56,9 @@ private const val MAX_LIST_PAGES = 5
 private const val PAGE_SIZE = 100
 private const val DETAIL_CONCURRENCY = 6
 
+/** 比快进/复查时的并发上限；DETAIL_CONCURRENCY 用于读分支头。 */
+private const val FORK_CONCURRENCY = 6
+
 internal class GithubForkRepositoryImpl(
     private val client: HttpClient,
     private val preferences: PreferencesDataSource,
@@ -121,7 +124,7 @@ internal class GithubForkRepositoryImpl(
             }.awaitAll().filterNotNull()
         }
         coroutineScope {
-            val semaphore = Semaphore(6)
+            val semaphore = Semaphore(FORK_CONCURRENCY)
             val total = heads.size
             val done = MutableStateFlow(0)
             onProgress(0, total)
@@ -161,7 +164,7 @@ internal class GithubForkRepositoryImpl(
         delay(1_200)
         val fixed = first.toMutableList()
         coroutineScope {
-            val semaphore = Semaphore(6)
+            val semaphore = Semaphore(FORK_CONCURRENCY)
             stale.map { (index, _) ->
                 async(Dispatchers.Default) {
                     val head = heads.getOrNull(index) ?: return@async

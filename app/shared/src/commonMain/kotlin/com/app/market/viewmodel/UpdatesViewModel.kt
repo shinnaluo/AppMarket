@@ -83,7 +83,7 @@ class UpdatesViewModel(
     /** 界面语言：zh / en，空串跟随系统。 */
     val appLanguage: StateFlow<String> = prefs.appLanguage
     val homePage: StateFlow<HomePage> = prefs.homePage
-    val searchSources: StateFlow<Set<AppSource>> = prefs.searchSources
+    val searchSource: StateFlow<AppSource> = prefs.searchSource
     val searchSourceOrder: StateFlow<List<AppSource>> = prefs.searchSourceOrder
     val todaySource: StateFlow<AppSource> = prefs.todaySource
     val updateSource: StateFlow<AppSource> = prefs.updateSource
@@ -193,7 +193,7 @@ class UpdatesViewModel(
     fun setNotifyCheckProgress(value: Boolean) = persist { prefs.setNotifyCheckProgress(value) }
 
     fun setNotifyCheckResult(value: Boolean) = persist { prefs.setNotifyCheckResult(value) }
-    fun setSearchSource(value: AppSource) = persist { prefs.setSearchSources(setOf(value)) }
+    fun setSearchSource(value: AppSource) = persist { prefs.setSearchSource(value) }
 
     /** 拖动排序：把 [from] 项挪到 [to] 位置，顺序同时是搜索框右侧来源选择器的顺序。 */
     fun moveSearchSource(from: Int, to: Int) = persist {

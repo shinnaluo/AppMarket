@@ -253,9 +253,7 @@ fun AppNavigation(
                 DownloadingAppsScreen(
                     viewModel = vm,
                     onOpenDetail = {
-                        val source = it.source
-                            ?: updatesViewModel.searchSources.value.firstOrNull()
-                            ?: AppSource.Default.first()
+                        val source = it.source ?: updatesViewModel.searchSource.value
                         navigator.push(
                             Route.AppDetail(
                                 it.appId,

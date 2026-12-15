@@ -126,13 +126,10 @@ fun MainPage(
     val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
     val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
     val appManagementSupported = uiPlatform.packageInstallationSupported
-    val tabs = remember(appManagementSupported) {
-        buildList {
-            add(MainTab.Today)
-            add(MainTab.Software)
-            add(MainTab.Search)
-            add(MainTab.Settings)
-        }
+    // 四个页签在所有平台都保留（桌面端用「更新」页的说明态代替扫描结果）。
+    // 以前这里用 remember(appManagementSupported) 包着恒定内容的 buildList，key 是空转。
+    val tabs = remember {
+        listOf(MainTab.Today, MainTab.Software, MainTab.Search, MainTab.Settings)
     }
     val searchPage = tabs.indexOf(MainTab.Search)
     fun homeIndexOf(page: HomePage): Int =

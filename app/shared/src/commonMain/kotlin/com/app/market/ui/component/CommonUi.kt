@@ -16,12 +16,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -50,11 +53,28 @@ object AppShapes {
     /** 普通卡片、浮层、弹层 */
     val Card = RoundedCornerShape(AppCorners.Card)
 
+    /** 正圆：圆形图标底、取消按钮、头像 */
+    val Circle = CircleShape
+
     /** 小提示条、内嵌小块 */
     val Small = RoundedCornerShape(AppCorners.Tag)
 
     /** 胶囊：筛选芯片、来源选择 */
     val Pill = RoundedCornerShape(AppCorners.Pill)
+}
+
+/**
+ * 不跟主题走的两个语义色。
+ *
+ * 评分星标不能跟主色（会被主题改成绿/蓝），删除条必须是警示红；
+ * 以前这两处直接写 `Color(0x…)`，散在业务文件里，改主题时容易漏。
+ */
+object AppColors {
+    /** 评分星标 */
+    val Star = Color(0xFFFFC100)
+
+    /** 破坏性操作（滑动删除底条） */
+    val Danger = Color(0xFFE5484D)
 }
 
 /**
@@ -248,4 +268,33 @@ fun ErrorLine(
         color = MiuixTheme.colorScheme.error,
         modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
     )
+}
+
+/**
+ * 拖动排序手柄：三根短线。
+ *
+ * 设置页原来用一个 20sp 的 "≡" 文本，字形随字体变、基线还会被行高顶偏；
+ * 这里按 14dp 画三根线，粗细和间距与 Miuix 图标一致。
+ */
+@Composable
+fun DragHandle(
+    color: Color,
+    modifier: Modifier = Modifier,
+    width: Dp = 14.dp,
+    height: Dp = 12.dp,
+) {
+    Canvas(modifier.size(width = width, height = height)) {
+        val stroke = size.height / 9f
+        val inset = stroke / 2f
+        listOf(0.15f, 0.5f, 0.85f).forEach { fraction ->
+            val y = size.height * fraction
+            drawLine(
+                color = color,
+                start = Offset(inset, y),
+                end = Offset(size.width - inset, y),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
 }

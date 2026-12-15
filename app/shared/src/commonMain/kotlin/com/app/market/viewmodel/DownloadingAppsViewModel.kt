@@ -30,9 +30,7 @@ class DownloadingAppsViewModel(
         if (!pendingResumes.add(state.packageName)) return
         viewModelScope.launch {
             try {
-                val source = state.source
-                    ?: prefs.searchSources.value.firstOrNull()
-                    ?: AppSource.Default.first()
+                val source = state.source ?: prefs.searchSource.value
                 runCatchingCancellable {
                     sources.downloadMeta(source, state.toAppInfo(source), state.displayName)
                 }

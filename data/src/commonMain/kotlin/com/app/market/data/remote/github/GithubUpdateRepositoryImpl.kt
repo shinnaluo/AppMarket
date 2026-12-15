@@ -59,6 +59,9 @@ import kotlinx.serialization.json.put
  */
 private const val CHECK_TIMEOUT_MS = 20_000L
 
+/** 同时在飞的仓库检查数；和 HttpClientFactory 放开的连接数配套。 */
+private const val CHECK_CONCURRENCY = 12
+
 @OptIn(ExperimentalTime::class)
 internal class GithubUpdateRepositoryImpl(
     private val client: HttpClient,
@@ -156,7 +159,7 @@ internal class GithubUpdateRepositoryImpl(
         // 真正的上限在 HttpClientFactory 里放开），单仓库 20 秒没结果就算超时，不让一个仓库拖住整轮。
         // 20 秒是给 Ktor 自带的两轮重试留出余量：之前 12 秒经常在重试途中被掐断，
         // 表现出来就是「莫名其妙一大片红色超时」。
-        val semaphore = Semaphore(12)
+        val semaphore = Semaphore(CHECK_CONCURRENCY)
         val list = _tracked.value
         val total = list.size
         val done = MutableStateFlow(0)

@@ -315,7 +315,7 @@ internal class ConfigBackupRepositoryImpl(
         put("appLanguage", updates.appLanguage.value)
         // 搜索 / 商店来源
         put("searchSourceOrder", updates.searchSourceOrder.value.joinToString(",") { it.name })
-        put("searchSources", updates.searchSources.value.joinToString(",") { it.name })
+        put("searchSources", updates.searchSource.value.name)
         put("todaySource", updates.todaySource.value.name)
         put("updateSource", updates.updateSource.value.name)
         // 列表筛选
@@ -418,8 +418,9 @@ internal class ConfigBackupRepositoryImpl(
             val parsed = raw.split(',').mapNotNull { name ->
                 AppSource.entries.firstOrNull { it.name == name.trim() }
             }
-            if (parsed.isNotEmpty()) {
-                updates.setSearchSources(parsed.toSet())
+            // 旧备份可能存了多源，取第一个作为生效来源
+            parsed.firstOrNull()?.let {
+                updates.setSearchSource(it)
                 applied++
             }
         }
