@@ -597,6 +597,7 @@
     <string name="import_switched_user">Detected a profile link, switched to "Their stars"</string>
     <string name="import_is_repo">This is a single repo, use "Add repo" or paste a list / profile link</string>
     <string name="import_need_input">Paste a link or type a username first</string>
+    <string name="import_probe_failed">Failed to read package name</string>
     <string name="import_empty">Nothing to import</string>
     <string name="import_verify_progress">Verifying %1$d / %2$d</string>
     <string name="import_pkg">Package: %1$s</string>

@@ -15,6 +15,8 @@ import com.app.market.resources.github_need_username
 import com.app.market.resources.import_done
 import com.app.market.resources.import_done_skipped
 import com.app.market.resources.import_empty
+import com.app.market.resources.import_probe_failed
+import com.app.market.resources.load_failed
 import com.app.market.resources.import_ignored_toast
 import com.app.market.resources.import_is_repo
 import com.app.market.resources.import_need_input
@@ -249,7 +251,8 @@ class GithubImportViewModel(
                     it.copy(
                         loading = false,
                         items = emptyList(),
-                        message = result.exceptionOrNull()?.message,
+                        message = result.exceptionOrNull()
+                            ?.friendlyErrorMessage(getString(Res.string.load_failed)),
                     )
                 }
                 return@launch
@@ -364,7 +367,9 @@ class GithubImportViewModel(
                                         item.copy(
                                             verifying = false,
                                             pkg = result.getOrDefault(item.pkg),
-                                            error = result.exceptionOrNull()?.message.orEmpty(),
+                                            error = result.exceptionOrNull()
+                                                ?.friendlyErrorMessage(getString(Res.string.import_probe_failed))
+                                                .orEmpty(),
                                         )
                                     }
                                 },

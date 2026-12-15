@@ -7,6 +7,7 @@ import com.app.market.resources.github_search_no_result
 import com.app.market.resources.github_track_failed
 import com.app.market.resources.github_pkg_unreadable
 import com.app.market.resources.github_tracked_ok
+import com.app.market.resources.load_failed
 
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
@@ -139,6 +140,10 @@ class GithubDiscoverViewModel(
         }
     }
 
+    private companion object {
+        const val SEARCH_PAGE_SIZE = 30
+    }
+
     init {
         loadStarred()
     }
@@ -160,8 +165,10 @@ class GithubDiscoverViewModel(
             _uiState.update {
                 it.copy(
                     loading = false,
-                    items = result.getOrDefault(emptyList()),
-                    message = result.exceptionOrNull()?.message,
+                    // 拉星标失败时保留上一次的列表，不要整页清空
+                    items = result.getOrNull() ?: it.items,
+                    message = result.exceptionOrNull()
+                        ?.friendlyErrorMessage(getString(Res.string.load_failed)),
                 )
             }
         }
@@ -182,13 +189,15 @@ class GithubDiscoverViewModel(
             val next = state.page + 1
             val result = repo.searchRepos(state.query.trim(), next)
             _uiState.update {
-                val more = result.getOrDefault(emptyList())
+                val more = result.getOrNull()
                 it.copy(
                     loading = false,
-                    items = it.items + more,
-                    page = next,
-                    hasMore = more.isNotEmpty(),
-                    message = result.exceptionOrNull()?.message,
+                    items = it.items + (more ?: emptyList()),
+                    // 这一页失败时保持原页码与「还有更多」，否则一次超时就把翻页卡死
+                    page = if (more != null) next else it.page,
+                    hasMore = more?.isNotEmpty() ?: it.hasMore,
+                    message = result.exceptionOrNull()
+                        ?.friendlyErrorMessage(getString(Res.string.load_failed)),
                 )
             }
         }
@@ -209,12 +218,20 @@ class GithubDiscoverViewModel(
             _history.value = historyStore.load()
             val result = repo.searchRepos(q)
             _uiState.update {
+                val fresh = result.getOrNull()
+                val items = fresh ?: it.items
                 it.copy(
                     loading = false,
-                    items = result.getOrDefault(emptyList()),
-                    hasMore = result.getOrDefault(emptyList()).size >= 30,
-                    message = result.exceptionOrNull()?.message
-                        ?: if (result.getOrDefault(emptyList()).isEmpty()) getString(Res.string.github_search_no_result) else null,
+                    // 搜索失败时保留上一次的结果，只提示错误，避免看起来像「一条都没搜到」
+                    items = items,
+                    hasMore = fresh?.let { list -> list.size >= SEARCH_PAGE_SIZE } ?: it.hasMore,
+                    message = result.exceptionOrNull()
+                        ?.friendlyErrorMessage(getString(Res.string.load_failed))
+                        ?: if (fresh != null && fresh.isEmpty()) {
+                            getString(Res.string.github_search_no_result)
+                        } else {
+                            null
+                        },
                 )
             }
         }

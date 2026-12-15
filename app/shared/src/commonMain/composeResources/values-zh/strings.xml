@@ -597,6 +597,7 @@
     <string name="import_switched_user">识别到用户主页，已切到「他人星标」</string>
     <string name="import_is_repo">这是单个仓库，请用「添加仓库」，或换成列表 / 用户链接</string>
     <string name="import_need_input">先粘贴链接或填用户名</string>
+    <string name="import_probe_failed">读取包名失败</string>
     <string name="import_empty">没有可导入的仓库</string>
     <string name="import_verify_progress">正在验证 %1$d / %2$d</string>
     <string name="import_pkg">包名：%1$s</string>

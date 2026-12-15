@@ -21,6 +21,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,8 +87,14 @@ fun SavedPackagesScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var deletingPackage by remember { mutableStateOf<SavedPackage?>(null) }
     // 批量清理：安装包会越攒越多，逐条删太慢
-    var selecting by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // 选择态跟着页面一起进 saved state，旋转/进程重建后不会丢
+    var selecting by rememberSaveable { mutableStateOf(false) }
+    var selected by rememberSaveable(
+        stateSaver = listSaver<Set<String>, String>(
+            save = { it.toList() },
+            restore = { it.toSet() },
+        ),
+    ) { mutableStateOf(emptySet<String>()) }
     var deletingSelected by remember { mutableStateOf(false) }
     var retainedInstallingName by remember { mutableStateOf("") }
     var retainedInstalledName by remember { mutableStateOf("") }
