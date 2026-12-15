@@ -66,6 +66,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.window.WindowDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import com.app.market.resources.saved_packages_manage
+import com.app.market.resources.saved_packages_select_all
+import com.app.market.resources.saved_packages_selected_count
+import com.app.market.resources.saved_packages_delete_selected
+import com.app.market.resources.saved_packages_delete_selected_confirm
 
 @Composable
 fun SavedPackagesScreen(
@@ -74,6 +81,10 @@ fun SavedPackagesScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var deletingPackage by remember { mutableStateOf<SavedPackage?>(null) }
+    // 批量清理：安装包会越攒越多，逐条删太慢
+    var selecting by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var deletingSelected by remember { mutableStateOf(false) }
     var retainedInstallingName by remember { mutableStateOf("") }
     var retainedInstalledName by remember { mutableStateOf("") }
     LaunchedEffect(state.installingPackage?.displayName) {
@@ -116,20 +127,82 @@ fun SavedPackagesScreen(
                     }
                 }
             }
+            if (state.packages.isNotEmpty()) {
+                item(key = "manage") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Text(
+                            text = if (selecting) {
+                                stringResource(Res.string.cancel)
+                            } else {
+                                stringResource(Res.string.saved_packages_manage)
+                            },
+                            modifier = Modifier.clickable {
+                                selecting = !selecting
+                                if (!selecting) selected = emptySet()
+                            },
+                            fontWeight = FontWeight.SemiBold,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
+                        if (selecting) {
+                            Text(
+                                text = stringResource(Res.string.saved_packages_select_all),
+                                modifier = Modifier.clickable {
+                                    selected = if (selected.size == state.packages.size) {
+                                        emptySet()
+                                    } else {
+                                        state.packages.mapTo(mutableSetOf()) { it.id }
+                                    }
+                                },
+                                fontWeight = FontWeight.SemiBold,
+                                color = MiuixTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = stringResource(Res.string.saved_packages_selected_count, selected.size),
+                                modifier = Modifier.weight(1f),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            if (selected.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(Res.string.saved_packages_delete_selected),
+                                    modifier = Modifier.clickable { deletingSelected = true },
+                                    fontWeight = FontWeight.Bold,
+                                    color = MiuixTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             itemsIndexed(
                 state.packages,
                 key = { _, pkg -> pkg.id },
             ) { index, pkg ->
+                val isSelected = pkg.id in selected
                 CardSegmentContainer(
                     isFirst = index == 0,
                     isLast = index == state.packages.lastIndex,
                     modifier = Modifier.animateItem(placementSpec = null),
                 ) {
-                    SavedPackageRow(
-                        pkg = pkg,
-                        onInstall = { viewModel.install(pkg) },
-                        onDelete = { deletingPackage = pkg },
-                    )
+                    Box(
+                        Modifier.clickable(enabled = selecting) {
+                            selected = if (isSelected) selected - pkg.id else selected + pkg.id
+                        },
+                    ) {
+                        SavedPackageRow(
+                            pkg = pkg,
+                            onInstall = { viewModel.install(pkg) },
+                            onDelete = { deletingPackage = pkg },
+                            selecting = selecting,
+                            selected = isSelected,
+                        )
+                    }
                 }
             }
         }
@@ -142,6 +215,18 @@ fun SavedPackagesScreen(
         onDelete = {
             deletingPackage?.let(viewModel::delete)
             deletingPackage = null
+        },
+    )
+    DeleteSavedPackagesDialog(
+        show = deletingSelected,
+        count = selected.size,
+        onDismiss = { deletingSelected = false },
+        onDelete = {
+            val targets = state.packages.filter { it.id in selected }
+            deletingSelected = false
+            selecting = false
+            selected = emptySet()
+            viewModel.deleteMany(targets)
         },
     )
     InstallWaitingDialog(
@@ -244,15 +329,59 @@ private fun DeleteSavedPackageDialog(
 }
 
 @Composable
+private fun DeleteSavedPackagesDialog(
+    show: Boolean,
+    count: Int,
+    onDismiss: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    WindowDialog(
+        show = show,
+        title = stringResource(Res.string.saved_packages_delete_selected),
+        onDismissRequest = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = stringResource(Res.string.saved_packages_delete_selected_confirm, count),
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                AppTextButton(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(Res.string.cancel),
+                    onClick = onDismiss,
+                )
+                Spacer(Modifier.width(16.dp))
+                AppTextButton(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(Res.string.confirm),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    onClick = onDelete,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SavedPackageRow(
     pkg: SavedPackage,
     onInstall: () -> Unit,
     onDelete: () -> Unit,
+    selecting: Boolean = false,
+    selected: Boolean = false,
 ) {
     val isApk = pkg.fileName.endsWith(".apk", ignoreCase = true)
     Column(
         Modifier
             .fillMaxWidth()
+            .then(
+                if (selected) {
+                    Modifier.background(MiuixTheme.colorScheme.primaryContainer)
+                } else {
+                    Modifier
+                },
+            )
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -307,7 +436,7 @@ private fun SavedPackageRow(
                 }
             }
         }
-        Row(
+        if (!selecting) Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

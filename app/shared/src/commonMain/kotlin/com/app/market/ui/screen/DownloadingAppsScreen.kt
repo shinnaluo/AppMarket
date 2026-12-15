@@ -19,16 +19,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -71,6 +68,8 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.squircle.squircleSurface
+import com.app.market.resources.dl_failed_banner
+import com.app.market.resources.retry_all
 
 @Composable
 fun DownloadingAppsScreen(
@@ -80,6 +79,8 @@ fun DownloadingAppsScreen(
 ) {
     val states by viewModel.downloadStates.collectAsStateWithLifecycle()
     val entries = remember(states) { states.values.sortedBy(DownloadState::displayName) }
+    // 一次网络抖动可能让「全部更新」十几条一起失败，顶部给一条聚合条
+    val failedCount = remember(entries) { entries.count { it.phase == DownloadPhase.FAILED } }
     val downloadText = stringResource(Res.string.download)
 
     MarketScaffold(
@@ -112,6 +113,39 @@ fun DownloadingAppsScreen(
                     }
                 }
             } else {
+                if (failedCount > 0) {
+                    item(key = "failed-banner") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .background(
+                                    color = MiuixTheme.colorScheme.errorContainer,
+                                    shape = AppShapes.Small,
+                                )
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.dl_failed_banner, failedCount),
+                                color = MiuixTheme.colorScheme.onErrorContainer,
+                                style = MiuixTheme.textStyles.footnote1,
+                            )
+                            Text(
+                                text = stringResource(Res.string.retry_all),
+                                color = MiuixTheme.colorScheme.onErrorContainer,
+                                fontWeight = FontWeight.Bold,
+                                style = MiuixTheme.textStyles.footnote1,
+                                modifier = Modifier
+                                    .clickable(interactionSource = null, indication = null) {
+                                        viewModel.retryAllFailed()
+                                    }
+                                    .padding(start = 8.dp),
+                            )
+                        }
+                    }
+                }
                 itemsIndexed(entries, key = { _, state -> state.packageName }) { index, state ->
                     CardSegmentContainer(
                         isFirst = index == 0,

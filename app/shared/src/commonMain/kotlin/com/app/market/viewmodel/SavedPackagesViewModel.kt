@@ -78,6 +78,24 @@ class SavedPackagesViewModel(
         }
     }
 
+    /**
+     * 批量删除：安装包攒几十个以后逐条点太慢。
+     * 单个失败不打断整批，最后统一刷新一次列表。
+     */
+    fun deleteMany(pkgs: List<SavedPackage>) {
+        if (pkgs.isEmpty()) return
+        viewModelScope.launch {
+            var failed = 0
+            pkgs.forEach { pkg ->
+                runCatchingCancellable { service.delete(pkg.id) }.onFailure { failed++ }
+            }
+            if (failed > 0) {
+                uiPlatform.showToast(getString(Res.string.delete_failed))
+            }
+            refresh()
+        }
+    }
+
     private fun observeInstallState() {
         viewModelScope.launch {
             downloads.installedPackages.collect { packageName ->

@@ -2,6 +2,7 @@ package com.app.market.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.market.AppSource
 import com.app.market.domain.model.market.MarketAppInfo
@@ -45,6 +46,16 @@ class DownloadingAppsViewModel(
     }
 
     fun installDownloaded(packageName: String) = downloads.install(packageName)
+
+    /**
+     * 一次网络抖动可能让「全部更新」里十几条一起失败，逐条点重试太费劲。
+     * 这里把失败的都重新排一次：并发由下载层自己控，不用在这一层再排队。
+     */
+    fun retryAllFailed() {
+        downloadStates.value.values
+            .filter { it.phase == DownloadPhase.FAILED }
+            .forEach(::resume)
+    }
 
     /** 列表左滑删除：取消仍在跑的任务、丢掉暂存，并从历史里移除。 */
     fun remove(state: DownloadState) = downloads.clear(state.packageName)

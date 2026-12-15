@@ -124,6 +124,7 @@ import com.app.market.resources.Res
 import com.app.market.resources.update_all
 import org.jetbrains.compose.resources.stringResource
 import com.app.market.ui.navigation.SoftwareTabRequest
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /**
  * 「软件」页，页内三级切换：应用更新（本地已装应用）/ GitHub 软件更新 / Fork 跟进。
@@ -137,7 +138,7 @@ fun SoftwareTab(
     bottomPadding: Dp,
     onOpenDetail: (MarketAppInfo) -> Unit,
 ) {
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     // 从「检测完成」通知点进来时直接落到对应子页，不再让人自己切一次
     val requestedTab by SoftwareTabRequest.requested.collectAsStateWithLifecycle()
     LaunchedEffect(requestedTab) {
@@ -312,7 +313,10 @@ private fun GithubUpdatesPane(
         var bad = 0
         state.items.forEach { item ->
             if (item.hasUpdate) up++
-            if (item.upToDate) same++
+            // 被忽略的 tag 既不算「可更新」也不满足 upToDate，原来会从四段统计里凭空消失：
+            // 点「已最新」也找不到它，只能切「全部」去翻。归进「已最新」这一段，
+            // 列表项本身仍带「已忽略」标识和「取消忽略」入口，恢复路径不会被埋掉。
+            if (item.upToDate || item.ignored) same++
             if (item.error != null) bad++
         }
         listOf(state.items.size, up, same, bad)
@@ -323,7 +327,7 @@ private fun GithubUpdatesPane(
         state.items.filter { item ->
             val byFilter = when (filter) {
                 1 -> item.hasUpdate
-                2 -> item.upToDate
+                2 -> item.upToDate || item.ignored
                 3 -> item.error != null
                 else -> true
             }
