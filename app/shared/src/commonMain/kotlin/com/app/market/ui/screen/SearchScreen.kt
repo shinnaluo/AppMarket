@@ -259,12 +259,16 @@ fun SearchTab(
                                 interactionSource = interactionSource,
                                 modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                                 trailingIcon = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                    // 内边距交给这里控制：不贴圆角，来源和叉之间留 8dp
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(start = 8.dp, end = 16.dp),
+                                    ) {
                                         Row(
                                             modifier = Modifier
                                                 .clip(AppShapes.Pill)
                                                 .clickable(interactionSource = null, indication = null) { sourceMenuOpen = true }
-                                                .padding(start = 4.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
+                                                .padding(horizontal = 2.dp, vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Text(
@@ -273,17 +277,16 @@ fun SearchTab(
                                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.widthIn(max = 64.dp),
+                                                modifier = Modifier.widthIn(max = 52.dp),
                                             )
-                                            Icon(
-                                                imageVector = MiuixIcons.ExpandMore,
-                                                contentDescription = null,
+                                            Spacer(Modifier.width(1.dp))
+                                            DownChevron(
                                                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                                modifier = Modifier.padding(start = 1.dp).size(12.dp),
+                                                modifier = Modifier.size(9.dp),
                                             )
                                         }
                                         if (searchActive) {
-                                            Spacer(Modifier.width(6.dp))
+                                            Spacer(Modifier.width(8.dp))
                                             SearchCancelDot(onClick = cancelSearch)
                                         }
                                     }
@@ -748,9 +751,19 @@ private fun SearchCancelDot(onClick: () -> Unit) {
             .clickable(interactionSource = null, indication = null, onClick = onClick),
     ) {
         drawCircle(color = dotColor, radius = size.minDimension / 2f)
-        val arm = size.minDimension * 0.21f
-        val stroke = size.minDimension * 0.11f
+        val arm = size.minDimension * 0.22f
+        val stroke = size.minDimension * 0.1f
         drawLine(crossColor, Offset(center.x - arm, center.y - arm), Offset(center.x + arm, center.y + arm), strokeWidth = stroke, cap = StrokeCap.Round)
         drawLine(crossColor, Offset(center.x + arm, center.y - arm), Offset(center.x - arm, center.y + arm), strokeWidth = stroke, cap = StrokeCap.Round)
+    }
+}
+
+/** 自绘的下拉箭头：比矢量图标小尺寸下更干净，不会被裁出毛刺。 */
+@Composable
+private fun DownChevron(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val stroke = size.width * 0.16f
+        drawLine(tint, Offset(size.width * 0.1f, size.height * 0.34f), Offset(size.width * 0.5f, size.height * 0.68f), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(tint, Offset(size.width * 0.5f, size.height * 0.68f), Offset(size.width * 0.9f, size.height * 0.34f), strokeWidth = stroke, cap = StrokeCap.Round)
     }
 }
