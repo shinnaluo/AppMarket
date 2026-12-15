@@ -351,6 +351,9 @@
     <string name="fork_pack_all">一键打包 APK %1$s 个</string>
     <string name="fork_pack_all_start">开始打包 %1$s 个 APK 仓库…</string>
     <string name="fork_pack_all_done">打包派发完成：成功 %1$s 个，失败 %2$s 个</string>
+    <string name="fork_failed_count">%1$s 个对比失败</string>
+    <string name="fork_retry_all_start">正在重试 %1$s 个失败项…</string>
+    <string name="fork_retry_all_done">重试完成：成功 %1$s 个，仍失败 %2$s 个</string>
     <string name="fork_pack_none">没有需要打包的 APK 仓库</string>
     <string name="fork_artifacts">产物</string>
     <string name="fork_artifacts_empty">这次运行没有可下载的产物</string>
@@ -365,7 +368,7 @@
     <string name="fork_open">前往</string>
     <string name="fork_err_rate_limit">接口限流</string>
     <string name="fork_err_token">令牌失效</string>
-    <string name="fork_err_missing">上游或分支不存在</string>
+    <string name="fork_err_missing">上游或分支不存在（仓库可能改名或已删除，点仓库名去网页确认）</string>
     <string name="fork_err_timeout">请求超时</string>
     <string name="fork_err_other">对比失败</string>
     <string name="fork_err_network_line">网络不可达：%1$s（检查网络或代理后点「重试」）</string>

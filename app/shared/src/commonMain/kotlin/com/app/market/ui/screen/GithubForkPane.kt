@@ -28,22 +28,12 @@ import com.app.market.resources.fork_artifact_install_hint
 import com.app.market.resources.fork_artifacts
 import com.app.market.resources.fork_artifacts_empty
 import com.app.market.resources.fork_pack
-import com.app.market.resources.fork_artifact_install_hint
-import com.app.market.resources.fork_artifacts
-import com.app.market.resources.fork_artifacts_empty
 import com.app.market.resources.fork_pack_all
-import com.app.market.resources.fork_artifact_install_hint
-import com.app.market.resources.fork_artifacts
-import com.app.market.resources.fork_artifacts_empty
 import com.app.market.resources.fork_pack_line
-import com.app.market.resources.fork_artifact_install_hint
-import com.app.market.resources.fork_artifacts
-import com.app.market.resources.fork_artifacts_empty
 import com.app.market.resources.fork_pack_not_run
-import com.app.market.resources.fork_artifact_install_hint
-import com.app.market.resources.fork_artifacts
-import com.app.market.resources.fork_artifacts_empty
+import com.app.market.resources.fork_failed_count
 import com.app.market.resources.fork_packing
+import com.app.market.resources.retry_all
 import com.app.market.resources.fork_retrying
 import com.app.market.resources.fork_section_title
 import com.app.market.resources.fork_upstream_line
@@ -57,6 +47,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -96,6 +87,7 @@ import com.app.market.ui.util.formatSize
 import com.app.market.ui.util.relativeCheckedAt
 import com.app.market.ui.component.AppCompactButton
 import com.app.market.ui.component.AppQuietButton
+import com.app.market.ui.component.AppShapes
 import com.app.market.ui.component.MarkdownText
 import com.app.market.viewmodel.GithubDiscoverViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -157,6 +149,7 @@ internal fun GithubForkPane(
     val actionMessage by viewModel.actionMessage.collectAsStateWithLifecycle()
     val forwarding by viewModel.forwarding.collectAsStateWithLifecycle()
     val packing by viewModel.packing.collectAsStateWithLifecycle()
+    val retryingAll by viewModel.retryingAll.collectAsStateWithLifecycle()
     // 筛选与关键词存在 ViewModel 里：切到别的子页再回来不会丢
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val kindFilter by viewModel.kindFilter.collectAsStateWithLifecycle()
@@ -250,7 +243,12 @@ internal fun GithubForkPane(
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // 四档 + 四个仓库类型：一行放不下（长中文标签必溢出被裁），
+                        // 改成 FlowRow 自动换行，与「应用更新」「搜索」页的筛选行一致
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             filters.forEachIndexed { index, (label, count) ->
                                 SelectChip(
                                     text = if (count > 0) "$label $count" else label,
@@ -260,7 +258,10 @@ internal fun GithubForkPane(
                             }
                         }
                         // 第二排按仓库类型筛：APK / 模块 / HA，和上面几档叠加
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             kindFilters.forEachIndexed { index, (label, count) ->
                                 SelectChip(
                                     text = if (count > 0) "$label $count" else label,
@@ -293,6 +294,41 @@ internal fun GithubForkPane(
                                     color = MiuixTheme.colorScheme.primary,
                                     modifier = Modifier.clickable { viewModel.packApps() }
                                         .padding(vertical = 4.dp),
+                                )
+                            }
+                        }
+                        // 失败聚合：一眼看到有几条没比成功，一次补跑，不用翻列表逐条点
+                        if (failed > 0) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        color = MiuixTheme.colorScheme.errorContainer,
+                                        shape = AppShapes.Small,
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.fork_failed_count, failed),
+                                    color = MiuixTheme.colorScheme.onErrorContainer,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                )
+                                Text(
+                                    text = if (retryingAll) {
+                                        stringResource(Res.string.fork_retrying)
+                                    } else {
+                                        stringResource(Res.string.retry_all)
+                                    },
+                                    color = MiuixTheme.colorScheme.onErrorContainer,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    modifier = Modifier
+                                        .clickable(interactionSource = null, indication = null) {
+                                            viewModel.retryFailed()
+                                        }
+                                        .padding(start = 8.dp),
                                 )
                             }
                         }

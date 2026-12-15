@@ -228,6 +228,13 @@ internal class GithubForkRepositoryImpl(
         }
     }.getOrDefault(emptyList())
 
+    /**
+     * 单条重算：走和整轮扫描完全一样的两级策略。
+     *
+     * 之前这里直接调 [compare] 并且写死 20 秒，于是整页已经改成「快路径 + 30 秒」之后，
+     * 用户点单条「重试」依旧会：先让服务端现算 diff（已一致的仓库也一样），
+     * 再卡在 20 秒这条刚好卡边缘的线上——刷新看着好了，重试还是飘红。
+     */
     override suspend fun compareOne(fork: GithubFork): Result<GithubFork> = runCatching {
         val head = ForkHead(
             owner = fork.owner,
@@ -238,7 +245,7 @@ internal class GithubForkRepositoryImpl(
             parentBranch = fork.parentBranch,
             kind = fork.kind,
         )
-        withTimeoutOrNull(20_000) { compare(head) }
+        withTimeoutOrNull(FORK_COMPARE_TIMEOUT_MS) { compareOrIdentical(head) }
             ?: fork.copy(error = CheckFailure.format(CheckFailure.TIMEOUT, ""))
     }
 

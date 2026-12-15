@@ -351,6 +351,9 @@
     <string name="fork_pack_all">Pack %1$s APK repos</string>
     <string name="fork_pack_all_start">Packing %1$s APK repos…</string>
     <string name="fork_pack_all_done">Dispatched: %1$s ok, %2$s failed</string>
+    <string name="fork_failed_count">%1$s failed</string>
+    <string name="fork_retry_all_start">Retrying %1$s failed items…</string>
+    <string name="fork_retry_all_done">Retry done: %1$s recovered, %2$s still failing</string>
     <string name="fork_pack_none">No APK repo to pack</string>
     <string name="fork_artifacts">Artifacts</string>
     <string name="fork_artifacts_empty">This run has no downloadable artifact</string>
@@ -365,7 +368,7 @@
     <string name="fork_open">Open</string>
     <string name="fork_err_rate_limit">Rate limited</string>
     <string name="fork_err_token">Token invalid</string>
-    <string name="fork_err_missing">Upstream or branch not found</string>
+    <string name="fork_err_missing">Upstream or branch not found (repo may be renamed or deleted — tap the repo name to check)</string>
     <string name="fork_err_timeout">Request timed out</string>
     <string name="fork_err_other">Compare failed</string>
     <string name="fork_err_network_line">Network unreachable: %1$s</string>

@@ -34,6 +34,8 @@ import com.app.market.resources.fork_pack_trigger_failed
 import com.app.market.resources.fork_pack_triggered
 import com.app.market.resources.fork_progress_prefix
 import com.app.market.resources.fork_retry_failed
+import com.app.market.resources.fork_retry_all_done
+import com.app.market.resources.fork_retry_all_start
 import com.app.market.resources.fork_retry_ok
 import com.app.market.resources.fork_retry_still_failed
 import com.app.market.resources.fork_summary_ff
@@ -56,6 +58,10 @@ import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.GithubForkRepository
 import com.app.market.domain.repository.InstallerPreferencesRepository
 import com.app.market.platform.UiPlatform
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,6 +74,9 @@ private const val POLL_TICK_MS = 3_000L
 private const val POLL_INTERVAL_MS = 8_000L
 private const val POLL_BUDGET_MS = 12 * 60_000L
 private const val PACK_SESSION = "fork-pack"
+
+/** 批量重试失败项的并发：比整页扫描的 6 路低，专门给「刚被打回来的请求」留出余量。 */
+private const val RETRY_CONCURRENCY = 3
 
 @Immutable
 data class GithubForkUiState(
@@ -172,6 +181,10 @@ class GithubForkViewModel(
 
     private val _forwarding = MutableStateFlow<Set<String>>(emptySet())
     val forwarding: StateFlow<Set<String>> = _forwarding.asStateFlow()
+
+    /** 整批重试失败项进行中：批量入口在此期间不重复触发。 */
+    private val _retryingAll = MutableStateFlow(false)
+    val retryingAll: StateFlow<Boolean> = _retryingAll.asStateFlow()
 
     private val _packing = MutableStateFlow<Set<String>>(emptySet())
     val packing: StateFlow<Set<String>> = _packing.asStateFlow()
@@ -504,6 +517,61 @@ class GithubForkViewModel(
                 }
             }.onFailure { _actionMessage.value = getString(Res.string.fork_retry_failed, id, it.message.orEmpty()) }
         }
+    }
+
+    /**
+     * 批量重试失败项：只补跑飘红的那几条，一次把整页失败清掉。
+     *
+     * 失败十几条时逐条点「重试」纯属折磨，和「应用更新」页的「全部重试」对齐。
+     * 3 条一批：再快就会撞上 GitHub 的二级限流，反而更慢。
+     */
+    fun retryFailed() {
+        if (_retryingAll.value) return
+        val targets = _uiState.value.forks.filter { it.error != null }
+        if (targets.isEmpty()) return
+        job?.cancel()
+        viewModelScope.launch {
+            _retryingAll.value = true
+            _actionMessage.value = getString(Res.string.fork_retry_all_start, targets.size)
+            val collected: List<GithubFork?> = try {
+                targets.chunked(RETRY_CONCURRENCY).flatMap { chunk ->
+                    chunk.map { fork ->
+                        async(Dispatchers.Default) { repo.compareOne(fork).getOrNull() }
+                    }.awaitAll()
+                }
+            } finally {
+                _retryingAll.value = false
+            }
+            val refreshed = collected.filterNotNull()
+            val fixed = refreshed.count { it.error == null }
+            applyRefreshed(refreshed)
+            _actionMessage.value = getString(
+                Res.string.fork_retry_all_done,
+                fixed,
+                targets.size - fixed,
+            )
+        }
+    }
+
+    /** 一批刷新结果一次性写回列表：只更新对应仓库，其余条目保持原样。 */
+    private fun applyRefreshed(refreshed: List<GithubFork>) {
+        if (refreshed.isEmpty()) return
+        val byId = refreshed.associateBy { "${it.owner}/${it.repo}" }
+        _uiState.update { state ->
+            state.copy(
+                forks = state.forks.map { current ->
+                    val fresh = byId["${current.owner}/${current.repo}"] ?: return@map current
+                    current.copy(
+                        behindBy = fresh.behindBy,
+                        aheadBy = fresh.aheadBy,
+                        status = fresh.status,
+                        error = fresh.error,
+                    )
+                }.sortedForDisplay(),
+                lastCheckedAt = Clock.System.now().toEpochMilliseconds(),
+            )
+        }
+        viewModelScope.launch { runCatching { repo.saveCachedForks(_uiState.value.forks) } }
     }
 
     /**
