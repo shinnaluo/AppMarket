@@ -1,5 +1,6 @@
 package com.app.market.ui.screen
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -22,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +44,8 @@ import com.app.market.resources.install_waiting_message
 import com.app.market.resources.installing_short
 import com.app.market.resources.no_saved_packages
 import com.app.market.resources.saved_package_delete_confirm
+import com.app.market.resources.saved_package_archive_tag
+import com.app.market.resources.saved_package_archive_hint
 import com.app.market.resources.saved_packages
 import com.app.market.ui.component.AppCompactButton
 import com.app.market.ui.component.AppIcon
@@ -50,6 +55,7 @@ import com.app.market.ui.component.LoadingBox
 import com.app.market.ui.component.MarketScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.util.formatSize
+import com.app.market.ui.util.rememberApkIcon
 import com.app.market.ui.util.formatTimeHm
 import com.app.market.viewmodel.SavedPackagesViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -243,6 +249,7 @@ private fun SavedPackageRow(
     onInstall: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val isApk = pkg.fileName.endsWith(".apk", ignoreCase = true)
     Column(
         Modifier
             .fillMaxWidth()
@@ -253,8 +260,16 @@ private fun SavedPackageRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (pkg.icon.isNotBlank()) {
-                AppIcon(
+            val apkIcon = if (isApk) rememberApkIcon(pkg.artifacts.firstOrNull()?.uri.orEmpty()) else null
+            when {
+                apkIcon != null -> Image(
+                    bitmap = apkIcon,
+                    contentDescription = pkg.displayName,
+                    modifier = Modifier.size(48.dp),
+                    contentScale = ContentScale.Fit,
+                )
+
+                pkg.icon.isNotBlank() -> AppIcon(
                     url = pkg.icon,
                     contentDescription = pkg.displayName,
                     size = 48.dp,
@@ -281,17 +296,35 @@ private fun SavedPackageRow(
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
+                if (!isApk) {
+                    Text(
+                        stringResource(Res.string.saved_package_archive_hint),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
             }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AppCompactButton(
-                text = stringResource(Res.string.install),
-                onClick = onInstall,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
+            if (isApk) {
+                AppCompactButton(
+                    text = stringResource(Res.string.install),
+                    onClick = onInstall,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            } else {
+                Text(
+                    text = stringResource(Res.string.saved_package_archive_tag),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
             AppCompactButton(
                 text = stringResource(Res.string.delete),
                 onClick = onDelete,

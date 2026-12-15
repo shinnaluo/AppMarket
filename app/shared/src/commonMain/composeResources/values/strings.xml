@@ -237,6 +237,8 @@
     <string name="update_history_summary">Installs and updates completed through this app</string>
     <string name="saved_packages">Saved installers</string>
     <string name="saved_packages_summary">Manage downloaded APK installers</string>
+    <string name="saved_package_archive_tag">Archive</string>
+    <string name="saved_package_archive_hint">Archives cannot be installed directly — unzip and use the APK inside</string>
     <string name="no_saved_packages">No saved installers</string>
     <string name="downloading_apps">Active downloads</string>
     <string name="downloading_apps_summary">View and manage in-progress downloads</string>
@@ -355,6 +357,7 @@
     <string name="fork_artifacts_failed">Failed to read artifacts, try again later</string>
     <string name="fork_artifact_install_hint">APK can be installed; unzip archives yourself</string>
     <string name="fork_download_queued">Queued: %1$s</string>
+    <string name="fork_download_queued_zip">Queued: %1$s (Actions artifacts are archives; unzip after downloading)</string>
     <string name="fork_artifact_external">Packaged artifacts need a signed-in download, opened this run page</string>
     <string name="fork_pack_done_title">Pack finished</string>
     <string name="fork_retrying">Retrying…</string>

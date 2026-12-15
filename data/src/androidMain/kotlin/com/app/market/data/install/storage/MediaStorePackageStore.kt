@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.zip.ZipInputStream
 
 internal class MediaStorePackageStore(
     private val context: Context,
@@ -131,9 +132,18 @@ internal class MediaStorePackageStore(
 
     private fun displayFileName(request: InstallRequest, index: Int, sessionName: String): String {
         if (request.artifacts.size > 1) return sanitizeFileName(sessionName).ensureApkSuffix()
-        val version = request.versionName.ifBlank { request.versionCode.toString() }
-        return sanitizeFileName("${request.displayName}-$version").ensureApkSuffix()
+        val base = sanitizeFileName(request.displayName)
+        val version = request.versionName.trim()
+        val named = when {
+            base.hasKnownArchiveSuffix() -> base
+            version.isNotEmpty() && !base.contains(version, ignoreCase = true) -> "$base-$version"
+            else -> base
+        }
+        return named.ensureApkSuffix()
     }
+
+    private fun String.hasKnownArchiveSuffix(): Boolean =
+        ARCHIVE_SUFFIXES.any { endsWith(it, ignoreCase = true) }
 
     private fun buildRelativePath(request: InstallRequest): String {
         val root = "${Environment.DIRECTORY_DOWNLOADS}/AppMarket"
@@ -190,11 +200,37 @@ internal class MediaStorePackageStore(
         }
 
         suspend fun publish(): SavedPackage = withContext(Dispatchers.IO) {
+            // 下载下来的东西不一定是 APK：Actions 产物、Release 里的压缩包都可能是 zip，
+            // 按内容重定后缀，免得系统把 zip 当 APK 解析失败（表现为机器人图标、装不上）。
+            val published = targets.mapIndexed { index, target ->
+                val desired = adjustExtension(target.fileName, classifyContainer(context, target.uri))
+                if (desired == target.fileName) return@mapIndexed target
+                when {
+                    target.uri.scheme == "content" -> {
+                        val values = ContentValues().apply {
+                            put(MediaStore.Downloads.DISPLAY_NAME, desired)
+                            put(MediaStore.Downloads.MIME_TYPE, desired.mimeForName())
+                        }
+                        runCatching { context.contentResolver.update(target.uri, values, null, null) }
+                        target.copy(fileName = desired)
+                    }
+
+                    else -> {
+                        val file = File(requireNotNull(target.uri.path))
+                        val renamed = File(file.parentFile, desired)
+                        if (runCatching { file.renameTo(renamed) }.getOrDefault(false)) {
+                            PendingArtifactTarget(Uri.fromFile(renamed), desired)
+                        } else {
+                            target
+                        }
+                    }
+                }
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-                targets.forEach { context.contentResolver.update(it.uri, values, null, null) }
+                published.forEach { context.contentResolver.update(it.uri, values, null, null) }
             }
-            val artifacts = targets.map { target ->
+            val artifacts = published.map { target ->
                 val (name, size) = resolveMetadata(target)
                 SavedPackageArtifact(target.uri.toString(), name, size)
             }
@@ -261,4 +297,51 @@ internal class MediaStorePackageStore(
     private companion object {
         const val APK_MIME = "application/vnd.android.package-archive"
     }
+}
+
+private val ARCHIVE_SUFFIXES = listOf(".apk", ".zip", ".apks", ".xapk")
+
+private enum class SavedFileKind { APK, ARCHIVE, OTHER }
+
+/** 读 zip 目录判断内容类型：带 AndroidManifest.xml 的是 APK，只有若干 .apk 的是压缩包。 */
+private fun classifyContainer(context: Context, uri: Uri): SavedFileKind = runCatching {
+    val stream = when (uri.scheme) {
+        "content" -> context.contentResolver.openInputStream(uri)
+        "file", null -> uri.path?.let { File(it).inputStream() }
+        else -> null
+    } ?: return SavedFileKind.OTHER
+    stream.use { raw ->
+        ZipInputStream(raw.buffered()).use { zip ->
+            var seen = 0
+            var hasApk = false
+            while (seen < 256) {
+                val entry = zip.nextEntry ?: break
+                seen++
+                when {
+                    entry.name == "AndroidManifest.xml" -> return SavedFileKind.APK
+                    entry.name.endsWith(".apk", ignoreCase = true) -> hasApk = true
+                }
+            }
+            if (hasApk) SavedFileKind.ARCHIVE else SavedFileKind.OTHER
+        }
+    }
+}.getOrDefault(SavedFileKind.OTHER)
+
+private fun adjustExtension(name: String, kind: SavedFileKind): String = when (kind) {
+    SavedFileKind.APK -> name.withExtension("apk")
+    SavedFileKind.ARCHIVE -> name.withExtension("zip")
+    SavedFileKind.OTHER -> name
+}
+
+private fun String.withExtension(extension: String): String {
+    val dot = lastIndexOf('.')
+    val stem = if (dot > 0) substring(0, dot) else this
+    return "$stem.$extension"
+}
+
+private fun String.mimeForName(): String = when {
+    endsWith(".zip", ignoreCase = true) -> "application/zip"
+    endsWith(".apks", ignoreCase = true) || endsWith(".xapk", ignoreCase = true) -> "application/zip"
+    endsWith(".apk", ignoreCase = true) -> "application/vnd.android.package-archive"
+    else -> "application/octet-stream"
 }

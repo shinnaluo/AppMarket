@@ -237,6 +237,8 @@
     <string name="update_history_summary">查看通过本应用完成的安装与更新</string>
     <string name="saved_packages">保存的安装包</string>
     <string name="saved_packages_summary">管理已下载的安装包</string>
+    <string name="saved_package_archive_tag">压缩包</string>
+    <string name="saved_package_archive_hint">压缩包不能直接安装，解压后取里面的 APK</string>
     <string name="no_saved_packages">暂无保存的安装包</string>
     <string name="downloading_apps">下载中的应用</string>
     <string name="downloading_apps_summary">查看和管理进行中的下载任务</string>
@@ -355,6 +357,7 @@
     <string name="fork_artifacts_failed">读取产物失败，稍后再试</string>
     <string name="fork_artifact_install_hint">APK 可安装，压缩包请自行解压</string>
     <string name="fork_download_queued">已加入下载队列：%1$s</string>
+    <string name="fork_download_queued_zip">已加入下载队列：%1$s（Actions 产物是压缩包，下载后需自行解压）</string>
     <string name="fork_artifact_external">打包产物需要登录才能下载，已打开这次运行的页面</string>
     <string name="fork_pack_done_title">打包完成</string>
     <string name="fork_retrying">重试中…</string>

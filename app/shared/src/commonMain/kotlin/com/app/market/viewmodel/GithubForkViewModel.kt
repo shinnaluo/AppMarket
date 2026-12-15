@@ -24,6 +24,7 @@ import com.app.market.resources.fork_artifacts_empty
 import com.app.market.resources.fork_artifacts_failed
 import com.app.market.resources.fork_artifact_external
 import com.app.market.resources.fork_download_queued
+import com.app.market.resources.fork_download_queued_zip
 import com.app.market.resources.fork_pack_done_title
 import com.app.market.resources.fork_pack_none
 import com.app.market.resources.fork_pack_result
@@ -366,7 +367,12 @@ class GithubForkViewModel(
             installAfterDownload = false,
         )
         viewModelScope.launch {
-            _actionMessage.value = getString(Res.string.fork_download_queued, artifact.name)
+            val message = if (artifact.name.endsWith(".apk", ignoreCase = true)) {
+                Res.string.fork_download_queued
+            } else {
+                Res.string.fork_download_queued_zip
+            }
+            _actionMessage.value = getString(message, artifact.name)
         }
     }
 
