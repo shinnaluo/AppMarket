@@ -42,10 +42,18 @@ class SavedPackagesViewModel(
     fun refresh() {
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true) }
-            val packages = runCatchingCancellable { service.list() }
-                .onFailure { uiPlatform.showToast(it.friendlyErrorMessage(getString(Res.string.load_failed))) }
-                .getOrDefault(emptyList())
-            _uiState.update { it.copy(loading = false, packages = packages) }
+            val result = runCatchingCancellable { service.list() }
+            // 读取失败时不要用空列表覆盖，否则界面会误显示「没有已保存的安装包」
+            if (result.isFailure) {
+                result.exceptionOrNull()?.let { cause ->
+                    uiPlatform.showToast(
+                        cause.friendlyErrorMessage(getString(Res.string.load_failed)),
+                    )
+                }
+                _uiState.update { it.copy(loading = false) }
+            } else {
+                _uiState.update { it.copy(loading = false, packages = result.getOrThrow()) }
+            }
         }
     }
 
@@ -85,6 +93,8 @@ class SavedPackagesViewModel(
     fun deleteMany(pkgs: List<SavedPackage>) {
         if (pkgs.isEmpty()) return
         viewModelScope.launch {
+            // 几十个包逐个删要好几秒，先把列表置成加载态，避免点了没反应
+            _uiState.update { it.copy(loading = true) }
             var failed = 0
             pkgs.forEach { pkg ->
                 runCatchingCancellable { service.delete(pkg.id) }.onFailure { failed++ }

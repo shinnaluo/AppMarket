@@ -236,6 +236,8 @@
     <string name="update_history">Update history</string>
     <string name="update_history_summary">Installs and updates completed through this app</string>
     <string name="saved_packages">Saved installers</string>
+    <string name="saved_packages_total">%1$s packages · %2$s</string>
+    <string name="saved_packages_selected_size">%1$s to free</string>
     <string name="saved_packages_manage">Manage</string>
     <string name="saved_packages_select_all">Select all</string>
     <string name="saved_packages_selected_count">%1$s selected</string>

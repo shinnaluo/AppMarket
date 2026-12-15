@@ -73,6 +73,9 @@ import com.app.market.resources.saved_packages_select_all
 import com.app.market.resources.saved_packages_selected_count
 import com.app.market.resources.saved_packages_delete_selected
 import com.app.market.resources.saved_packages_delete_selected_confirm
+import com.app.market.ui.component.EmptyHint
+import com.app.market.resources.saved_packages_total
+import com.app.market.resources.saved_packages_selected_size
 
 @Composable
 fun SavedPackagesScreen(
@@ -116,15 +119,10 @@ fun SavedPackagesScreen(
             when {
                 state.loading -> item(key = "loading") { LoadingBox(Modifier.fillParentMaxSize()) }
                 state.packages.isEmpty() -> item(key = "empty") {
-                    Box(
-                        modifier = Modifier.fillParentMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            stringResource(Res.string.no_saved_packages),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
+                    EmptyHint(
+                        text = stringResource(Res.string.no_saved_packages),
+                        verticalPadding = 96,
+                    )
                 }
             }
             if (state.packages.isNotEmpty()) {
@@ -149,6 +147,18 @@ fun SavedPackagesScreen(
                             fontWeight = FontWeight.SemiBold,
                             color = MiuixTheme.colorScheme.primary,
                         )
+                        if (!selecting) {
+                            Text(
+                                text = stringResource(
+                                    Res.string.saved_packages_total,
+                                    state.packages.size,
+                                    formatSize(state.packages.sumOf { it.size }),
+                                ),
+                                modifier = Modifier.weight(1f),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
                         if (selecting) {
                             Text(
                                 text = stringResource(Res.string.saved_packages_select_all),
@@ -163,7 +173,19 @@ fun SavedPackagesScreen(
                                 color = MiuixTheme.colorScheme.primary,
                             )
                             Text(
-                                text = stringResource(Res.string.saved_packages_selected_count, selected.size),
+                                text = buildString {
+                                    append(
+                                        stringResource(
+                                            Res.string.saved_packages_selected_count,
+                                            selected.size,
+                                        ),
+                                    )
+                                    val bytes = state.packages.filter { it.id in selected }.sumOf { it.size }
+                                    if (bytes > 0) {
+                                        append(" · ")
+                                        append(stringResource(Res.string.saved_packages_selected_size, formatSize(bytes)))
+                                    }
+                                },
                                 modifier = Modifier.weight(1f),
                                 style = MiuixTheme.textStyles.footnote1,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

@@ -70,6 +70,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import com.app.market.resources.dl_failed_banner
 import com.app.market.resources.retry_all
+import com.app.market.ui.component.EmptyHint
 
 @Composable
 fun DownloadingAppsScreen(
@@ -101,16 +102,10 @@ fun DownloadingAppsScreen(
         ) {
             if (entries.isEmpty()) {
                 item(key = "empty") {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(top = 120.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.downloading_apps_empty),
-                            style = MiuixTheme.textStyles.main,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
+                    EmptyHint(
+                        text = stringResource(Res.string.downloading_apps_empty),
+                        verticalPadding = 96,
+                    )
                 }
             } else {
                 if (failedCount > 0) {
