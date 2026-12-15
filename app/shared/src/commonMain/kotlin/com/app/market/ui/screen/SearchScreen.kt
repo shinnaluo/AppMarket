@@ -232,11 +232,10 @@ fun SearchTab(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            // 来源选择收进输入框右端：输入框本身仍是整条，胶囊浮在上面
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(horizontal = 12.dp)
+                                    .padding(start = 12.dp)
                                     .padding(bottom = 6.dp).then(collapsingTopPadding),
                             ) {
                                 InputField(
@@ -256,19 +255,29 @@ fun SearchTab(
                                     interactionSource = interactionSource,
                                     modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                                 )
-                                val currentSource = state.sources.firstOrNull() ?: AppSource.Default.first()
+                            }
+                            val currentSource = state.sources.firstOrNull() ?: AppSource.Default.first()
+                            // 来源选择放在输入框外侧：输入框右端自带的清空「×」不能再被盖住
+                            Box(
+                                modifier = Modifier
+                                    .padding(start = 8.dp, end = 12.dp)
+                                    .padding(bottom = 6.dp).then(collapsingTopPadding),
+                            ) {
                                 Row(
                                     modifier = Modifier
-                                        .align(Alignment.CenterEnd)
                                         .clip(AppShapes.Pill)
+                                        .background(MiuixTheme.colorScheme.surfaceVariant)
                                         .clickable(interactionSource = null, indication = null) { sourceMenuOpen = true }
-                                        .padding(start = 8.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
+                                        .padding(start = 10.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
                                         text = if (githubMode) "GitHub" else appSourceLabel(currentSource),
                                         style = MiuixTheme.textStyles.footnote1,
                                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.widthIn(max = 72.dp),
                                     )
                                     Icon(
                                         imageVector = MiuixIcons.ExpandMore,
@@ -278,11 +287,10 @@ fun SearchTab(
                                     )
                                 }
                                 if (sourceMenuOpen) {
-                                    // 小圆角浮层：只包住文字，不再是铺满屏宽的大卡
                                     Popup(alignment = Alignment.TopEnd, onDismissRequest = { sourceMenuOpen = false }) {
                                         Column(
                                             modifier = Modifier
-                                                .padding(top = 44.dp, end = 4.dp)
+                                                .padding(top = 38.dp)
                                                 .widthIn(min = 116.dp)
                                                 .clip(AppShapes.Card)
                                                 .background(MiuixTheme.colorScheme.surface)
