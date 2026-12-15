@@ -249,6 +249,8 @@
     <string name="no_saved_packages">暂无保存的安装包</string>
     <string name="downloading_apps">下载中的应用</string>
     <string name="downloading_apps_summary">查看和管理进行中的下载任务</string>
+    <string name="dl_pause_all">全部暂停</string>
+    <string name="dl_resume_all">全部继续</string>
     <string name="dl_failed_banner">%1$s 个下载失败</string>
     <string name="downloading_apps_empty">暂无下载任务</string>
     <string name="download_ready">待安装</string>

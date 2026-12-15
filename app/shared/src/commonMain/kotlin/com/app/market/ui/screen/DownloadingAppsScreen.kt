@@ -69,6 +69,8 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import com.app.market.resources.dl_failed_banner
+import com.app.market.resources.dl_pause_all
+import com.app.market.resources.dl_resume_all
 import com.app.market.resources.retry_all
 import com.app.market.ui.component.EmptyHint
 
@@ -108,6 +110,47 @@ fun DownloadingAppsScreen(
                     )
                 }
             } else {
+                // 批量暂停/继续：全部更新一次排十几条时，不用逐条点
+                val runningCount = entries.count {
+                    it.phase == DownloadPhase.DOWNLOADING || it.phase == DownloadPhase.QUEUED
+                }
+                val pausedCount = entries.count { it.phase == DownloadPhase.PAUSED }
+                if (runningCount > 0 || pausedCount > 0) {
+                    item(key = "batch-actions") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (pausedCount > 0) {
+                                Text(
+                                    text = stringResource(Res.string.dl_resume_all),
+                                    color = MiuixTheme.colorScheme.primary,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    modifier = Modifier
+                                        .clickable(interactionSource = null, indication = null) {
+                                            viewModel.resumeAllPaused()
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                )
+                            }
+                            if (runningCount > 0) {
+                                Text(
+                                    text = stringResource(Res.string.dl_pause_all),
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    modifier = Modifier
+                                        .clickable(interactionSource = null, indication = null) {
+                                            viewModel.pauseAll()
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
                 if (failedCount > 0) {
                     item(key = "failed-banner") {
                         Row(

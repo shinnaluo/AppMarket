@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.Semaphore
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.getString
@@ -134,6 +136,9 @@ class UpdatesViewModel(
     }
 
     private val pendingDownloads = mutableSetOf<String>()
+
+    /** 同时在跑的元数据请求上限，避免「全部更新」时十几条请求挤在一起超时。 */
+    private val metaSemaphore = Semaphore(META_CONCURRENCY)
     private var initialCheckStarted = false
     private var checkJob: kotlinx.coroutines.Job? = null
 
@@ -283,11 +288,18 @@ class UpdatesViewModel(
         if (!pendingDownloads.add(app.packageName)) return
         viewModelScope.launch {
             try {
-                runCatchingCancellable {
-                    sources.downloadUpdateMeta(app.source, app)
+                // 「全部更新」会一次排十几条，元数据请求全放出去会互相抢带宽、更容易超时
+                metaSemaphore.withPermit {
+                    runCatchingCancellable {
+                        sources.downloadUpdateMeta(app.source, app)
+                    }
+                        .onSuccess { downloads.start(it) }
+                        .onFailure {
+                            uiPlatform.showToast(
+                                it.friendlyErrorMessage(getString(Res.string.download_failed)),
+                            )
+                        }
                 }
-                    .onSuccess { downloads.start(it) }
-                    .onFailure { uiPlatform.showToast(it.friendlyErrorMessage(getString(Res.string.download_failed))) }
             } finally {
                 pendingDownloads.remove(app.packageName)
             }
@@ -335,6 +347,10 @@ class UpdatesViewModel(
             lastCheckedAt = raw.lastCheckedAt,
             errorMessage = raw.errorMessage,
         )
+    }
+
+    private companion object {
+        const val META_CONCURRENCY = 3
     }
 }
 

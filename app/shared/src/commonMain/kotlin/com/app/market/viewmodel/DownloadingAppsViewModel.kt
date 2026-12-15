@@ -57,6 +57,20 @@ class DownloadingAppsViewModel(
             .forEach(::resume)
     }
 
+    /** 全部更新一次排了十几条时，逐条点暂停太麻烦：一键把在跑和排队的都停下。 */
+    fun pauseAll() {
+        downloadStates.value.values
+            .filter { it.phase == DownloadPhase.QUEUED || it.phase == DownloadPhase.DOWNLOADING }
+            .forEach { downloads.cancel(it.packageName) }
+    }
+
+    /** 与 [pauseAll] 配对：把暂停中的任务一次性接着下。 */
+    fun resumeAllPaused() {
+        downloadStates.value.values
+            .filter { it.phase == DownloadPhase.PAUSED }
+            .forEach(::resume)
+    }
+
     /** 列表左滑删除：取消仍在跑的任务、丢掉暂存，并从历史里移除。 */
     fun remove(state: DownloadState) = downloads.clear(state.packageName)
     fun pause(packageName: String) = downloads.cancel(packageName)
