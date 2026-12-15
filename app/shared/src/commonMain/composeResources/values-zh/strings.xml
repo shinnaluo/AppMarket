@@ -19,7 +19,6 @@
     <string name="view_more">更多</string>
 
     <!-- Today -->
-    <string name="featured">精选</string>
     <string name="golden_award">金米奖</string>
 
     <!-- Actions -->
@@ -368,7 +367,6 @@
     <string name="fork_err_token">令牌失效</string>
     <string name="fork_err_missing">上游或分支不存在</string>
     <string name="fork_err_timeout">请求超时</string>
-    <string name="fork_err_network">网络不可达</string>
     <string name="fork_err_other">对比失败</string>
     <string name="fork_err_network_line">网络不可达：%1$s（检查网络或代理后点「重试」）</string>
     <string name="check_err_dns">解析不到 %1$s（DNS 没有解析出地址，检查网络或代理后点「重试」）</string>

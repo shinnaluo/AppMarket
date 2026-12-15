@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.market.AppSource
 import com.app.market.domain.model.market.MarketAppInfo
-import com.app.market.domain.model.market.SearchPage
 import com.app.market.domain.model.market.isDownloadBlocked
 import com.app.market.domain.model.market.isReservation
 import com.app.market.domain.repository.DownloadRepository
@@ -19,8 +18,6 @@ import com.app.market.ui.model.AppActionKind
 import com.app.market.ui.model.SearchResultItem
 import com.app.market.ui.model.resolveActionKind
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

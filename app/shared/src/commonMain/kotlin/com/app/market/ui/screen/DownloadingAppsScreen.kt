@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
@@ -54,6 +53,7 @@ import com.app.market.resources.installing_short
 import com.app.market.resources.waiting_install_confirmation
 import com.app.market.ui.component.AppActionButton
 import com.app.market.ui.component.AppColors
+import com.app.market.ui.component.AppShapes
 import com.app.market.ui.component.AppIcon
 import com.app.market.ui.component.CardSegmentContainer
 import com.app.market.ui.component.MarketScaffold
@@ -230,16 +230,14 @@ private fun SwipeToDeleteRow(
     val deleteLabel = stringResource(Res.string.delete)
 
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(0.dp)),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         // 底层删除条：只在滑开时露出来
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .padding(vertical = 2.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(AppShapes.Card)
                 .background(AppColors.Danger),
             contentAlignment = Alignment.CenterEnd,
         ) {

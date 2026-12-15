@@ -340,7 +340,7 @@ fun AppDetailScreen(
                         Box(Modifier.padding(bottom = 12.dp)) {
                             AppDetailHeading(
                                 detail = current,
-                                onIgnoreVersion = onIgnoreVersion?.let { act -> { current?.let { act(it.app) } } },
+                                onIgnoreVersion = onIgnoreVersion?.let { act -> { act(current.app) } },
                                 onOpenUpdateHistory = onOpenUpdateHistory,
                                 actionText = actionText,
                                 actionKind = actionKind,

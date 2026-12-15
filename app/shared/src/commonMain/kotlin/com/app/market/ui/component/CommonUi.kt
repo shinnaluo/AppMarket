@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +31,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlinx.coroutines.delay
 
 /**
  * 圆角只有三档：卡片 16 / 小标签 8 / 胶囊 100。
@@ -296,5 +298,23 @@ fun DragHandle(
                 cap = StrokeCap.Round,
             )
         }
+    }
+}
+
+/** 操作提示条的存活时间：够看完一行短句，又不至于一直挂在页面顶部。 */
+internal const val MESSAGE_AUTO_DISMISS_MS = 4_500L
+
+/**
+ * 操作提示条的自动收尾。
+ *
+ * 这里的 message 都是「刚才这次操作的结果」（已导出到…、已排队 3 个、仓库格式不对），
+ * 以前三个页面都只写不清，提示会一直挂在标题下面被误读成当前状态；统一走这个副作用收掉。
+ */
+@Composable
+internal fun MessageAutoDismiss(message: String?, onDismiss: () -> Unit) {
+    LaunchedEffect(message) {
+        if (message == null) return@LaunchedEffect
+        delay(MESSAGE_AUTO_DISMISS_MS)
+        onDismiss()
     }
 }

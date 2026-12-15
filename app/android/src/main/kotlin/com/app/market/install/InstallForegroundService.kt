@@ -122,8 +122,15 @@ class InstallForegroundService : Service(), KoinComponent {
         }
         runCatching {
             val wifi = applicationContext.getSystemService(WifiManager::class.java)
+            // HIGH_PERF 在 API 29 起标记废弃，改用低延迟模式；26–28 仍只有旧值可用
+            @Suppress("DEPRECATION")
+            val mode = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            } else {
+                WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            }
             wifiLock = wifi
-                .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, LOCK_TAG)
+                .createWifiLock(mode, LOCK_TAG)
                 .apply {
                     setReferenceCounted(false)
                     acquire()

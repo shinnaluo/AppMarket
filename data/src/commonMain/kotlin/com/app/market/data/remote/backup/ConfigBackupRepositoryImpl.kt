@@ -316,6 +316,8 @@ internal class ConfigBackupRepositoryImpl(
         // 搜索 / 商店来源
         put("searchSourceOrder", updates.searchSourceOrder.value.joinToString(",") { it.name })
         put("searchSources", updates.searchSource.value.name)
+        // 搜索页当前是不是 GitHub 源：以前漏了这一项，换机导入后搜索页会静默退回商店源
+        put("githubSearchMode", updates.githubSearchMode.value)
         put("todaySource", updates.todaySource.value.name)
         put("updateSource", updates.updateSource.value.name)
         // 列表筛选
@@ -392,7 +394,11 @@ internal class ConfigBackupRepositoryImpl(
         settings.bool("githubSearchEnabled")?.let { github.setGithubSearchEnabled(it); applied++ }
         settings.bool("githubAutoRefreshOnOpen")?.let { github.setAutoRefreshOnOpen(it); applied++ }
         settings.bool("githubWifiOnly")?.let { github.setWifiOnly(it); applied++ }
-        settings.str("githubMirrorPrefix")?.let { github.setMirrorPrefix(it); applied++ }
+        // str() 取不到键时返回空串：镜像前缀必须确认键真的存在，
+        // 否则导入一份没带这项的旧备份会把用户设的加速前缀抹成空
+        settings.str("githubMirrorPrefix")
+            .takeIf { settings.containsKey("githubMirrorPrefix") }
+            ?.let { github.setMirrorPrefix(it); applied++ }
         settings.bool("showPromotions")?.let { updates.setShowPromotions(it); applied++ }
         settings.bool("stripAppNameSubtitle")?.let { updates.setStripAppNameSubtitle(it); applied++ }
         settings.bool("enableFloatingBottomBar")?.let { theme.setEnableFloatingBottomBar(it); applied++ }
@@ -409,7 +415,7 @@ internal class ConfigBackupRepositoryImpl(
             updates.setHomePage(HomePage.fromToken(token))
             applied++
         }
-        settings.str("appLanguage")?.takeIf { settings.containsKey("appLanguage") }?.let { tag ->
+        settings.str("appLanguage").takeIf { settings.containsKey("appLanguage") }?.let { tag ->
             updates.setAppLanguage(tag)
             applied++
         }
@@ -424,6 +430,7 @@ internal class ConfigBackupRepositoryImpl(
                 applied++
             }
         }
+        settings.bool("githubSearchMode")?.let { updates.setGithubSearchMode(it); applied++ }
         settings.str("todaySource").takeIf { it.isNotBlank() }?.let { name ->
             AppSource.entries.firstOrNull { it.name == name }?.let {
                 updates.setTodaySource(it)

@@ -19,7 +19,6 @@
     <string name="view_more">View more</string>
 
     <!-- Today -->
-    <string name="featured">Featured</string>
     <string name="golden_award">Golden Award</string>
 
     <!-- Actions -->
@@ -368,7 +367,6 @@
     <string name="fork_err_token">Token invalid</string>
     <string name="fork_err_missing">Upstream or branch not found</string>
     <string name="fork_err_timeout">Request timed out</string>
-    <string name="fork_err_network">Network unreachable</string>
     <string name="fork_err_other">Compare failed</string>
     <string name="fork_err_network_line">Network unreachable: %1$s</string>
     <string name="check_err_dns">Cannot resolve %1$s (DNS lookup failed — check network or proxy, then retry)</string>

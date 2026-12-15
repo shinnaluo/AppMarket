@@ -48,13 +48,10 @@ import com.app.market.resources.settings_section_general
 import com.app.market.resources.nav_today
 import com.app.market.resources.tab_app_updates
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
@@ -76,7 +73,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -89,7 +85,6 @@ import com.app.market.resources.Res
 import com.app.market.resources.app_version_unknown
 import com.app.market.resources.about
 import com.app.market.resources.about_summary
-import com.app.market.resources.app_detail
 import com.app.market.resources.device_profile
 import com.app.market.resources.device_profile_summary
 import com.app.market.resources.downloading_apps
@@ -113,7 +108,6 @@ import com.app.market.resources.manual_update
 import com.app.market.resources.manual_update_summary
 import com.app.market.resources.nav_search
 import com.app.market.resources.settings
-import com.app.market.resources.nav_updates
 import com.app.market.resources.remove_search_ads
 import com.app.market.resources.remove_search_ads_summary
 import com.app.market.resources.saved_packages
@@ -145,6 +139,7 @@ import com.app.market.ui.component.DragHandle
 import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
+import com.app.market.ui.component.MessageAutoDismiss
 import com.app.market.ui.util.appSourceLabel
 import com.app.market.ui.screen.GithubTokenPreference
 import com.app.market.platform.UiPlatform
@@ -164,7 +159,6 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import com.app.market.ui.component.AppShapes
 
 @Composable
 fun SettingsTab(
@@ -201,13 +195,8 @@ fun SettingsTab(
     val stripAppNameSubtitle by updatesViewModel.stripAppNameSubtitle.collectAsStateWithLifecycle()
     val selectedSource = searchSource
     val selectedUpdateSource by updatesViewModel.updateSource.collectAsStateWithLifecycle()
+    // 每个开关自己判断能力位，不再预先算「整组是否显示」的汇总布尔（算出来的两个变量没人读）
     val searchCapabilities = selectedSource.capabilities
-    val showSearchFilters = searchCapabilities.supportsSearchAdsFilter ||
-            searchCapabilities.supportsQuickAppFilter ||
-            searchCapabilities.supportsReservationFilter
-    val showDetailOptions = searchCapabilities.supportsPromotions ||
-            searchCapabilities.supportsComments ||
-            searchCapabilities.supportsSameDeveloperApps
 
     MainTabScaffold(title = stringResource(Res.string.settings)) { topPadding, backdropModifier, scrollBehavior ->
         LazyColumn(
@@ -540,11 +529,13 @@ private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUp
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
         update?.let { item ->
+            // tag 是非空 String，以前写成 `item.tag != null` 恒真，
+            // 结果「还没有正式版」那条文案永远走不到，空仓库会被显示成「已是最新 」
             val text = when {
                 item.error != null -> stringResource(Res.string.check_failed, item.error.orEmpty())
-                item.tag != null && item.hasUpdate -> stringResource(Res.string.new_version_found, item.tag.orEmpty())
-                item.tag != null -> stringResource(Res.string.already_latest, item.tag.orEmpty())
-                else -> stringResource(Res.string.no_release_ever)
+                item.tag.isBlank() -> stringResource(Res.string.no_release_ever)
+                item.hasUpdate -> stringResource(Res.string.new_version_found, item.tag)
+                else -> stringResource(Res.string.already_latest, item.tag)
             }
             Text(
                 text = text,
@@ -555,7 +546,7 @@ private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUp
                 Text(
                     text = when {
                         downloadState?.phase == com.app.market.domain.model.download.DownloadPhase.DOWNLOADING ->
-                            stringResource(Res.string.downloading_short) + " ${downloadState?.progress ?: 0}%"
+                            stringResource(Res.string.downloading_short) + " ${downloadState.progress}%"
                         else -> stringResource(Res.string.dl_install_full) + " ${item.tag}"
                     },
                     style = MiuixTheme.textStyles.footnote1,
@@ -696,7 +687,6 @@ private fun GithubCheckSettingsContent(
     }
 }
 
-/** 备份区块的两列按钮：等宽居中，长文案不会像以前那样被挤成竖排。 */
 /** 设置 · 通用段：配置备份的四个操作。 */
 @Composable
 private fun ConfigBackupSection(
@@ -704,6 +694,8 @@ private fun ConfigBackupSection(
     backupState: ConfigBackupUiState,
     onPickFile: () -> Unit,
 ) {
+    // 「已导出到 / 导入完成」这类结果看完就该收掉，不然下次进来还挂着上次的结论
+    MessageAutoDismiss(backupState.message, backupViewModel::clearMessage)
     Column(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

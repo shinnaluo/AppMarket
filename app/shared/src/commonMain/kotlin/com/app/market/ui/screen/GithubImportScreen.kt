@@ -65,6 +65,7 @@ import com.app.market.ui.component.AppQuietButton
 import com.app.market.ui.component.EmptyHint
 import com.app.market.ui.component.ErrorLine
 import com.app.market.ui.component.MarketScaffold
+import com.app.market.ui.component.MessageAutoDismiss
 import com.app.market.ui.component.SelectChip
 import com.app.market.viewmodel.GithubImportViewModel
 import com.app.market.viewmodel.ImportCandidate
@@ -89,6 +90,10 @@ fun GithubImportScreen(
     onBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // 提示条是「刚才这次操作的结果」，不是常驻状态：几秒后自动收掉，
+    // 否则「已导入 12 条」会一直挂在列表顶上，被误读成当前状态。
+    MessageAutoDismiss(state.message, viewModel::clearMessage)
 
     MarketScaffold(
         title = stringResource(Res.string.github_import),

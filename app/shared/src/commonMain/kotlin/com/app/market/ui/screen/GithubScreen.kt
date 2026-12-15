@@ -6,7 +6,6 @@ import com.app.market.resources.add_repo
 import com.app.market.resources.changelog
 import com.app.market.resources.check_cancel
 import com.app.market.resources.check_updates
-import com.app.market.resources.checking_ellipsis
 import com.app.market.resources.clear
 import com.app.market.resources.collapse_add
 import com.app.market.resources.empty_filtered
@@ -82,7 +81,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,17 +89,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.download.DownloadState
-import com.app.market.domain.model.github.GithubFork
 import com.app.market.ui.component.MarkdownText
-import com.app.market.viewmodel.GithubDiscoverViewModel
-import org.koin.compose.viewmodel.koinViewModel
 import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.ui.component.MainTabScaffold
+import com.app.market.ui.component.MessageAutoDismiss
 import com.app.market.ui.component.PageVerticalPadding
-import com.app.market.ui.component.SectionTitle
 import com.app.market.viewmodel.GithubForkViewModel
 import com.app.market.viewmodel.GithubUpdatesViewModel
 import com.app.market.viewmodel.UpdatesViewModel
@@ -111,16 +105,10 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Clear
-import top.yukonga.miuix.kmp.icon.extended.ExpandLess
-import top.yukonga.miuix.kmp.icon.extended.ExpandMore
 import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Ok
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.app.market.ui.util.relativeCheckedAt
@@ -316,6 +304,9 @@ private fun GithubUpdatesPane(
             item.app.packageName.contains(key, true) ||
             "${item.app.owner}/${item.app.repo}".contains(key, true))
     }
+
+    // 「已排队 3 个」「仓库格式不对」都是一次性反馈，看完自动收掉，别跟「上次检查时间」混在一起
+    MessageAutoDismiss(state.message, viewModel::clearMessage)
 
     Box(Modifier.fillMaxSize()) {
     LazyColumn(

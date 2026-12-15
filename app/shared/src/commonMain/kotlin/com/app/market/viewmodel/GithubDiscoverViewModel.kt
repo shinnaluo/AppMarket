@@ -3,7 +3,6 @@ package com.app.market.viewmodel
 import com.app.market.resources.Res
 import org.jetbrains.compose.resources.getString
 import com.app.market.resources.github_need_keyword
-import com.app.market.resources.github_need_username
 import com.app.market.resources.github_search_no_result
 import com.app.market.resources.github_track_failed
 import com.app.market.resources.github_pkg_unreadable
