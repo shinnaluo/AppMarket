@@ -325,76 +325,20 @@ private fun GithubUpdatesPane(
     ) {
         // 版本追踪总览：标题 + 状态、四项统计、分段筛选，不再铺一排按钮
         item(key = "summary") {
-            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(Res.string.version_tracking),
-                            style = MiuixTheme.textStyles.body1,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = relativeCheckedAt(lastCheckedAt),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = when {
-                                !state.loading -> stringResource(Res.string.status_idle)
-                                state.progressTotal > 0 -> "${state.progressDone}/${state.progressTotal}"
-                                else -> stringResource(Res.string.status_checking)
-                            },
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = if (state.loading) {
-                                MiuixTheme.colorScheme.primary
-                            } else {
-                                MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            },
-                        )
-                    }
-                    // 数量与筛选合并成同一组：点哪一段就按哪一段筛，不再上下各铺一遍
-                    SegmentedStatRow(
-                        counts = listOf(
-                            stringResource(Res.string.filter_all) to total,
-                            stringResource(Res.string.filter_updating) to updating,
-                            stringResource(Res.string.filter_latest) to latest,
-                            stringResource(Res.string.filter_failed) to failed,
-                        ),
-                        selected = filter,
-                        onSelect = { viewModel.setFilter(it) },
-                    )
-                    if (updating > 0 && !state.loading) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.updates_available_count, updating),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = stringResource(Res.string.update_all),
-                                style = MiuixTheme.textStyles.footnote1,
-                                fontWeight = FontWeight.Bold,
-                                color = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .clickable { viewModel.downloadAll() }
-                                    .padding(vertical = 2.dp, horizontal = 4.dp),
-                            )
-                        }
-                    }
-                    state.message?.let { message ->
-                        ErrorLine(text = message)
-                    }
-                }
-            }
+            GithubSummaryCard(
+                loading = state.loading,
+                lastCheckedAt = lastCheckedAt,
+                progressDone = state.progressDone,
+                progressTotal = state.progressTotal,
+                total = total,
+                updating = updating,
+                latest = latest,
+                failed = failed,
+                filter = filter,
+                message = state.message,
+                onFilter = viewModel::setFilter,
+                onDownloadAll = viewModel::downloadAll,
+            )
         }
 
         if (savedToken.isBlank()) {
@@ -462,48 +406,21 @@ private fun GithubUpdatesPane(
 
         if (showAdd) {
             item(key = "add-form") {
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        TextField(
-                            value = repoInput,
-                            onValueChange = { repoInput = it },
-                            label = stringResource(Res.string.repo_field_hint),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        TextField(
-                            value = packageInput,
-                            onValueChange = { packageInput = it },
-                            label = stringResource(Res.string.package_field_hint),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        TextField(
-                            value = labelInput,
-                            onValueChange = { labelInput = it },
-                            label = stringResource(Res.string.label_field_hint),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text(
-                            text = stringResource(Res.string.save_and_check),
-                            fontWeight = FontWeight.Bold,
-                            color = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .clickable {
-                                    viewModel.add(repoInput, packageInput, labelInput)
-                                    repoInput = ""
-                                    packageInput = ""
-                                    labelInput = ""
-                                    showAdd = false
-                                }
-                                .padding(vertical = 6.dp),
-                        )
-                    }
-                }
+                GithubAddForm(
+                    repo = repoInput,
+                    packageName = packageInput,
+                    label = labelInput,
+                    onRepoChange = { repoInput = it },
+                    onPackageChange = { packageInput = it },
+                    onLabelChange = { labelInput = it },
+                    onSave = {
+                        viewModel.add(repoInput, packageInput, labelInput)
+                        repoInput = ""
+                        packageInput = ""
+                        labelInput = ""
+                        showAdd = false
+                    },
+                )
             }
         }
 
@@ -954,5 +871,146 @@ fun GithubTokenPreference(viewModel: GithubForkViewModel) {
     }
 }
 
+/**
+ * 版本追踪总览卡：标题 + 状态、四段统计（同时是筛选）、可更新时的「全部更新」、错误行。
+ *
+ * 从 [GithubUpdatesPane] 里摘出来：那段 80 行把统计口径、筛选回调和下载全部塞在 LazyColumn 的
+ * item 里，改一行都要滚动半个屏幕。
+ */
+@Composable
+private fun GithubSummaryCard(
+    loading: Boolean,
+    lastCheckedAt: Long,
+    progressDone: Int,
+    progressTotal: Int,
+    total: Int,
+    updating: Int,
+    latest: Int,
+    failed: Int,
+    filter: Int,
+    message: String?,
+    onFilter: (Int) -> Unit,
+    onDownloadAll: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(Res.string.version_tracking),
+                    style = MiuixTheme.textStyles.body1,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = relativeCheckedAt(lastCheckedAt),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = when {
+                        !loading -> stringResource(Res.string.status_idle)
+                        progressTotal > 0 -> "$progressDone/$progressTotal"
+                        else -> stringResource(Res.string.status_checking)
+                    },
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = if (loading) {
+                        MiuixTheme.colorScheme.primary
+                    } else {
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    },
+                )
+            }
+            // 数量与筛选合并成同一组：点哪一段就按哪一段筛，不再上下各铺一遍
+            SegmentedStatRow(
+                counts = listOf(
+                    stringResource(Res.string.filter_all) to total,
+                    stringResource(Res.string.filter_updating) to updating,
+                    stringResource(Res.string.filter_latest) to latest,
+                    stringResource(Res.string.filter_failed) to failed,
+                ),
+                selected = filter,
+                onSelect = onFilter,
+            )
+            if (updating > 0 && !loading) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.updates_available_count, updating),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(Res.string.update_all),
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clickable { onDownloadAll() }
+                            .padding(vertical = 2.dp, horizontal = 4.dp),
+                    )
+                }
+            }
+            message?.let { message ->
+                ErrorLine(text = message)
+            }
+        }
+    }
+}
 
-
+/**
+ * 「添加仓库」表单：owner/repo、包名、显示名三个输入 + 保存并检查。
+ */
+@Composable
+private fun GithubAddForm(
+    repo: String,
+    packageName: String,
+    label: String,
+    onRepoChange: (String) -> Unit,
+    onPackageChange: (String) -> Unit,
+    onLabelChange: (String) -> Unit,
+    onSave: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TextField(
+                value = repo,
+                onValueChange = onRepoChange,
+                label = stringResource(Res.string.repo_field_hint),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TextField(
+                value = packageName,
+                onValueChange = onPackageChange,
+                label = stringResource(Res.string.package_field_hint),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TextField(
+                value = label,
+                onValueChange = onLabelChange,
+                label = stringResource(Res.string.label_field_hint),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = stringResource(Res.string.save_and_check),
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable(onClick = onSave)
+                    .padding(vertical = 6.dp),
+            )
+        }
+    }
+}

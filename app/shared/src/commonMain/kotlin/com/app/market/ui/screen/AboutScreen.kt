@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -221,80 +222,16 @@ private fun AboutContent(
         effectBackground = effectBackground,
         alpha = { 1f - scrollProgress.value },
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    top = logoPadding.calculateTopPadding() + 52.dp,
-                    start = logoPadding.calculateStartPadding(layoutDirection),
-                    end = logoPadding.calculateEndPadding(layoutDirection),
-                )
-                .onSizeChanged { size -> with(density) { logoHeightDp = size.height.toDp() } },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(88.dp)
-                    .graphicsLayer {
-                        alpha = 1 - iconProgress()
-                        scaleX = 1 - iconProgress() * 0.05f
-                        scaleY = 1 - iconProgress() * 0.05f
-                    },
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(88.dp)
-                        .squircleClip(24.dp)
-                        .background(Color.White),
-                ) {
-                    Image(
-                        modifier = Modifier.size(88.dp),
-                        painter = painterResource(Res.drawable.ic_launcher),
-                        contentDescription = "icon",
-                    )
-                }
-            }
-            Text(
-                modifier = Modifier
-                    .padding(top = 12.dp, bottom = 5.dp)
-                    .graphicsLayer {
-                        alpha = 1 - projectNameProgress()
-                        scaleX = 1 - projectNameProgress() * 0.05f
-                        scaleY = 1 - projectNameProgress() * 0.05f
-                    }
-                    .then(
-                        if (backdrop != null) {
-                            Modifier.textureBlur(
-                                backdrop = backdrop,
-                                shape = AppShapes.Card,
-                                blurRadius = 150f,
-                                noiseCoefficient = BlurDefaults.NoiseCoefficient,
-                                colors = BlurColors(blendColors = logoBlend),
-                                contentBlendMode = BlendMode.DstIn,
-                                enabled = true,
-                            )
-                        } else Modifier
-                    ),
-                text = stringResource(Res.string.app_name),
-                color = colorScheme.onBackground,
-                fontWeight = FontWeight.Bold,
-                fontSize = 35.sp,
-            )
-            Text(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        alpha = 1 - versionCodeProgress()
-                        scaleX = 1 - versionCodeProgress() * 0.05f
-                        scaleY = 1 - versionCodeProgress() * 0.05f
-                    },
-                color = colorScheme.onSurfaceVariantSummary,
-                text = "v${misc.VersionInfo.VERSION_NAME} (${misc.VersionInfo.VERSION_CODE})",
-                fontSize = 14.sp,
-                textAlign = TextAlign.Center,
-            )
-        }
+        AboutLogoHeader(
+            topPadding = logoPadding.calculateTopPadding() + 52.dp,
+            startPadding = logoPadding.calculateStartPadding(layoutDirection),
+            endPadding = logoPadding.calculateEndPadding(layoutDirection),
+            logoBlend = logoBlend,
+            iconProgress = ::iconProgress,
+            projectNameProgress = ::projectNameProgress,
+            versionCodeProgress = ::versionCodeProgress,
+            onHeightChanged = { logoHeightDp = it },
+        )
 
         LazyColumn(
             state = lazyListState,
@@ -449,5 +386,96 @@ private fun AboutContent(
                 }
             }
         }
+    }
+}
+
+/**
+ * 关于页顶部的图标 + 名称 + 版本号。
+ *
+ * 原来这 70 多行挤在 [AboutContent] 里，靠滚动进度做三段淡出；
+ * 现在单独成块，[AboutContent] 只剩背景、滚动容器和卡片列表。
+ */
+@Composable
+private fun AboutLogoHeader(
+    topPadding: Dp,
+    startPadding: Dp,
+    endPadding: Dp,
+    logoBlend: List<BlendColorEntry>,
+    iconProgress: () -> Float,
+    projectNameProgress: () -> Float,
+    versionCodeProgress: () -> Float,
+    onHeightChanged: (Dp) -> Unit,
+) {
+    val density = LocalDensity.current
+    val backdrop = rememberBlurBackdrop()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = topPadding, start = startPadding, end = endPadding)
+            .onSizeChanged { size -> with(density) { onHeightChanged(size.height.toDp()) } },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(88.dp)
+                .graphicsLayer {
+                    alpha = 1 - iconProgress()
+                    scaleX = 1 - iconProgress() * 0.05f
+                    scaleY = 1 - iconProgress() * 0.05f
+                },
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(88.dp)
+                    .squircleClip(24.dp)
+                    .background(Color.White),
+            ) {
+                Image(
+                    modifier = Modifier.size(88.dp),
+                    painter = painterResource(Res.drawable.ic_launcher),
+                    contentDescription = "icon",
+                )
+            }
+        }
+        Text(
+            modifier = Modifier
+                .padding(top = 12.dp, bottom = 5.dp)
+                .graphicsLayer {
+                    alpha = 1 - projectNameProgress()
+                    scaleX = 1 - projectNameProgress() * 0.05f
+                    scaleY = 1 - projectNameProgress() * 0.05f
+                }
+                .then(
+                    if (backdrop != null) {
+                        Modifier.textureBlur(
+                            backdrop = backdrop,
+                            shape = AppShapes.Card,
+                            blurRadius = 150f,
+                            noiseCoefficient = BlurDefaults.NoiseCoefficient,
+                            colors = BlurColors(blendColors = logoBlend),
+                            contentBlendMode = BlendMode.DstIn,
+                            enabled = true,
+                        )
+                    } else Modifier
+                ),
+            text = stringResource(Res.string.app_name),
+            color = colorScheme.onBackground,
+            fontWeight = FontWeight.Bold,
+            fontSize = 35.sp,
+        )
+        Text(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    alpha = 1 - versionCodeProgress()
+                    scaleX = 1 - versionCodeProgress() * 0.05f
+                    scaleY = 1 - versionCodeProgress() * 0.05f
+                },
+            color = colorScheme.onSurfaceVariantSummary,
+            text = "v${misc.VersionInfo.VERSION_NAME} (${misc.VersionInfo.VERSION_CODE})",
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+        )
     }
 }

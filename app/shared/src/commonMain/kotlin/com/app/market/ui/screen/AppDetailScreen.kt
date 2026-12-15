@@ -272,60 +272,16 @@ fun AppDetailScreen(
         ?.let { appDisplayName(it.displayName, it.source) }
         ?: stringResource(Res.string.app_detail)
 
-    val imageSaveScope = rememberCoroutineScope()
-    val savedText = stringResource(Res.string.image_saved)
-    val saveFailedText = stringResource(Res.string.image_save_failed)
-    val saveUnsupportedText = stringResource(Res.string.image_save_unsupported)
-    val noOtherAppStoreText = stringResource(Res.string.no_other_app_store)
+    // 存图 / 转商店的提示文案与回调一起收进两个 remember，主流程只留它们的调用
+    val saveImage = rememberImageSaver(uiPlatform)
+    val openInOtherAppStore = rememberOpenInOtherAppStore(uiPlatform)
     val canOpenOtherAppStore = uiPlatform.packageInstallationSupported
-    val openInOtherAppStore: (String) -> Unit = { targetPackageName ->
-        if (!uiPlatform.openInOtherAppStore(targetPackageName)) {
-            uiPlatform.showToast(noOtherAppStoreText)
-        }
-    }
-    val saveImage: (String, String) -> Unit = { url, fileName ->
-        imageSaveScope.launch {
-            val message = when (uiPlatform.saveImageToPictures(url, fileName)) {
-                ImageSaveResult.Saved -> savedText
-                ImageSaveResult.Failed -> saveFailedText
-                ImageSaveResult.Unsupported -> saveUnsupportedText
-            }
-            uiPlatform.showToast(message)
-        }
-    }
     val phase = when {
         current != null -> DetailPhase.Content
         state.errorMessage.isNotEmpty() -> DetailPhase.Error
         else -> DetailPhase.Loading
     }
-    // 预取截图真实宽高比；只要比例，故限解码尺寸与并发
-    val platformContext = LocalPlatformContext.current
-    val screenshotRatios = remember(current?.app?.appId) { mutableStateMapOf<String, Float>() }
-    LaunchedEffect(current?.screenshots) {
-        val screenshots = current?.screenshots ?: return@LaunchedEffect
-        val imageLoader = SingletonImageLoader.get(platformContext)
-        val slots = Semaphore(SCREENSHOT_RATIO_CONCURRENCY)
-        for (shot in screenshots) {
-            if (screenshotRatios.containsKey(shot.url)) continue
-            launch {
-                val image = slots.withPermit {
-                    withTimeoutOrNull(SCREENSHOT_RATIO_TIMEOUT_MS.milliseconds) {
-                        imageLoader.execute(
-                            ImageRequest.Builder(platformContext)
-                                .data(shot.url)
-                                .size(SCREENSHOT_RATIO_SAMPLE_PX)
-                                .build()
-                        ).image
-                    }
-                }
-                screenshotRatios[shot.url] = if (image != null && image.width > 0 && image.height > 0) {
-                    image.width.toFloat() / image.height
-                } else {
-                    screenshotAspectRatio(shot.orientation)
-                }
-            }
-        }
-    }
+    val screenshotRatios = rememberScreenshotRatios(current?.screenshots)
 
     var expandedScreenshot by rememberSaveable(appId) { mutableIntStateOf(-1) }
     val screenshotCardBounds = remember { mutableStateMapOf<String, Rect>() }
@@ -1057,3 +1013,74 @@ private fun AppDetailHeading(
 @Composable
 private fun detailErrorMessage(raw: String): String =
     if (raw == APP_NOT_LISTED_CODE) stringResource(Res.string.app_not_listed) else raw
+
+/** 存图到相册并给出提示；四段文案只在组合期取一次。 */
+@Composable
+private fun rememberImageSaver(uiPlatform: UiPlatform): (String, String) -> Unit {
+    val scope = rememberCoroutineScope()
+    val savedText = stringResource(Res.string.image_saved)
+    val failedText = stringResource(Res.string.image_save_failed)
+    val unsupportedText = stringResource(Res.string.image_save_unsupported)
+    return remember(uiPlatform, savedText, failedText, unsupportedText, scope) {
+        { url, fileName ->
+            scope.launch {
+                val message = when (uiPlatform.saveImageToPictures(url, fileName)) {
+                    ImageSaveResult.Saved -> savedText
+                    ImageSaveResult.Failed -> failedText
+                    ImageSaveResult.Unsupported -> unsupportedText
+                }
+                uiPlatform.showToast(message)
+            }
+        }
+    }
+}
+
+/** 跳到其他应用商店；打不开时提示，而不是静默失败。 */
+@Composable
+private fun rememberOpenInOtherAppStore(uiPlatform: UiPlatform): (String) -> Unit {
+    val noOtherAppStoreText = stringResource(Res.string.no_other_app_store)
+    return remember(uiPlatform, noOtherAppStoreText) {
+        { packageName ->
+            if (!uiPlatform.openInOtherAppStore(packageName)) {
+                uiPlatform.showToast(noOtherAppStoreText)
+            }
+        }
+    }
+}
+
+/**
+ * 预取截图真实宽高比：只要比例，所以限解码尺寸、限并发、限时。
+ *
+ * 失败或超时退回按 orientation 估的比例，界面不会因为一张图卡住而空着。
+ */
+@Composable
+private fun rememberScreenshotRatios(screenshots: List<AppScreenshot>?): Map<String, Float> {
+    val platformContext = LocalPlatformContext.current
+    val ratios = remember(screenshots) { mutableStateMapOf<String, Float>() }
+    LaunchedEffect(screenshots) {
+        if (screenshots.isNullOrEmpty()) return@LaunchedEffect
+        val imageLoader = SingletonImageLoader.get(platformContext)
+        val slots = Semaphore(SCREENSHOT_RATIO_CONCURRENCY)
+        for (shot in screenshots) {
+            if (ratios.containsKey(shot.url)) continue
+            launch {
+                val image = slots.withPermit {
+                    withTimeoutOrNull(SCREENSHOT_RATIO_TIMEOUT_MS.milliseconds) {
+                        imageLoader.execute(
+                            ImageRequest.Builder(platformContext)
+                                .data(shot.url)
+                                .size(SCREENSHOT_RATIO_SAMPLE_PX)
+                                .build()
+                        ).image
+                    }
+                }
+                ratios[shot.url] = if (image != null && image.width > 0 && image.height > 0) {
+                    image.width.toFloat() / image.height
+                } else {
+                    screenshotAspectRatio(shot.orientation)
+                }
+            }
+        }
+    }
+    return ratios
+}
