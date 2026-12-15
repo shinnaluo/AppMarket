@@ -66,7 +66,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -267,7 +269,11 @@ fun SearchTab(
                                         Row(
                                             modifier = Modifier
                                                 .clip(AppShapes.Pill)
-                                                .clickable(interactionSource = null, indication = null) { sourceMenuOpen = true }
+                                                .clickable(interactionSource = null, indication = null) {
+                                                    // 打开来源小卡片时先收键盘，避免遮住列表下半截
+                                                    dismissSearchInput()
+                                                    sourceMenuOpen = true
+                                                }
                                                 .padding(horizontal = 2.dp, vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
@@ -293,11 +299,18 @@ fun SearchTab(
                                 },
                             )
                             if (sourceMenuOpen) {
-                                Popup(alignment = Alignment.TopEnd, onDismissRequest = { sourceMenuOpen = false }) {
+                                // 小卡片贴在来源名下面，宽度固定，点空白处即收起
+                                Popup(
+                                    alignment = Alignment.TopEnd,
+                                    onDismissRequest = { sourceMenuOpen = false },
+                                    properties = PopupProperties(focusable = true),
+                                ) {
+                                    val cardEnd = if (searchActive) 36.dp else 12.dp
                                     Column(
                                         modifier = Modifier
-                                            .padding(top = 46.dp, end = 6.dp)
-                                            .widthIn(min = 116.dp)
+                                            .padding(top = 46.dp, end = cardEnd)
+                                            .width(128.dp)
+                                            .shadow(8.dp, AppShapes.Card)
                                             .clip(AppShapes.Card)
                                             .background(MiuixTheme.colorScheme.surface)
                                             .padding(vertical = 4.dp),
