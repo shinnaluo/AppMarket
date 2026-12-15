@@ -33,8 +33,9 @@ class CheckForegroundService : Service() {
         // 一次检测 = 一个会话。多个检测可能同时在跑（比如「应用更新」与「Fork 跟进」），
         // 只有全部会话都结束，服务才真正退出；否则先结束的那个会把还在跑的另一个一起停掉，
         // 进程瞬间退回 cached，DNS 又开始解析失败——正是「切后台就红一片」的复现路径。
-        intent?.getStringExtra(EXTRA_SESSION)?.takeIf { it.isNotBlank() }?.let { session ->
-            synchronized(sessions) { sessions += session }
+        val session = intent?.getStringExtra(EXTRA_SESSION)?.takeIf { it.isNotBlank() }
+        session?.let {
+            synchronized(sessions) { sessions += it }
         }
         // 前台服务这条是「合规产物」，别再显示一次进度数字：
         // 它只在启动时写一次文案，之后不跟随进度，通知栏就会挂着一条永远停在 0/25 的
@@ -44,7 +45,12 @@ class CheckForegroundService : Service() {
         val appLabel = runCatching {
             packageManager.getApplicationLabel(applicationInfo).toString()
         }.getOrDefault("AppMarket")
-        val notification = CheckProgressNotifier.busy(this, appLabel, sessionTitle)
+        val notification = CheckProgressNotifier.busy(
+            this,
+            appLabel,
+            sessionTitle,
+            session?.let(com.app.market.ui.navigation.SoftwareTabRequest::forSession),
+        )
         runCatching {
             // Android 12+ 必须在 5 秒内把通知挂上去
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

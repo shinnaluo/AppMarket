@@ -39,6 +39,7 @@ import com.app.market.resources.github_check_done_some
 import com.app.market.resources.github_check_done_title
 import com.app.market.resources.github_check_failed
 import com.app.market.resources.github_check_kept_previous
+import com.app.market.resources.github_check_kept_previous_reason
 import com.app.market.resources.github_check_repos_line
 import com.app.market.resources.github_check_running_title
 import com.app.market.resources.github_check_start_line
@@ -252,7 +253,7 @@ class GithubUpdatesViewModel(
                 val locals = runCatching {
                     installed.installed().associateBy { it.packageName }
                 }.getOrDefault(emptyMap())
-                val fresh = runCatching {
+                val attempt = runCatching {
                     repo.checkAll { done, total ->
                         _uiState.update { it.copy(progressDone = done, progressTotal = total) }
                         uiPlatform.showCheckProgress(
@@ -265,12 +266,24 @@ class GithubUpdatesViewModel(
                             SESSION,
                         )
                     }
-                }.getOrNull()
+                }
+                val fresh = attempt.getOrNull()
                 if (fresh == null) {
                     // 整轮检测失败（网络/限流）时不动列表：上一次的结果继续留在页面上，
                     // 只把失败原因挂出来，避免用户一刷新就白屏。
+                    // 原因也要带上：只说「检测失败」时用户分不清是超时、限流还是没填令牌。
+                    val reason = attempt.exceptionOrNull()
+                        ?.friendlyErrorMessage(getString(Res.string.unknown_error))
+                        ?.takeIf { it.isNotBlank() }
                     _uiState.update {
-                        it.copy(loading = false, message = getString(Res.string.github_check_kept_previous))
+                        it.copy(
+                            loading = false,
+                            message = if (reason != null) {
+                                getString(Res.string.github_check_kept_previous_reason, reason)
+                            } else {
+                                getString(Res.string.github_check_kept_previous)
+                            },
+                        )
                     }
                     reported = true
                     uiPlatform.clearCheckProgress(SESSION)

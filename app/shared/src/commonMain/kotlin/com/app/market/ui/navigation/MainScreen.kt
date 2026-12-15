@@ -161,6 +161,16 @@ fun MainPage(
         if (!launched) updatesViewModel.startInitialCheck()
     }
 
+    // 检测通知点进来时先落到「软件」页，再由 SoftwareTab 自己决定停在哪一级
+    val softwareTabRequest by SoftwareTabRequest.requested.collectAsStateWithLifecycle()
+    LaunchedEffect(softwareTabRequest) {
+        if (softwareTabRequest == null) return@LaunchedEffect
+        val target = tabs.indexOf(MainTab.Software)
+        if (target >= 0 && mainPagerState.pagerState.currentPage != target) {
+            mainPagerState.animateToPage(target)
+        }
+    }
+
     LaunchedEffect(pendingSearchKeyword) {
         val keyword = pendingSearchKeyword ?: return@LaunchedEffect
         mainPagerState.animateToPage(searchPage)

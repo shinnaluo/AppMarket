@@ -27,6 +27,7 @@ import com.app.market.platform.AndroidPermissionCoordinator
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import com.app.market.ui.navigation.SoftwareTabRequest
 
 class MainActivity : ComponentActivity(), KoinComponent {
 
@@ -121,6 +122,11 @@ class MainActivity : ComponentActivity(), KoinComponent {
     }
 
     private fun consumeExternalIntent(intent: Intent?) {
+        // 检测通知点进来时指定要停在「软件」页的哪一级
+        if (intent != null && intent.hasExtra(SoftwareTabRequest.EXTRA_TAB)) {
+            SoftwareTabRequest.request(intent.getIntExtra(SoftwareTabRequest.EXTRA_TAB, -1))
+            intent.removeExtra(SoftwareTabRequest.EXTRA_TAB)
+        }
         if (intent.isDownloadsRequest()) {
             externalDownloadsRequest.value = true
             return

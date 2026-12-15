@@ -80,7 +80,7 @@ object CheckProgressNotifier {
         )
     }
 
-    fun progress(context: Context, title: String, text: String, done: Int, total: Int) {
+    fun progress(context: Context, title: String, text: String, done: Int, total: Int, tab: Int? = null) {
         if (!toggle(context, KEY_NOTIFY_PROGRESS)) return
         val key = "$title|$text|$done|$total"
         if (key == lastProgressKey) return
@@ -90,7 +90,7 @@ object CheckProgressNotifier {
         lastProgressAt = now
         ensureChannel(context)
         generation++
-        val builder = base(context)
+        val builder = base(context, tab)
             .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)
@@ -116,13 +116,13 @@ object CheckProgressNotifier {
      * 检测结束：保持同一条超级岛，换成结果文案，[autoHideSeconds] 秒后自动撤掉。
      * 用 ongoing + 主动 cancel，避免系统给结果卡加上「打开 / 关闭」两个按钮。
      */
-    fun result(context: Context, title: String, text: String, autoHideSeconds: Int) {
+    fun result(context: Context, title: String, text: String, autoHideSeconds: Int, tab: Int? = null) {
         // 只看「检测结果通知」这一个开关：设置页给的是两个独立开关，
         // 之前把结果绑在进度开关上，用户单开结果、关掉进度就什么也收不到
         if (!toggle(context, KEY_NOTIFY_RESULT)) return
         lastProgressKey = null
         ensureChannel(context)
-        val builder = base(context)
+        val builder = base(context, tab)
             .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)
@@ -166,7 +166,7 @@ object CheckProgressNotifier {
      * 前台服务必须挂一条通知，这里只做「合规产物」：低优先级、无声、无角标。
      * 真正的进度还是走 [progress] 那条（超级岛）。
      */
-    fun busy(context: Context, title: String, text: String): android.app.Notification {
+    fun busy(context: Context, title: String, text: String, tab: Int? = null): android.app.Notification {
         ensureBusyChannel(context)
         return NotificationCompat.Builder(context, BUSY_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
@@ -176,7 +176,7 @@ object CheckProgressNotifier {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setContentIntent(base(context).build().contentIntent)
+            .setContentIntent(contentIntent(context, tab))
             .build()
     }
 
@@ -187,22 +187,28 @@ object CheckProgressNotifier {
 
     internal fun busyNotificationId(): Int = BUSY_NOTIFICATION_ID
 
-    private fun base(context: Context): NotificationCompat.Builder =
+    private fun base(context: Context, tab: Int? = null): NotificationCompat.Builder =
         NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setLargeIcon(appIcon(context))
             .setOnlyAlertOnce(true)
-            .setContentIntent(
-                android.app.PendingIntent.getActivity(
-                    context,
-                    0,
-                    LaunchAppIntent.create(context).apply {
-                        flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
-                            android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
-                    },
-                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
-                ),
-            )
+            .setContentIntent(contentIntent(context, tab))
+
+    /**
+     * 点通知要落到对应的子页：以前点「Fork 检测完成」只会打开首页默认的「应用更新」，
+     * 用户还得自己再切一次，等于白点。这里把目标子页塞进 Intent，
+     * 由 MainActivity 解析后投给 [com.app.market.ui.navigation.SoftwareTabRequest]。
+     */
+    private fun contentIntent(context: Context, tab: Int?) = android.app.PendingIntent.getActivity(
+        context,
+        0,
+        LaunchAppIntent.create(context).apply {
+            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (tab != null) putExtra(com.app.market.ui.navigation.SoftwareTabRequest.EXTRA_TAB, tab)
+        },
+        android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+    )
 
     /** 通知右侧的大图标用应用自己的图标，超级岛胶囊里也能看到自家爪印。 */
     @Volatile

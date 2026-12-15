@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import com.app.market.ui.navigation.SoftwareTabRequest
 
 class AndroidUiPlatform(
     private val context: Context,
@@ -89,12 +90,12 @@ class AndroidUiPlatform(
         // 检测一开始就把进程提到前台：用户随时可能切出去或锁屏，
         // 普通后台进程会被系统限网，DNS 一失败整页都是「网络不可达」
         if (done <= 0) CheckForegroundService.start(context, session, title, text)
-        runCatching { CheckProgressNotifier.progress(context, title, text, done, total) }
+        runCatching { CheckProgressNotifier.progress(context, title, text, done, total, SoftwareTabRequest.forSession(session)) }
     }
 
     override fun showCheckResult(title: String, text: String, autoHideSeconds: Int, session: String) {
         CheckForegroundService.stop(context, session)
-        runCatching { CheckProgressNotifier.result(context, title, text, autoHideSeconds) }
+        runCatching { CheckProgressNotifier.result(context, title, text, autoHideSeconds, SoftwareTabRequest.forSession(session)) }
     }
 
     override fun clearCheckProgress(session: String) {

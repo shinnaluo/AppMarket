@@ -516,6 +516,7 @@
     <string name="github_check_repos_line">Done {done}/{total} repos</string>
     <string name="github_check_assets_line">Parsed %1$s/%2$s packages</string>
     <string name="github_check_kept_previous">Check failed, keeping the previous result</string>
+    <string name="github_check_kept_previous_reason">Check failed: %1$s — keeping the previous result</string>
     <string name="github_check_done_title">GitHub check finished</string>
     <string name="github_check_done_some">All %1$s · %2$s updatable</string>
     <string name="github_check_done_none">All %1$s are up to date</string>
@@ -540,7 +541,7 @@
     <string name="pref_language_summary">Takes effect right away, this app only</string>
     <string name="pref_language_system">Follow system</string>
     <string name="pref_notify_progress_title">Check progress notification</string>
-    <string name="pref_notify_progress_summary">A pinned notification while scanning; turning it off still runs the scan</string>
+    <string name="pref_notify_progress_summary">Pinned progress while scanning; if off, the OS-required foreground notice still stays</string>
     <string name="pref_notify_result_title">Check result notification</string>
     <string name="pref_notify_result_summary">Shows how many updates were found when the scan ends</string>
 

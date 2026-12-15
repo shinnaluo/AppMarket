@@ -516,6 +516,7 @@
     <string name="github_check_repos_line">已完成 {done}/{total} 个仓库</string>
     <string name="github_check_assets_line">已解析 %1$s/%2$s 个安装包</string>
     <string name="github_check_kept_previous">检测失败，已保留上次结果</string>
+    <string name="github_check_kept_previous_reason">检测失败：%1$s，已保留上次结果</string>
     <string name="github_check_done_title">GitHub 检测完成</string>
     <string name="github_check_done_some">全部 %1$s · %2$s 个可更新</string>
     <string name="github_check_done_none">全部 %1$s 都已最新</string>
@@ -540,7 +541,7 @@
     <string name="pref_language_summary">切换后立即生效，只影响本应用</string>
     <string name="pref_language_system">跟随系统</string>
     <string name="pref_notify_progress_title">检测进度通知</string>
-    <string name="pref_notify_progress_summary">检测时显示常驻进度；关掉只是不通知，检测照常进行</string>
+    <string name="pref_notify_progress_summary">检测时显示常驻进度；关掉后不再发进度，但系统要求的前台服务提示仍会保留一条</string>
     <string name="pref_notify_result_title">检测结果通知</string>
     <string name="pref_notify_result_summary">检测结束时提示发现几个可更新</string>
 

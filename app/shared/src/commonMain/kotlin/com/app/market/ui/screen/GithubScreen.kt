@@ -123,6 +123,7 @@ import com.app.market.ui.component.AppShapes
 import com.app.market.resources.Res
 import com.app.market.resources.update_all
 import org.jetbrains.compose.resources.stringResource
+import com.app.market.ui.navigation.SoftwareTabRequest
 
 /**
  * 「软件」页，页内三级切换：应用更新（本地已装应用）/ GitHub 软件更新 / Fork 跟进。
@@ -137,6 +138,14 @@ fun SoftwareTab(
     onOpenDetail: (MarketAppInfo) -> Unit,
 ) {
     var tab by remember { mutableIntStateOf(0) }
+    // 从「检测完成」通知点进来时直接落到对应子页，不再让人自己切一次
+    val requestedTab by SoftwareTabRequest.requested.collectAsStateWithLifecycle()
+    LaunchedEffect(requestedTab) {
+        requestedTab?.let {
+            tab = it
+            SoftwareTabRequest.consume()
+        }
+    }
     val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
     val githubState by githubViewModel.uiState.collectAsStateWithLifecycle()
     val forkState by forkViewModel.uiState.collectAsStateWithLifecycle()
