@@ -371,7 +371,7 @@
     <string name="fork_err_network_line">Network unreachable: %1$s</string>
     <string name="check_err_dns">Cannot resolve %1$s (DNS lookup failed — check network or proxy, then retry)</string>
     <string name="check_err_connect">Cannot reach %1$s (connection refused — check proxy, then retry)</string>
-    <string name="check_err_timeout">Request timed out (no response in 20 seconds — tap Retry)</string>
+    <string name="check_err_timeout">Request timed out (GitHub did not respond in time — tap Retry)</string>
     <string name="fork_err_line">%1$s: %2$s</string>
     <string name="dl_update_short">Update</string>
     <string name="dl_install_full">Download &amp; install</string>

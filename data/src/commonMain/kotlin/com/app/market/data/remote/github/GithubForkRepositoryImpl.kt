@@ -59,6 +59,18 @@ private const val DETAIL_CONCURRENCY = 6
 /** 比快进/复查时的并发上限；DETAIL_CONCURRENCY 用于读分支头。 */
 private const val FORK_CONCURRENCY = 6
 
+/**
+ * 单个 fork 判定的等待上限。
+ *
+ * compare 是 GitHub 的「现算」接口，大仓库光服务端算 diff 就要十几秒；
+ * 旧值 20 秒恰好卡在边缘，网络稍慢就整批飘红。快路径（见 [compareOrIdentical]）
+ * 已经让多数仓库不再走 compare，真正落到这里的是「确实有差异」的那些，给足 30 秒。
+ */
+private const val FORK_COMPARE_TIMEOUT_MS = 30_000L
+
+/** 补跑那轮的等待上限：比首轮短，避免用户盯着屏幕等两遍。 */
+private const val FORK_RETRY_TIMEOUT_MS = 20_000L
+
 internal class GithubForkRepositoryImpl(
     private val client: HttpClient,
     private val preferences: PreferencesDataSource,
@@ -131,7 +143,7 @@ internal class GithubForkRepositoryImpl(
             heads.map { head ->
                 async(Dispatchers.Default) {
                     val result = semaphore.withPermit {
-                        withTimeoutOrNull(20_000) { compare(head) } ?: GithubFork(
+                        withTimeoutOrNull(FORK_COMPARE_TIMEOUT_MS) { compareOrIdentical(head) } ?: GithubFork(
                             owner = head.owner,
                             repo = head.name,
                             parentOwner = head.parentOwner,
@@ -153,23 +165,30 @@ internal class GithubForkRepositoryImpl(
      * 网络类失败（DNS 抖动、切网瞬间、单条超时）再补跑一轮。
      *
      * 只要还有别的仓库成功了，说明网是通的，失败的那几条八成是撞上了解析/连接的瞬时问题；
-     * 全部失败就不补跑了——那是真没网，再等一轮只会让用户多盯几十秒。
+     * 全都失败时只补跑「超时」这一类：DNS/连接失败说明是真没网，再等一轮只是让用户多盯几十秒，
+     * 而集体超时往往是 GitHub 那一刻整体变慢，隔十几秒再问一次通常就好了。
      */
     private suspend fun retryNetworkFailures(
         heads: List<ForkHead>,
         first: List<GithubFork>,
     ): List<GithubFork> {
         val stale = first.withIndex().filter { it.value.looksLikeNetworkFailure() }
-        if (stale.isEmpty() || stale.size == first.size) return first
+        if (stale.isEmpty()) return first
+        val retryable = if (stale.size == first.size) {
+            stale.filter { it.value.looksLikeTimeout() }
+        } else {
+            stale
+        }
+        if (retryable.isEmpty()) return first
         delay(1_200)
         val fixed = first.toMutableList()
         coroutineScope {
             val semaphore = Semaphore(FORK_CONCURRENCY)
-            stale.map { (index, _) ->
+            retryable.map { (index, _) ->
                 async(Dispatchers.Default) {
                     val head = heads.getOrNull(index) ?: return@async
                     val again = semaphore.withPermit {
-                        withTimeoutOrNull(15_000) { compare(head) }
+                        withTimeoutOrNull(FORK_RETRY_TIMEOUT_MS) { compareOrIdentical(head) }
                     } ?: return@async
                     if (again.error == null) fixed[index] = again
                 }
@@ -295,6 +314,42 @@ internal class GithubForkRepositoryImpl(
         )
     }
 
+    /**
+     * 判定一个 fork 与上游的关系：先试探「是否完全一致」，再决定要不要算 diff。
+     *
+     * compare 是 GitHub 的现算接口，大仓库常常十几秒起步；而实测里「已一致」的 fork
+     * 占大多数——它们的两个分支指针根本就是同一个 sha。这种情形完全不需要让服务端
+     * 去遍历历史，各取一次 /git/ref 比一下 sha 就够了，一次往返几百毫秒。
+     *
+     * 只有 sha 确实不同（或者取不到）才落到 [compare]，此时 behind/ahead 才是必要的。
+     */
+    private suspend fun compareOrIdentical(head: ForkHead): GithubFork {
+        val upstreamSha = branchHeadSha(head.parentOwner, head.parentName, head.parentBranch)
+        val forkSha = branchHeadSha(head.owner, head.name, head.branch)
+        if (upstreamSha != null && upstreamSha == forkSha) {
+            return GithubFork(
+                owner = head.owner,
+                repo = head.name,
+                parentOwner = head.parentOwner,
+                parentRepo = head.parentName,
+                branch = head.branch,
+                parentBranch = head.parentBranch,
+                behindBy = 0,
+                aheadBy = 0,
+                status = "identical",
+                kind = head.kind,
+            )
+        }
+        return compare(head)
+    }
+
+    /** 分支头 sha；分支/仓库取不到时返回 null，让 [compare] 去报具体原因。 */
+    private suspend fun branchHeadSha(owner: String, repo: String, branch: String): String? =
+        runCatching {
+            val body = getJson("https://api.github.com/repos/$owner/$repo/git/ref/heads/$branch")
+            (body["object"] as? JsonObject)?.optString("sha")?.takeIf { it.isNotBlank() }
+        }.getOrNull()
+
     private suspend fun compare(head: ForkHead): GithubFork = runCatching {
         val url = "https://api.github.com/repos/${head.owner}/${head.name}/compare/" +
             "${head.parentOwner}:${head.parentBranch}...${head.owner}:${head.branch}"
@@ -360,6 +415,10 @@ internal class GithubForkRepositoryImpl(
     /** 这批里有没有因为「根本没网」而失败的：有的话值得再跑一轮。 */
     private fun GithubFork.looksLikeNetworkFailure(): Boolean =
         error?.let { CheckFailure.isNetwork(it) } == true
+
+    /** 纯粹的「等太久」：全批失败时只有这一类值得再问一次。 */
+    private fun GithubFork.looksLikeTimeout(): Boolean =
+        error?.let { CheckFailure.kindOf(it) == CheckFailure.TIMEOUT } == true
 
     /**
      * 快进：和 G-Update 一样，把 fork 的分支指针直接挪到上游最新提交，
