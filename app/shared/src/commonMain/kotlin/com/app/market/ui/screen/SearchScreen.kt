@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -259,23 +260,20 @@ fun SearchTab(
                                 Row(
                                     modifier = Modifier
                                         .align(Alignment.CenterEnd)
-                                        .padding(end = 6.dp)
-                                        .background(MiuixTheme.colorScheme.surface, AppShapes.Pill)
                                         .clip(AppShapes.Pill)
                                         .clickable(interactionSource = null, indication = null) { sourceMenuOpen = true }
-                                        .padding(start = 10.dp, end = 5.dp, top = 4.dp, bottom = 4.dp),
+                                        .padding(start = 8.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
                                         text = if (githubMode) "GitHub" else appSourceLabel(currentSource),
                                         style = MiuixTheme.textStyles.footnote1,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MiuixTheme.colorScheme.primary,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     )
                                     Icon(
                                         imageVector = MiuixIcons.ExpandMore,
                                         contentDescription = null,
-                                        tint = MiuixTheme.colorScheme.primary,
+                                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         modifier = Modifier.padding(start = 2.dp).size(14.dp),
                                     )
                                 }
@@ -485,12 +483,21 @@ private fun SearchResultsList(
                                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
                             )
                         } else {
-                            state.history.take(20).forEach { item ->
+                            state.history.take(20).forEachIndexed { index, item ->
+                                if (index > 0) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 16.dp)
+                                            .height(1.dp)
+                                            .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.15f)),
+                                    )
+                                }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable(interactionSource = null, indication = null) { onSearchHistory(item) }
-                                        .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                                        .padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(

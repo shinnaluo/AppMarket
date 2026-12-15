@@ -32,7 +32,7 @@ internal object MiIslandExtras {
         actions: List<Action> = emptyList(),
     ): Bundle = when (mode) {
         FocusMode.OS3 -> FocusNotification.buildV3 {
-            val logo = createPicture("key_logo", Icon.createWithResource(context, R.drawable.ic_launcher))
+            val logo = createPicture("key_logo", Icon.createWithResource(context, R.mipmap.ic_launcher))
             val avatar = appIcon?.let { createPicture("key_avatar", Icon.createWithBitmap(it)) } ?: logo
 
             islandFirstFloat = float
@@ -100,7 +100,7 @@ internal object MiIslandExtras {
                     actions.take(2).forEach { item ->
                         addActionInfo {
                             val nativeAction = Notification.Action.Builder(
-                                Icon.createWithResource(context, R.drawable.ic_launcher),
+                                Icon.createWithResource(context, R.mipmap.ic_launcher),
                                 item.title,
                                 item.pendingIntent,
                             ).build()
@@ -113,7 +113,7 @@ internal object MiIslandExtras {
         }
 
         FocusMode.OS2 -> FocusNotification.buildV2 {
-            val logo = createPicture("key_logo", Icon.createWithResource(context, R.drawable.ic_launcher))
+            val logo = createPicture("key_logo", Icon.createWithResource(context, R.mipmap.ic_launcher))
             val avatar = appIcon?.let { createPicture("key_avatar", Icon.createWithBitmap(it)) } ?: logo
 
             enableFloat = float

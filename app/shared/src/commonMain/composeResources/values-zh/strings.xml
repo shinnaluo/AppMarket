@@ -46,6 +46,7 @@
     <string name="show_system_apps">显示系统应用</string>
     <string name="show_system_apps_summary">在可更新列表中包含系统应用</string>
     <string name="no_updates">所有应用均为最新</string>
+    <string name="no_updates_hint">点右上角「检查更新」再查一次</string>
     <string name="update_check_failed">检查更新失败</string>
     <string name="go_to_settings">去授权</string>
     <string name="app_list_permission_required">需要授予应用列表权限才能检查更新</string>

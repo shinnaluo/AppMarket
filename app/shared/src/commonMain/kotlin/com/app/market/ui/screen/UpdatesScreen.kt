@@ -75,6 +75,7 @@ import com.app.market.resources.ignore_permanent
 import com.app.market.resources.nav_updates
 import com.app.market.resources.no_change_log
 import com.app.market.resources.no_updates
+import com.app.market.resources.no_updates_hint
 import com.app.market.resources.sort_default
 import com.app.market.resources.sort_name
 import com.app.market.resources.sort_size
@@ -90,6 +91,7 @@ import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.AppIcon
 import com.app.market.ui.component.CardSegmentContainer
 import com.app.market.ui.component.EmptyHint
+import com.app.market.ui.component.EmptyStateCard
 import com.app.market.ui.component.LoadingBox
 import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
@@ -192,10 +194,10 @@ fun UpdatesTab(
                     )
                 }
 
-                UpdatesContent.Empty -> EmptyHint(
-                    text = stringResource(Res.string.no_updates),
+                UpdatesContent.Empty -> EmptyStateCard(
+                    title = stringResource(Res.string.no_updates),
+                    subtitle = stringResource(Res.string.no_updates_hint),
                     modifier = Modifier.padding(listPadding),
-                    verticalPadding = 32,
                 )
 
                 UpdatesContent.Cards -> UpdatesCardList(

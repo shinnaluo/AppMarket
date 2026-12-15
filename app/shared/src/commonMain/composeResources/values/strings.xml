@@ -46,6 +46,7 @@
     <string name="show_system_apps">Show system app</string>
     <string name="show_system_apps_summary">Include system app updates in the list</string>
     <string name="no_updates">All apps are up to date</string>
+    <string name="no_updates_hint">Tap "Check for updates" in the top right to scan again</string>
     <string name="update_check_failed">Update check failed</string>
     <string name="go_to_settings">Grant permission</string>
     <string name="app_list_permission_required">App list access is required to check for updates</string>
