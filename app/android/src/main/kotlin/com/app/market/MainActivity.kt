@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import com.app.market.ui.navigation.SoftwareTabRequest
+import com.app.market.viewmodel.AppTextLocale
 
 class MainActivity : ComponentActivity(), KoinComponent {
 
@@ -87,6 +88,8 @@ class MainActivity : ComponentActivity(), KoinComponent {
             }
             // 语言偏好变了就重建界面（attachBaseContext 会重跑，套上新的 Locale）
             LaunchedEffect(appLanguage, preferencesReady) {
+                // 数据层的中文业务提示在英文界面下要换成兜底文案：先把当前语言告诉文案层
+                AppTextLocale.setEnglish(isEnglishUi())
                 if (preferencesReady && AppLocaleState.update(applicationContext, appLanguage)) {
                     recreate()
                 }
@@ -120,6 +123,21 @@ class MainActivity : ComponentActivity(), KoinComponent {
         setIntent(intent)
         consumeExternalIntent(intent)
     }
+
+    /**
+     * 当前生效的界面语言是不是英文。
+     *
+     * 用资源配置而不是偏好值：语言选「跟随系统」时偏好是空串，但实际可能正跑在英文系统上。
+     */
+    private fun isEnglishUi(): Boolean = runCatching {
+        val tags = resources.configuration.locales
+        val language = if (tags.isEmpty) "" else tags[0].language
+        val picked = AppLocaleState.tag(this)
+        when {
+            picked.isNotBlank() -> picked.startsWith("en", ignoreCase = true)
+            else -> language.startsWith("en", ignoreCase = true)
+        }
+    }.getOrDefault(false)
 
     private fun consumeExternalIntent(intent: Intent?) {
         // 检测通知点进来时指定要停在「软件」页的哪一级

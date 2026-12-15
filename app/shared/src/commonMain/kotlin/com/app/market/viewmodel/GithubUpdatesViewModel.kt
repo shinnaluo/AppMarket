@@ -482,7 +482,7 @@ class GithubUpdatesViewModel(
      */
     fun downloadAll() {
         val targets = _uiState.value.items.filter {
-            it.hasUpdate && it.assets.any { asset -> asset.name.endsWith(".apk", ignoreCase = true) }
+            it.hasUpdate && it.installableAsset() != null
         }
         if (targets.isEmpty()) return
         if (repo.wifiOnly.value && uiPlatform.isMeteredNetwork) {
@@ -493,7 +493,7 @@ class GithubUpdatesViewModel(
         }
         var queued = 0
         targets.forEach { item ->
-            val asset = item.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) } ?: return@forEach
+            val asset = item.installableAsset() ?: return@forEach
             enqueue(item, asset)
             queued++
         }
@@ -502,9 +502,21 @@ class GithubUpdatesViewModel(
         }
     }
 
-    /** 指定资产下载；[asset] 为空时取第一个 apk。 */
+    /**
+     * 这个 Release 能拿去装的资产：优先 .apk；
+     * 只有 zip 时退一步取 zip——安装链路会先解包再校验，解不出 apk 才报原来的失败。
+     */
+    private fun GithubUpdate.installableAsset(): com.app.market.domain.model.github.GithubAsset? {
+        val apk = assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+        if (apk != null) return apk
+        return assets.firstOrNull { it.name.endsWith(".zip", ignoreCase = true) }
+    }
+
+    /** 指定资产下载；[asset] 为空时取第一个可安装资产。 */
     fun downloadAsset(item: GithubUpdate, asset: com.app.market.domain.model.github.GithubAsset?) {
-        val picked = asset ?: item.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+        // 不少仓库只发 zip（里面才是 apk），这里把 zip 也当候选：
+        // 安装链路会先解包再校验，解不出 apk 的话仍会走原来的失败提示。
+        val picked = asset ?: item.installableAsset()
         if (picked == null) {
             viewModelScope.launch {
                 _uiState.update { it.copy(message = getString(Res.string.github_release_no_apk)) }

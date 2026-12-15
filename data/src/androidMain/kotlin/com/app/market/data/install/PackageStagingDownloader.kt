@@ -45,10 +45,36 @@ internal class PackageStagingDownloader(
             }
             target
         }
+        // 有些 Release 只发 zip（里面才是 apk）：这里就地解开，
+        // 后面的校验 / 安装会话 / 保存副本都直接拿到真 APK，用户不用自己解压再装
+        val resolved = staged.map { file ->
+            file?.let(::unwrapZipIfNeeded)
+        }
         // 暂存完整后立刻做安装前校验：包名 / 签名 / minSdk 任一不对就在这里失败，
         // 既不会落到公共下载目录，也不会进入安装会话
-        preflight.verify(request, staged)
-        return staged
+        preflight.verify(request, resolved)
+        return resolved
+    }
+
+    /**
+     * 暂存文件是 zip 且里面有 apk 时，解出来顶替它；解不出就保留原文件，
+     * 让安装前校验给出「不是有效的安装包」的失败，而不是悄悄吞掉。
+     */
+    private fun unwrapZipIfNeeded(file: File): File {
+        if (!file.isFile || !ZipApkExtractor.looksLikeZip(file)) return file
+        val name = file.name
+        val apkName = when {
+            name.endsWith(".zip", ignoreCase = true) -> name.dropLast(4) + ".apk"
+            else -> "$name.apk"
+        }
+        if (!apkName.endsWith(".apk", ignoreCase = true)) return file
+        val target = File(file.parentFile, apkName)
+        if (!ZipApkExtractor.extractFirstApk(file, target)) {
+            target.delete()
+            return file
+        }
+        file.delete()
+        return target
     }
 
     fun clear(taskId: String) = staging.clear(taskId)
