@@ -111,27 +111,34 @@ internal class GithubForkRepositoryImpl(
 
     override suspend fun forks(onProgress: (done: Int, total: Int) -> Unit): Result<List<GithubFork>> = runCatching {
         if (_token.value.isBlank()) error("需要先填写 GitHub 令牌（至少 repo 权限）")
-        // 列表接口不返回 parent，只能按名字再取一次仓库详情拿到上游。
         val repos = mutableListOf<JsonObject>()
         var page = 1
         while (page <= MAX_LIST_PAGES) {
-            val batch = getJsonArray(
+            val pageItems = getJsonArray(
                 "https://api.github.com/user/repos" +
                     "?per_page=100&page=$page&affiliation=owner&sort=updated",
-            )
-                .mapNotNull { it as? JsonObject }
-                .filter { it.optBoolean("fork") }
-            repos += batch
-            // 不满一页说明到底了；满页但过滤后为空（比如整页都是非 fork）也别停早了
-            if (batch.size < PAGE_SIZE) break
+            ).mapNotNull { it as? JsonObject }
+            repos += pageItems.filter { it.optBoolean("fork") }
+            // 翻页要看「这一页拿到几个仓库」，不是「筛出几个 fork」：
+            // 一页 100 个里只有 3 个 fork 时，按 fork 数判断会误以为已经到底，
+            // 后面几页的 fork 全部漏掉——仓库总数过百的人就是这么少了一半列表。
+            if (pageItems.size < PAGE_SIZE) break
             page++
         }
-        // 详情请求按 6 路并发：串行 20 个仓库光这一步就要十几秒
+        // 列表项自带 parent 的先用它，省一次往返；缺了才补请求详情。
+        // 以前无脑每个仓库都查一次详情：20 个 fork 就是 20 次额外请求，
+        // 网络差的时候（每次握手好几秒）光这一步就能把首屏拖到一分钟。
         val heads = coroutineScope {
             val gate = Semaphore(DETAIL_CONCURRENCY)
             repos.map { repo ->
                 async(Dispatchers.Default) {
-                    gate.withPermit { runCatching { forkHeadOf(repo) }.getOrNull() }
+                    // 只认「parent 带 default_branch」的列表项：少了这个字段就猜不准上游分支，
+                    // 猜成 main 会让 master 分支的仓库误报「上游或分支不存在」
+                    val upstreamBranch = (repo["parent"] as? JsonObject)
+                        ?.optString("default_branch").orEmpty()
+                    val direct = if (upstreamBranch.isNotBlank()) repo.toForkHead() else null
+                    direct
+                        ?: gate.withPermit { runCatching { forkHeadOf(repo) }.getOrNull() }
                 }
             }.awaitAll().filterNotNull()
         }
