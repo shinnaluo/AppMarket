@@ -513,6 +513,7 @@ private fun SearchSourceOrderPreference(
 private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUpdatesViewModel) {
     val checking by viewModel.selfChecking.collectAsStateWithLifecycle()
     val update by viewModel.selfUpdate.collectAsStateWithLifecycle()
+    val selfError by viewModel.selfError.collectAsStateWithLifecycle()
     val downloadStates by viewModel.downloadStates.collectAsStateWithLifecycle()
     val downloadState = update?.let { downloadStates[it.app.packageName] }
     Column(
@@ -528,6 +529,15 @@ private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUp
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
+        selfError?.let { reason ->
+            // 检查失败以前被 runCatching().getOrNull() 静默吞掉：第一次失败界面毫无反应，
+            // 第二次失败还会留着上一轮「已是最新」的结论，等于给错答案。
+            Text(
+                text = stringResource(Res.string.check_failed, reason),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.error,
+            )
+        }
         update?.let { item ->
             // tag 是非空 String，以前写成 `item.tag != null` 恒真，
             // 结果「还没有正式版」那条文案永远走不到，空仓库会被显示成「已是最新 」

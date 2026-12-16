@@ -97,6 +97,7 @@ fun AppAsyncImage(
     showLoadingIndicator: Boolean = false,
     loadingIndicatorAlignment: Alignment = Alignment.Center,
     loadingIndicatorColor: Color = Color.Gray,
+    onError: (() -> Unit)? = null,
 ) {
     val platformContext = LocalPlatformContext.current
     val model = remember(url, platformContext, onDominantColor != null, placeholderMemoryCacheUrl) {
@@ -135,7 +136,10 @@ fun AppAsyncImage(
                 currentOnLoaded?.invoke(state.result.image)
                 loading = false
             },
-            onError = { loading = false },
+            onError = {
+                loading = false
+                onError?.invoke()
+            },
         )
     }
     if (showLoadingIndicator) {
@@ -155,14 +159,36 @@ fun AppIcon(
     size: Dp,
     modifier: Modifier = Modifier,
 ) {
-    AppAsyncImage(
-        url = url,
-        contentDescription = contentDescription,
-        modifier = modifier
-            .size(size)
-            .squircleBorder(0.2.dp, Color.Gray, size * 0.25f)
-            .squircleClip(size * 0.25f),
-    )
+    // GitHub 的 raw 图标偶尔取不到（限流、直链失效），以前就剩一个空圆角方块，
+    // 列表看着像渲染坏了。这里兜底显示名称首字，至少能认出是哪一项。
+    var failed by remember(url) { mutableStateOf(url.isBlank()) }
+    val iconModifier = modifier
+        .size(size)
+        .squircleBorder(0.2.dp, Color.Gray, size * 0.25f)
+        .squircleClip(size * 0.25f)
+    val initial = contentDescription?.trim()?.firstOrNull()?.toString()
+    if (failed && initial != null) {
+        Box(
+            modifier = iconModifier.background(MiuixTheme.colorScheme.surfaceContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            val density = LocalDensity.current
+            Text(
+                text = initial,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontWeight = FontWeight.Bold,
+                fontSize = with(density) { (size * 0.42f).toSp() },
+                maxLines = 1,
+            )
+        }
+    } else {
+        AppAsyncImage(
+            url = url,
+            contentDescription = contentDescription,
+            modifier = iconModifier,
+            onError = { failed = true },
+        )
+    }
 }
 
 @Composable

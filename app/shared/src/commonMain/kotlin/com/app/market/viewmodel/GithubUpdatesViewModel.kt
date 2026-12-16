@@ -34,6 +34,7 @@ import kotlinx.coroutines.sync.withPermit
 import org.jetbrains.compose.resources.getString
 import com.app.market.resources.check_done_short
 import com.app.market.resources.Res
+import com.app.market.resources.check_updates_failed
 import com.app.market.resources.github_check_assets_line
 import com.app.market.resources.github_check_done_none
 import com.app.market.resources.github_check_done_some
@@ -110,6 +111,8 @@ class GithubUpdatesViewModel(
     val appVersionName: String = uiPlatform.appVersionName
 
     private val _selfUpdate = MutableStateFlow<GithubUpdate?>(null)
+    /** 自更新检查失败的原因。以前失败被 getOrNull 吞掉，界面只会「转一下就没反应」。 */
+    private val _selfError = MutableStateFlow<String?>(null)
     val githubSearchEnabled: StateFlow<Boolean> = repo.githubSearchEnabled
 
     fun setGithubSearchEnabled(value: Boolean) {
@@ -117,6 +120,7 @@ class GithubUpdatesViewModel(
     }
 
     val selfUpdate: StateFlow<GithubUpdate?> = _selfUpdate.asStateFlow()
+    val selfError: StateFlow<String?> = _selfError.asStateFlow()
 
     private val _selfChecking = MutableStateFlow(false)
     val selfChecking: StateFlow<Boolean> = _selfChecking.asStateFlow()
@@ -136,8 +140,18 @@ class GithubUpdatesViewModel(
             val installedVersion = runCatching {
                 installed.installed().firstOrNull { it.packageName == packageName }?.versionName
             }.getOrNull().orEmpty()
-            val item = runCatching { repo.checkOne(app) }.getOrNull()
-            _selfUpdate.value = item?.copy(installedVersion = installedVersion)
+            _selfError.value = null
+            runCatching { repo.checkOne(app) }
+                .onSuccess { item ->
+                    _selfUpdate.value = item.copy(installedVersion = installedVersion)
+                }
+                .onFailure { error ->
+                    // 失败就如实说，别把上一次的结果留在界面上当成本次结论
+                    _selfUpdate.value = null
+                    _selfError.value = error.friendlyErrorMessage(
+                        getString(Res.string.check_updates_failed)
+                    )
+                }
             _selfChecking.value = false
         }
     }
