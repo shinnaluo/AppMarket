@@ -81,6 +81,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlin.time.ExperimentalTime
 import androidx.compose.ui.Alignment
@@ -293,10 +294,12 @@ private fun GithubUpdatesPane(
     val lastCheckedAt by viewModel.lastCheckedAt.collectAsStateWithLifecycle()
     // 令牌没填就地显示输入框：不用跳设置页，也不至于被匿名配额卡成「检查失败」
     val savedToken by tokenViewModel.token.collectAsStateWithLifecycle()
-    var showAdd by remember { mutableStateOf(false) }
-    var repoInput by remember { mutableStateOf("") }
-    var packageInput by remember { mutableStateOf("") }
-    var labelInput by remember { mutableStateOf("") }
+    // 表单内容跟「是否展开」都要跨配置变更（旋转/分屏/字号）保留：之前用 remember，
+    // 输入到一半转一下屏就白打了
+    var showAdd by rememberSaveable { mutableStateOf(false) }
+    var repoInput by rememberSaveable { mutableStateOf("") }
+    var packageInput by rememberSaveable { mutableStateOf("") }
+    var labelInput by rememberSaveable { mutableStateOf("") }
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val keyword by viewModel.keyword.collectAsStateWithLifecycle()
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -436,12 +439,17 @@ private fun GithubUpdatesPane(
                     onRepoChange = { repoInput = it },
                     onPackageChange = { packageInput = it },
                     onLabelChange = { labelInput = it },
+                    // 只有真的加进去了才收起并清空；格式不对/重复/包名读不到时留在原地，
+                    // 用户改一个字就能重试，不用整段重打
                     onSave = {
-                        viewModel.add(repoInput, packageInput, labelInput)
-                        repoInput = ""
-                        packageInput = ""
-                        labelInput = ""
-                        showAdd = false
+                        viewModel.add(repoInput, packageInput, labelInput) { ok ->
+                            if (ok) {
+                                repoInput = ""
+                                packageInput = ""
+                                labelInput = ""
+                                showAdd = false
+                            }
+                        }
                     },
                 )
             }

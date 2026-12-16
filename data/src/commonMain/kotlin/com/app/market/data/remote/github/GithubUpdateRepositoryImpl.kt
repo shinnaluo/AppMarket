@@ -753,7 +753,7 @@ internal class GithubUpdateRepositoryImpl(
             403, 429 -> return@coroutineScope GithubUpdate(app, error = CheckFailure.format(CheckFailure.RATE_LIMIT, ""))
         }
         if (response.status.value !in 200..299) {
-            return@coroutineScope GithubUpdate(app, error = "HTTP ${response.status.value}")
+            return@coroutineScope GithubUpdate(app, error = describeHttpError(response.status.value))
         }
         val picked = json.parseToJsonElement(response.bodyAsText()).jsonObject
         if (picked.optBoolean("draft")) return@coroutineScope null
@@ -784,7 +784,7 @@ internal class GithubUpdateRepositoryImpl(
             403, 429 -> return@coroutineScope GithubUpdate(app, error = CheckFailure.format(CheckFailure.RATE_LIMIT, ""))
         }
         if (response.status.value !in 200..299) {
-            return@coroutineScope GithubUpdate(app, error = "HTTP ${response.status.value}")
+            return@coroutineScope GithubUpdate(app, error = describeHttpError(response.status.value))
         }
         val usable = json.parseToJsonElement(response.bodyAsText()).jsonArray
             .mapNotNull { it as? JsonObject }

@@ -432,20 +432,29 @@ class GithubUpdatesViewModel(
      * [raw] 支持 "owner/repo" 或整条仓库链接；包名留空时自动从最新 Release 里读。
      * 粘进来的如果是用户主页或星标列表，会指到「从星标导入」，而不是丢一句格式错误。
      */
-    fun add(raw: String, packageName: String, label: String) {
+    /**
+     * 添加跟踪仓库。
+     *
+     * [onResult] 只在有明确结论时回调：成功 true，格式不支持/重复/包名读不到 false。
+     * 界面据此决定要不要收起表单——原来不管成败都收，用户得把地址重新敲一遍。
+     */
+    fun add(raw: String, packageName: String, label: String, onResult: (Boolean) -> Unit = {}) {
         val link = RepoLink.parse(raw)
         viewModelScope.launch {
             when (link.kind) {
                 RepoLinkKind.NONE -> {
                     _uiState.update { it.copy(message = getString(Res.string.github_repo_format_hint)) }
+                    onResult(false)
                     return@launch
                 }
                 RepoLinkKind.USER -> {
                     _uiState.update { it.copy(message = getString(Res.string.github_link_is_user)) }
+                    onResult(false)
                     return@launch
                 }
                 RepoLinkKind.LIST -> {
                     _uiState.update { it.copy(message = getString(Res.string.github_link_is_list)) }
+                    onResult(false)
                     return@launch
                 }
                 RepoLinkKind.REPO -> Unit
@@ -456,12 +465,14 @@ class GithubUpdatesViewModel(
             }
             if (pkg.isBlank()) {
                 _uiState.update { it.copy(message = getString(Res.string.github_pkg_unreadable)) }
+                onResult(false)
                 return@launch
             }
             val ok = repo.add(link.owner, link.repo, pkg, label.trim())
             _uiState.update {
                 it.copy(message = if (ok) null else getString(Res.string.github_repo_already_tracked))
             }
+            onResult(ok)
             if (ok) check()
         }
     }
