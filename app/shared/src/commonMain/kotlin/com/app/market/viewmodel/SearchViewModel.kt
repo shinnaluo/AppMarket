@@ -45,6 +45,8 @@ data class SearchUiState(
     val activeKeyword: String = "",
     val paging: SourcePaging = SourcePaging(),
     val loadingMore: Boolean = false,
+    /** 上一次翻页是不是失败了：界面上要把「加载更多」换成「加载失败，点击重试」。 */
+    val loadMoreFailed: Boolean = false,
     /** Bumps on every completed search; used to invalidate an in-flight page load and reset scroll. */
     val searchEpoch: Int = 0,
     /** 当前生效的搜索来源；搜索永远只有一个来源。 */
@@ -246,7 +248,7 @@ class SearchViewModel(
         val baseKeyword = snapshot.activeKeyword
         val baseEpoch = snapshot.searchEpoch
         val source = snapshot.source
-        _uiState.update { it.copy(loadingMore = true) }
+        _uiState.update { it.copy(loadingMore = true, loadMoreFailed = false) }
         viewModelScope.launch {
             fun superseded() = _uiState.value.let { it.activeKeyword != baseKeyword || it.searchEpoch != baseEpoch }
             var paging = snapshot.paging
@@ -279,7 +281,8 @@ class SearchViewModel(
             _uiState.update { state ->
                 when {
                     state.activeKeyword != baseKeyword || state.searchEpoch != baseEpoch -> state
-                    addedAny || failed -> state.copy(loadingMore = false)
+                    addedAny -> state.copy(loadingMore = false, loadMoreFailed = false)
+                    failed -> state.copy(loadingMore = false, loadMoreFailed = true)
                     else -> state.copy(loadingMore = false, paging = state.paging.copy(hasMore = false))
                 }
             }

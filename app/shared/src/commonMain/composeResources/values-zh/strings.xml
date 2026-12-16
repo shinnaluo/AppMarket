@@ -531,6 +531,7 @@
     <string name="github_check_kept_previous_reason">检测失败：%1$s，已保留上次结果</string>
     <string name="github_check_done_title">GitHub 检测完成</string>
     <string name="check_done_short">完成</string>
+    <string name="load_more_failed_retry">加载失败，点击重试</string>
     <string name="github_check_done_some">全部 %1$s · %2$s 个可更新</string>
     <string name="github_check_done_none">全部 %1$s 都已最新</string>
     <string name="github_check_failed">检测失败：%1$s</string>

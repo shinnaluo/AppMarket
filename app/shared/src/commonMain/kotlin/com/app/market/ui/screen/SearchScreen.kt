@@ -1,5 +1,6 @@
 package com.app.market.ui.screen
 
+import com.app.market.resources.load_more_failed_retry
 import com.app.market.resources.add_tracking
 import com.app.market.resources.archived
 import com.app.market.resources.check_apk
@@ -76,6 +77,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -565,8 +567,35 @@ private fun SearchResultsList(
             )
         }
 
-        if (state.loadingMore) {
-            item(key = "loadmore") { LoadingBox() }
+        // 应用搜索结果：底部给一个「加载更多 / 重试」入口。
+        // 无限滚动只在「重新进入底部」时触发一次，滚到底后失败或没触发就再也不会重来，
+        // 页面上又没有任何可点的东西——历史版本页早就同时给了错误文案和重试按钮。
+        if (state.hasMore && !state.loading && state.results.isNotEmpty()) {
+            item(key = "loadmore") {
+                if (state.loadingMore) {
+                    LoadingBox()
+                } else {
+                    Text(
+                        text = if (state.loadMoreFailed) {
+                            stringResource(Res.string.load_more_failed_retry)
+                        } else {
+                            stringResource(Res.string.load_more)
+                        },
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.Bold,
+                        color = if (state.loadMoreFailed) {
+                            MiuixTheme.colorScheme.error
+                        } else {
+                            MiuixTheme.colorScheme.primary
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.loadMore() }
+                            .padding(vertical = 12.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
         }
     }
 }
