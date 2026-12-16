@@ -126,6 +126,12 @@ import com.app.market.resources.update_all
 import org.jetbrains.compose.resources.stringResource
 import com.app.market.ui.navigation.SoftwareTabRequest
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.app.market.resources.github_token_clear_confirm
+import com.app.market.ui.component.AppTextButton
+import top.yukonga.miuix.kmp.window.WindowDialog
+import com.app.market.resources.cancel
+import com.app.market.resources.confirm
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 
 /**
  * 「软件」页，页内三级切换：应用更新（本地已装应用）/ GitHub 软件更新 / Fork 跟进。
@@ -865,6 +871,8 @@ fun GithubTokenPreference(viewModel: GithubForkViewModel) {
     val draft by viewModel.tokenDraft.collectAsStateWithLifecycle()
     val message by viewModel.tokenMessage.collectAsStateWithLifecycle()
     val forkState by viewModel.uiState.collectAsStateWithLifecycle()
+    // 清掉就要回 GitHub 重新生成/再粘一遍，属于不可撤销动作，先问一句
+    var confirmingClearToken by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -892,7 +900,7 @@ fun GithubTokenPreference(viewModel: GithubForkViewModel) {
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             AppCompactButton(text = stringResource(Res.string.save), onClick = { viewModel.saveToken(draft) })
-            AppQuietButton(text = stringResource(Res.string.clear), onClick = { viewModel.clearToken() })
+            AppQuietButton(text = stringResource(Res.string.clear), onClick = { confirmingClearToken = true })
         }
         // 这里只反映「令牌本身」的状态。以前把 Fork 列表刷新的 error 也贴过来，
         // 一次网络超时就会在这张卡上显示成「令牌有问题」，让人以为要重新填 token。
@@ -910,6 +918,31 @@ fun GithubTokenPreference(viewModel: GithubForkViewModel) {
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.primary,
             )
+        }
+    }
+    WindowDialog(
+        show = confirmingClearToken,
+        title = stringResource(Res.string.github_token_clear_confirm),
+        onDismissRequest = { confirmingClearToken = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                AppTextButton(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(Res.string.cancel),
+                    onClick = { confirmingClearToken = false },
+                )
+                Spacer(Modifier.width(16.dp))
+                AppTextButton(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(Res.string.confirm),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    onClick = {
+                        confirmingClearToken = false
+                        viewModel.clearToken()
+                    },
+                )
+            }
         }
     }
 }

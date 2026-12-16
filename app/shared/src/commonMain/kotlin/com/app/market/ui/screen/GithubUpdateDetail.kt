@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +58,12 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.app.market.ui.component.AppShapes
+import com.app.market.resources.remove_tracking_confirm
+import com.app.market.resources.cancel
+import com.app.market.resources.confirm
+import com.app.market.ui.component.AppTextButton
+import top.yukonga.miuix.kmp.window.WindowDialog
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 
 /** 单个跟踪项的详情页：版本对比、安装包、更新内容、开关与低频操作都放这里，列表只留结论。 */
 @Composable
@@ -72,6 +79,8 @@ internal fun GithubUpdateDetail(
     onTogglePrerelease: () -> Unit,
     onToggleActions: () -> Unit,
 ) {
+    // 移除跟踪会连这个仓库的忽略标记、预发布/Actions 偏好一起删掉，属于不可撤销，先确认
+    var confirmingRemove by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -280,10 +289,39 @@ internal fun GithubUpdateDetail(
                         DetailActionRow(
                             title = stringResource(Res.string.remove_tracking),
                             color = MiuixTheme.colorScheme.error,
-                            onClick = onRemove,
+                            onClick = { confirmingRemove = true },
                         )
                     }
                 }
+            }
+        }
+    }
+    WindowDialog(
+        show = confirmingRemove,
+        title = stringResource(Res.string.remove_tracking),
+        onDismissRequest = { confirmingRemove = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = stringResource(Res.string.remove_tracking_confirm),
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                AppTextButton(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(Res.string.cancel),
+                    onClick = { confirmingRemove = false },
+                )
+                Spacer(Modifier.width(16.dp))
+                AppTextButton(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(Res.string.confirm),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    onClick = {
+                        confirmingRemove = false
+                        onRemove()
+                    },
+                )
             }
         }
     }

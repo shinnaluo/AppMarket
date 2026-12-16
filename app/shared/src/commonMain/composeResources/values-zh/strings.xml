@@ -325,6 +325,7 @@
     <string name="open_release">打开 Release</string>
     <string name="open_release_page">打开 Release 页面</string>
     <string name="remove_tracking">移除跟踪</string>
+    <string name="remove_tracking_confirm">会同时删除这个仓库的忽略标记与检测偏好。确定移除？</string>
     <string name="github_assets_count">安装包 · %1$s 个文件</string>
     <string name="no_assets">这个 Release 没有上传文件</string>
     <string name="no_assets_yet">暂无安装包</string>
@@ -335,6 +336,7 @@
     <string name="actions_on">构建跟踪：开</string>
     <string name="actions_off">构建跟踪：关</string>
     <string name="view_build">查看构建 #%1$s</string>
+    <string name="github_token_clear_confirm">清空后需要重新填写令牌，Fork 跟进与 GitHub 搜索都会停用。确定清空？</string>
     <string name="github_token">GitHub 令牌</string>
     <string name="github_token_unset">未设置。Fork 跟进需要一个至少有 repo 权限的令牌，只存在本机。</string>
     <string name="github_token_saved">已保存（%1$s…%2$s）。要更换就直接粘贴新的再保存。</string>

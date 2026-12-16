@@ -325,6 +325,7 @@
     <string name="open_release">Open release</string>
     <string name="open_release_page">Open release page</string>
     <string name="remove_tracking">Stop tracking</string>
+    <string name="remove_tracking_confirm">Ignore marks and check preferences for this repo will be deleted too. Remove it?</string>
     <string name="github_assets_count">Package · %1$s files</string>
     <string name="no_assets">This release has no uploaded files</string>
     <string name="no_assets_yet">No package yet</string>
@@ -335,6 +336,7 @@
     <string name="actions_on">Build tracking: on</string>
     <string name="actions_off">Build tracking: off</string>
     <string name="view_build">View build #%1$s</string>
+    <string name="github_token_clear_confirm">You will need to paste the token again; fork tracking and GitHub search stop working. Clear it?</string>
     <string name="github_token">GitHub token</string>
     <string name="github_token_unset">Not set. Fork follow-up needs a token with repo scope; it stays on this device.</string>
     <string name="github_token_saved">Saved (%1$s…%2$s). Paste a new one and save to replace it.</string>
