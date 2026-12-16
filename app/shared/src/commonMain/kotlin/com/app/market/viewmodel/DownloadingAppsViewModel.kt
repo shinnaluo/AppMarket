@@ -71,6 +71,13 @@ class DownloadingAppsViewModel(
             .forEach(::resume)
     }
 
+    /** 一次「全部更新」失败十几条时，逐条左滑删太费劲：一键清掉所有失败任务。 */
+    fun clearFailed() {
+        downloadStates.value.values
+            .filter { it.phase == DownloadPhase.FAILED }
+            .forEach { downloads.clear(it.packageName) }
+    }
+
     /** 列表左滑删除：取消仍在跑的任务、丢掉暂存，并从历史里移除。 */
     fun remove(state: DownloadState) = downloads.clear(state.packageName)
     fun pause(packageName: String) = downloads.cancel(packageName)

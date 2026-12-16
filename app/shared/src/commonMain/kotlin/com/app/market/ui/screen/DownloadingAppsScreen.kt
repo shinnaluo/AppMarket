@@ -69,6 +69,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import com.app.market.resources.dl_failed_banner
+import com.app.market.resources.dl_clear_failed
 import com.app.market.resources.dl_pause_all
 import com.app.market.resources.dl_resume_all
 import com.app.market.resources.retry_all
@@ -176,17 +177,32 @@ fun DownloadingAppsScreen(
                                 color = MiuixTheme.colorScheme.onErrorContainer,
                                 style = MiuixTheme.textStyles.footnote1,
                             )
-                            Text(
-                                text = stringResource(Res.string.retry_all),
-                                color = MiuixTheme.colorScheme.onErrorContainer,
-                                fontWeight = FontWeight.Bold,
-                                style = MiuixTheme.textStyles.footnote1,
-                                modifier = Modifier
-                                    .clickable(interactionSource = null, indication = null) {
-                                        viewModel.retryAllFailed()
-                                    }
-                                    .padding(start = 8.dp),
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.retry_all),
+                                    color = MiuixTheme.colorScheme.onErrorContainer,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    modifier = Modifier
+                                        .clickable(interactionSource = null, indication = null) {
+                                            viewModel.retryAllFailed()
+                                        }
+                                        .padding(start = 8.dp),
+                                )
+                                Text(
+                                    text = stringResource(Res.string.dl_clear_failed),
+                                    color = MiuixTheme.colorScheme.onErrorContainer,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    modifier = Modifier
+                                        .clickable(interactionSource = null, indication = null) {
+                                            viewModel.clearFailed()
+                                        }
+                                        .padding(start = 8.dp),
+                                )
+                            }
                         }
                     }
                 }

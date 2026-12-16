@@ -252,6 +252,7 @@
     <string name="no_saved_packages">No saved installers</string>
     <string name="downloading_apps">Active downloads</string>
     <string name="downloading_apps_summary">View and manage in-progress downloads</string>
+    <string name="dl_clear_failed">Clear failed</string>
     <string name="dl_pause_all">Pause all</string>
     <string name="dl_resume_all">Resume all</string>
     <string name="dl_failed_banner">%1$s downloads failed</string>

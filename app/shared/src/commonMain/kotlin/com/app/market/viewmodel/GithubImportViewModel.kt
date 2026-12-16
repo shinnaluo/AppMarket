@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.jetbrains.compose.resources.getString
@@ -348,6 +350,8 @@ class GithubImportViewModel(
         if (targets.isEmpty()) return
         viewModelScope.launch {
             _uiState.update { it.copy(verifyDone = 0, verifyTotal = targets.size) }
+            // 几个协程并行写同一个计数会丢数（进度条卡住不动），用锁护住
+            val counter = Mutex()
             var done = 0
             coroutineScope {
                 targets.map { target ->
@@ -356,10 +360,10 @@ class GithubImportViewModel(
                             state.copy(items = state.items.map { if (it.id == target.id) it.copy(verifying = true) else it })
                         }
                         val result = probeSemaphore.withPermit { probe.probe(target.owner, target.name) }
-                        done++
+                        val progress = counter.withLock { ++done }
                         _uiState.update { state ->
                             state.copy(
-                                verifyDone = done,
+                                verifyDone = progress,
                                 items = state.items.map { item ->
                                     if (item.id != target.id) {
                                         item
