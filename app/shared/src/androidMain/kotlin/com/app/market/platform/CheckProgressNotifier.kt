@@ -66,6 +66,10 @@ object CheckProgressNotifier {
     /** 上一条进度通知的指纹：同一进度重复上报时直接丢掉，少一次系统重绘。 */
     private var lastProgressKey: String? = null
 
+    /** 最近一次贴出来的是不是结果卡：前台服务被看门狗掐掉时，据此决定要不要顺手清掉通知。 */
+    @Volatile
+    private var resultShown = false
+
     /** 进度通知的最小间隔：12 路并发检测会一秒内推好几次，系统侧每次都重绘超级岛。 */
     private var lastProgressAt = 0L
 
@@ -90,6 +94,7 @@ object CheckProgressNotifier {
         lastProgressAt = now
         ensureChannel(context)
         generation++
+        resultShown = false
         val builder = base(context, tab)
             .setContentTitle(title)
             .setContentText(text)
@@ -116,11 +121,23 @@ object CheckProgressNotifier {
      * 检测结束：保持同一条超级岛，换成结果文案，[autoHideSeconds] 秒后自动撤掉。
      * 用 ongoing + 主动 cancel，避免系统给结果卡加上「打开 / 关闭」两个按钮。
      */
-    fun result(context: Context, title: String, text: String, autoHideSeconds: Int, tab: Int? = null) {
+    fun result(
+        context: Context,
+        title: String,
+        text: String,
+        autoHideSeconds: Int,
+        tab: Int? = null,
+        criticalText: String = "",
+    ): Boolean {
         // 只看「检测结果通知」这一个开关：设置页给的是两个独立开关，
-        // 之前把结果绑在进度开关上，用户单开结果、关掉进度就什么也收不到
-        if (!toggle(context, KEY_NOTIFY_RESULT)) return
+        // 之前把结果绑在进度开关上，用户单开结果、关掉进度就什么也收不到。
+        // 返回 false 让调用方知道没发出去，好把 ongoing 的进度条撤掉。
+        if (!toggle(context, KEY_NOTIFY_RESULT)) return false
         lastProgressKey = null
+        // 结果卡也占一个 generation：两轮检测前后脚结束时，前一条的自动收起定时器
+        // 不该把后一条刚贴出来的结果卡提前撤掉（以前两条共用一个 token 就会这样）
+        generation++
+        resultShown = true
         ensureChannel(context)
         val builder = base(context, tab)
             .setContentTitle(title)
@@ -134,7 +151,7 @@ object CheckProgressNotifier {
                 .setProgress(SEGMENT)
                 .setStyledByProgress(false)
             builder.setStyle(style)
-                .setShortCriticalText("完成")
+                .setShortCriticalText(criticalText.take(4).ifBlank { "完成" })
                 .setRequestPromotedOngoing(true)
         }
         post(context, builder.build())
@@ -142,6 +159,12 @@ object CheckProgressNotifier {
         mainHandler.postDelayed({
             if (token == generation) cancel(context)
         }, autoHideSeconds.coerceAtLeast(1) * 1000L)
+        return true
+    }
+
+    /** 服务彻底退出时的兜底：卡在 25/25 的那条 ongoing 通知不该留在通知栏里。 */
+    fun cancelIfNoResult(context: Context) {
+        if (!resultShown) cancel(context)
     }
 
     fun cancel(context: Context) {

@@ -93,9 +93,24 @@ class AndroidUiPlatform(
         runCatching { CheckProgressNotifier.progress(context, title, text, done, total, SoftwareTabRequest.forSession(session)) }
     }
 
-    override fun showCheckResult(title: String, text: String, autoHideSeconds: Int, session: String) {
+    override fun showCheckResult(
+        title: String,
+        text: String,
+        autoHideSeconds: Int,
+        session: String,
+        criticalText: String,
+    ) {
         CheckForegroundService.stop(context, session)
-        runCatching { CheckProgressNotifier.result(context, title, text, autoHideSeconds, SoftwareTabRequest.forSession(session)) }
+        val othersRunning = CheckForegroundService.isRunningExcept(session)
+        val posted = runCatching {
+            CheckProgressNotifier.result(
+                context, title, text, autoHideSeconds,
+                SoftwareTabRequest.forSession(session), criticalText,
+            )
+        }.getOrDefault(false)
+        // 用户关掉了「检测结果通知」时，上面这条不会再发出来，但进度那条是 ongoing、
+        // 系统不给划掉，会一直挂在通知栏里。没有别的检测在跑就顺手撤掉它。
+        if (!posted && !othersRunning) runCatching { CheckProgressNotifier.cancel(context) }
     }
 
     override fun clearCheckProgress(session: String) {

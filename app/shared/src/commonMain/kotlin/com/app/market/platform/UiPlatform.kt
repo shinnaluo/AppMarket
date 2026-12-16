@@ -98,7 +98,17 @@ interface UiPlatform {
     fun showCheckProgress(title: String, text: String, done: Int = 0, total: Int = 0, session: String = "default") {}
 
     /** 检测结束：更新成结果通知（[updates] 个可更新 / [forks] 个可快进）。 */
-    fun showCheckResult(title: String, text: String, autoHideSeconds: Int = 3, session: String = "default") {}
+    /**
+     * [criticalText] 是超级岛/胶囊上的短关键文本（≤4 字）。以前这条在平台层写死成中文「完成」，
+     * 英文界面下会冒出一个中文词，所以改由调用方传本地化文案。
+     */
+    fun showCheckResult(
+        title: String,
+        text: String,
+        autoHideSeconds: Int = 3,
+        session: String = "default",
+        criticalText: String = "",
+    ) {}
 
     /** 收掉进度通知（没有结果可报时用）。 */
     fun clearCheckProgress(session: String = "default") {}

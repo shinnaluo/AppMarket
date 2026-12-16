@@ -80,8 +80,12 @@ class CheckForegroundService : Service() {
                 stopForeground(true)
             }
         }
-        // 合规通知跟着服务一起消失，进度/结果那条不受影响
+        // 合规通知跟着服务一起消失
         CheckProgressNotifier.cancelBusy(this)
+        // 服务退出说明这一轮检测彻底结束了。正常流程里结果卡刚贴出来（resultShown），
+        // 这里不动它；只有看门狗超时、进程被系统回收这类「没走到结果上报」的情况，
+        // 才会留一条 ongoing 的进度通知，系统不允许用户划掉，只能在这里收掉。
+        CheckProgressNotifier.cancelIfNoResult(this)
         synchronized(sessions) { sessions.clear() }
         super.onDestroy()
     }

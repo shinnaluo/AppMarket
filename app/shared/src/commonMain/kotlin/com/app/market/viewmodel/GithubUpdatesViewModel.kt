@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.jetbrains.compose.resources.getString
+import com.app.market.resources.check_done_short
 import com.app.market.resources.Res
 import com.app.market.resources.github_check_assets_line
 import com.app.market.resources.github_check_done_none
@@ -388,6 +389,7 @@ class GithubUpdatesViewModel(
                     },
                     6,
                     SESSION,
+                    getString(Res.string.check_done_short),
                 )
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error

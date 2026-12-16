@@ -1,5 +1,6 @@
 package com.app.market.viewmodel
 
+import com.app.market.resources.check_done_short
 import com.app.market.resources.Res
 import com.app.market.resources.pack_state_failed
 import com.app.market.resources.pack_state_success
@@ -307,6 +308,7 @@ class GithubForkViewModel(
                     getString(Res.string.fork_pack_result, id, label),
                     4,
                     PACK_SESSION,
+                    getString(Res.string.check_done_short),
                 )
                 return
             }
@@ -712,6 +714,7 @@ class GithubForkViewModel(
                             },
                             6,
                             SESSION,
+                            getString(Res.string.check_done_short),
                         )
                     }
                     .onFailure { error ->

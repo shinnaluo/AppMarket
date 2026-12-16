@@ -530,6 +530,7 @@
     <string name="github_check_kept_previous">Check failed, keeping the previous result</string>
     <string name="github_check_kept_previous_reason">Check failed: %1$s — keeping the previous result</string>
     <string name="github_check_done_title">GitHub check finished</string>
+    <string name="check_done_short">Done</string>
     <string name="github_check_done_some">All %1$s · %2$s updatable</string>
     <string name="github_check_done_none">All %1$s are up to date</string>
     <string name="github_check_failed">Check failed: %1$s</string>
