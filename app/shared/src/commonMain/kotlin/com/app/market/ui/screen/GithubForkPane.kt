@@ -98,6 +98,8 @@ import org.jetbrains.compose.resources.stringResource
 import com.app.market.ui.component.SelectChip
 import com.app.market.ui.component.EmptyHint
 import com.app.market.ui.component.ErrorLine
+import com.app.market.ui.component.MessageAutoDismiss
+import com.app.market.ui.component.MESSAGE_AUTO_DISMISS_MS
 
 
 @Composable
@@ -118,6 +120,13 @@ internal fun GithubForkPane(
     val keyword by viewModel.keyword.collectAsStateWithLifecycle()
     val artifacts by viewModel.artifacts.collectAsStateWithLifecycle()
     val artifactLoading by viewModel.artifactLoading.collectAsStateWithLifecycle()
+
+    // 长文案（带失败仓库名）多给一点阅读时间，短进度提示走默认时长
+    MessageAutoDismiss(
+        message = actionMessage,
+        onDismiss = viewModel::clearActionMessage,
+        durationMs = if ((actionMessage?.length ?: 0) > 40) 9_000L else MESSAGE_AUTO_DISMISS_MS,
+    )
 
     // 页面可见性：切走/切后台就停掉打包轮询的网络请求
     DisposableEffect(Unit) {

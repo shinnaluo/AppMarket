@@ -319,10 +319,14 @@ internal const val HINT_AUTO_DISMISS_MS = 2_600L
  * 以前三个页面都只写不清，提示会一直挂在标题下面被误读成当前状态；统一走这个副作用收掉。
  */
 @Composable
-internal fun MessageAutoDismiss(message: String?, onDismiss: () -> Unit) {
-    LaunchedEffect(message) {
+internal fun MessageAutoDismiss(
+    message: String?,
+    onDismiss: () -> Unit,
+    durationMs: Long = MESSAGE_AUTO_DISMISS_MS,
+) {
+    LaunchedEffect(message, durationMs) {
         if (message == null) return@LaunchedEffect
-        delay(MESSAGE_AUTO_DISMISS_MS)
+        delay(durationMs)
         onDismiss()
     }
 }

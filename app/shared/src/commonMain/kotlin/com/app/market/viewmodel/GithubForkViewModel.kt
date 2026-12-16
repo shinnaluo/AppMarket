@@ -161,6 +161,11 @@ class GithubForkViewModel(
     private val _actionMessage = MutableStateFlow<String?>(null)
     val actionMessage: StateFlow<String?> = _actionMessage.asStateFlow()
 
+    /** 页面提示跟别处一样会自己消失，避免「快进完成 …」一直挂在页头像当前状态。 */
+    fun clearActionMessage() {
+        _actionMessage.value = null
+    }
+
     /** Fork 列表的筛选档位与关键词：放 ViewModel 里，切子页不丢。 */
     private val _filter = MutableStateFlow(0)
     val filter: StateFlow<Int> = _filter.asStateFlow()
@@ -417,8 +422,13 @@ class GithubForkViewModel(
             val id = "${fork.owner}/${fork.repo}"
             _forwarding.update { it + id }
             _actionMessage.value = getString(Res.string.fork_ff_start, id)
-            val result = repo.fastForward(fork)
-            _forwarding.update { it - id }
+            // 标记必须无条件摘掉：中途取消/抛错时若残留，会一直占着这个仓库，
+            // 之后「全部快进」还会因为 _forwarding 非空被整体拦掉，表现就是点了没反应。
+            val result = try {
+                repo.fastForward(fork)
+            } finally {
+                _forwarding.update { it - id }
+            }
             result.fold(
                 onSuccess = {
                     _actionMessage.value = getString(Res.string.fork_ff_done, id)
@@ -486,8 +496,11 @@ class GithubForkViewModel(
                         _forwarding.update { it + id }
                         _actionMessage.value =
                             getString(Res.string.fork_ff_progress, done + indexInBatch + 1, targets.size, id)
-                        val outcome = repo.fastForward(fork)
-                        _forwarding.update { it - id }
+                        val outcome = try {
+                            repo.fastForward(fork)
+                        } finally {
+                            _forwarding.update { it - id }
+                        }
                         Triple(fork, outcome.isSuccess, outcome.exceptionOrNull()?.message.orEmpty())
                     }
                 }.awaitAll()
