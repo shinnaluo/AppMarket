@@ -86,6 +86,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import kotlin.math.ceil
+import com.app.market.resources.retry
+import com.app.market.resources.no_results
+import com.app.market.ui.component.AppTextButton
+import com.app.market.ui.component.EmptyHint
 
 private val PaperCardRadius = 16.dp
 private val TodayGridMinCellWidth = 320.dp
@@ -219,20 +223,36 @@ fun TodayTab(
                     }
                 }
                 if (state.feedError.isNotBlank()) {
+                    // 以前只是一行灰色文字、点了才重试，看不出能点；跟搜索结果页统一成红字 + 重试按钮。
                     item(
                         key = "feed-error",
                         span = { GridItemSpan(maxLineSpan) },
                     ) {
-                        Text(
-                            text = state.feedError,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(onClick = viewModel::retryFeed)
-                                .padding(16.dp),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            style = MiuixTheme.textStyles.body2.copy(lineHeight = 18.sp),
-                            textAlign = TextAlign.Center,
-                        )
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = state.feedError,
+                                color = MiuixTheme.colorScheme.error,
+                                style = MiuixTheme.textStyles.body2.copy(lineHeight = 18.sp),
+                                textAlign = TextAlign.Center,
+                            )
+                            AppTextButton(
+                                text = stringResource(Res.string.retry),
+                                onClick = viewModel::retryFeed,
+                            )
+                        }
+                    }
+                }
+                if (!state.feedLoading && state.feedError.isBlank() && state.feed.items.isEmpty()) {
+                    // 首页源偶尔会返回空列表（源在维护），以前是一片纯白，没有任何解释。
+                    item(
+                        key = "feed-empty",
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) {
+                        EmptyHint(text = stringResource(Res.string.no_results), verticalPadding = 64)
                     }
                 }
             }
