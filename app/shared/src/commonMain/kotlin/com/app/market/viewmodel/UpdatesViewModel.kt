@@ -20,6 +20,9 @@ import com.app.market.platform.UiPlatform
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +37,7 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import org.jetbrains.compose.resources.getString
 import com.app.market.resources.download_failed
+import com.app.market.resources.update_failed_count
 import com.app.market.resources.Res
 
 @Immutable
@@ -288,17 +292,11 @@ class UpdatesViewModel(
         if (!pendingDownloads.add(app.packageName)) return
         viewModelScope.launch {
             try {
-                // 「全部更新」会一次排十几条，元数据请求全放出去会互相抢带宽、更容易超时
-                metaSemaphore.withPermit {
-                    runCatchingCancellable {
-                        sources.downloadUpdateMeta(app.source, app)
-                    }
-                        .onSuccess { downloads.start(it) }
-                        .onFailure {
-                            uiPlatform.showToast(
-                                it.friendlyErrorMessage(getString(Res.string.download_failed)),
-                            )
-                        }
+                val failure = fetchAndStart(app)
+                if (failure != null) {
+                    uiPlatform.showToast(
+                        failure.friendlyErrorMessage(getString(Res.string.download_failed)),
+                    )
                 }
             } finally {
                 pendingDownloads.remove(app.packageName)
@@ -306,8 +304,38 @@ class UpdatesViewModel(
         }
     }
 
+    /** 拉元数据并开始下载；失败原因返回给调用方，由它决定是弹单条还是汇总。 */
+    private suspend fun fetchAndStart(app: MarketAppInfo): Throwable? =
+        // 「全部更新」会一次排十几条，元数据请求全放出去会互相抢带宽、更容易超时
+        metaSemaphore.withPermit {
+            runCatchingCancellable {
+                downloads.start(sources.downloadUpdateMeta(app.source, app))
+            }.exceptionOrNull()
+        }
+
+    /**
+     * 全部更新。一次排十几条时，原来每条失败都弹一条 toast，网络一抖就是十几条刷屏，
+     * 现在改成全部排完只汇总一条「N 个更新启动失败」。
+     */
     fun downloadAll(apps: List<MarketAppInfo>) {
-        apps.forEach(::download)
+        val targets = apps.filter { pendingDownloads.add(it.packageName) }
+        if (targets.isEmpty()) return
+        viewModelScope.launch {
+            val failures = coroutineScope {
+                targets.map { app ->
+                    async {
+                        try {
+                            fetchAndStart(app)
+                        } finally {
+                            pendingDownloads.remove(app.packageName)
+                        }
+                    }
+                }.awaitAll()
+            }.count { it != null }
+            if (failures > 0) {
+                uiPlatform.showToast(getString(Res.string.update_failed_count, failures))
+            }
+        }
     }
 
     fun installDownloaded(packageName: String) = downloads.install(packageName)
