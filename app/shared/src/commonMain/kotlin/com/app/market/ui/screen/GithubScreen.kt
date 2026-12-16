@@ -659,12 +659,21 @@ private fun GithubUpdateCard(
                         modifier = Modifier.size(20.dp),
                     )
                 }
-                Icon(
-                    imageVector = MiuixIcons.More,
-                    contentDescription = stringResource(Res.string.more_options),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(start = 10.dp).size(20.dp).clickable { onToggleMenu() },
-                )
+                // 点击区放大到 36dp：原来就是 20dp 的图标本体，手指很难点中
+                Box(
+                    modifier = Modifier
+                        .padding(start = 2.dp)
+                        .size(36.dp)
+                        .clickable(interactionSource = null, indication = null) { onToggleMenu() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.More,
+                        contentDescription = stringResource(Res.string.more_options),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
 
             // 第二行：版本对比 + 结论，只有一句，不再堆五行说明

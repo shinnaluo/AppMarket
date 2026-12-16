@@ -755,17 +755,20 @@ private fun GithubSearchResults(
 private fun SearchCancelDot(onClick: () -> Unit) {
     val dotColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.42f)
     val crossColor = MiuixTheme.colorScheme.surface
-    Canvas(
+    // 视觉还是 20dp 的圆点，但点击区放大到 36dp，避免清空关键字时点不中
+    Box(
         modifier = Modifier
-            .size(20.dp)
-            .clip(CircleShape)
+            .size(36.dp)
             .clickable(interactionSource = null, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        drawCircle(color = dotColor, radius = size.minDimension / 2f)
-        val arm = size.minDimension * 0.22f
-        val stroke = size.minDimension * 0.1f
-        drawLine(crossColor, Offset(center.x - arm, center.y - arm), Offset(center.x + arm, center.y + arm), strokeWidth = stroke, cap = StrokeCap.Round)
-        drawLine(crossColor, Offset(center.x + arm, center.y - arm), Offset(center.x - arm, center.y + arm), strokeWidth = stroke, cap = StrokeCap.Round)
+        Canvas(modifier = Modifier.size(20.dp).clip(CircleShape)) {
+            drawCircle(color = dotColor, radius = size.minDimension / 2f)
+            val arm = size.minDimension * 0.22f
+            val stroke = size.minDimension * 0.1f
+            drawLine(crossColor, Offset(center.x - arm, center.y - arm), Offset(center.x + arm, center.y + arm), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(crossColor, Offset(center.x + arm, center.y - arm), Offset(center.x - arm, center.y + arm), strokeWidth = stroke, cap = StrokeCap.Round)
+        }
     }
 }
 
