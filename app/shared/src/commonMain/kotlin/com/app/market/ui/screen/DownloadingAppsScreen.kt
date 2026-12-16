@@ -81,7 +81,13 @@ fun DownloadingAppsScreen(
     onBack: () -> Unit,
 ) {
     val states by viewModel.downloadStates.collectAsStateWithLifecycle()
-    val entries = remember(states) { states.values.sortedBy(DownloadState::displayName) }
+    // 按「还需要你管」的顺序排：在下 > 排队 > 安装中 > 等确认 > 暂停 > 失败 > 已下完。
+    // 以前纯按应用名排，正在下的几条会被字母序埋到列表中间，几十条时得往下翻着找。
+    val entries = remember(states) {
+        states.values.sortedWith(
+            compareBy({ it.phase.attentionRank() }, { it.displayName }),
+        )
+    }
     // 一次网络抖动可能让「全部更新」十几条一起失败，顶部给一条聚合条
     val failedCount = remember(entries) { entries.count { it.phase == DownloadPhase.FAILED } }
     val downloadText = stringResource(Res.string.download)
@@ -375,4 +381,15 @@ private fun SwipeToDeleteRow(
             content()
         }
     }
+}
+
+/** 下载页的排序权重：数字越小越靠上。 */
+private fun DownloadPhase.attentionRank(): Int = when (this) {
+    DownloadPhase.DOWNLOADING -> 0
+    DownloadPhase.QUEUED -> 1
+    DownloadPhase.INSTALLING -> 2
+    DownloadPhase.AWAITING_USER_ACTION -> 3
+    DownloadPhase.PAUSED -> 4
+    DownloadPhase.FAILED -> 5
+    DownloadPhase.DOWNLOADED -> 6
 }

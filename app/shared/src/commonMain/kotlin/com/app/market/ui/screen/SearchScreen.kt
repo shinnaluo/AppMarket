@@ -741,7 +741,8 @@ private fun GithubSearchResults(
                             .clickable(enabled = repo.fullName !in state.tracked) { onTrack(repo) }
                             .padding(top = 4.dp),
                     )
-                    val known = state.apkState[repo.fullName] ?: repo.hasApk
+                    // 只留 UiState.hasApk 一份判定，别在 UI 里再写一遍同样的兜底
+                    val known = state.hasApk(repo)
                     Text(
                         text = when {
                             repo.fullName !in state.apkState && !repo.hasApk -> stringResource(Res.string.check_apk)
