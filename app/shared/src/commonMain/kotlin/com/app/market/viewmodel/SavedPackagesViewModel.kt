@@ -39,9 +39,13 @@ class SavedPackagesViewModel(
         observeInstallState()
     }
 
-    fun refresh() {
+    /**
+     * [showLoading] 只在「页面上还没有东西」的场合才置加载态。
+     * 删除后的校准刷新如果也置一次，界面会整屏转圈、把仍在的列表顶到屏外。
+     */
+    fun refresh(showLoading: Boolean = true) {
         viewModelScope.launch {
-            _uiState.update { it.copy(loading = true) }
+            if (showLoading) _uiState.update { it.copy(loading = true) }
             val result = runCatchingCancellable { service.list() }
             // 读取失败时不要用空列表覆盖，否则界面会误显示「没有已保存的安装包」
             if (result.isFailure) {
@@ -78,10 +82,15 @@ class SavedPackagesViewModel(
     fun delete(pkg: SavedPackage) {
         viewModelScope.launch {
             runCatchingCancellable { service.delete(pkg.id) }
-                .onSuccess { refresh() }
+                .onSuccess {
+                    // 即时从列表摘掉，别等一次整页刷新：那一下会让列表整屏转圈再回来
+                    _uiState.update { state ->
+                        state.copy(packages = state.packages.filterNot { it.id == pkg.id })
+                    }
+                }
                 .onFailure {
                     uiPlatform.showToast(it.friendlyErrorMessage(getString(Res.string.delete_failed)))
-                    refresh()
+                    refresh(showLoading = false)
                 }
         }
     }
@@ -93,16 +102,23 @@ class SavedPackagesViewModel(
     fun deleteMany(pkgs: List<SavedPackage>) {
         if (pkgs.isEmpty()) return
         viewModelScope.launch {
-            // 几十个包逐个删要好几秒，先把列表置成加载态，避免点了没反应
-            _uiState.update { it.copy(loading = true) }
+            // 几十个包逐个删要好几秒。以前这里整屏置加载态，列表被一个转圈顶出屏幕，
+            // 用户既看不到进度也判断不了有没有删对；现在保留列表，删掉一条就摘一条。
             var failed = 0
             pkgs.forEach { pkg ->
-                runCatchingCancellable { service.delete(pkg.id) }.onFailure { failed++ }
+                runCatchingCancellable { service.delete(pkg.id) }
+                    .onSuccess {
+                        _uiState.update { state ->
+                            state.copy(packages = state.packages.filterNot { it.id == pkg.id })
+                        }
+                    }
+                    .onFailure { failed++ }
             }
             if (failed > 0) {
                 uiPlatform.showToast(getString(Res.string.delete_failed))
+                // 只有存在失败时才需要回读校验，成功路径的本地移除已经是准的
+                refresh(showLoading = false)
             }
-            refresh()
         }
     }
 

@@ -142,9 +142,12 @@ fun SavedPackagesScreen(
                 bottom = innerPadding.calculateBottomPadding() + PageVerticalPadding,
             ),
         ) {
+            // 只有「页面上还什么都没有」时才占满整屏转圈；列表已在屏幕上时再来一次加载态，
+            // 会把已有内容整块顶到屏幕外（搜索页用的是同一条规则：非空时只挂一条细指示）
             when {
-                state.loading -> item(key = "loading") { LoadingBox(Modifier.fillParentMaxSize()) }
-                state.packages.isEmpty() -> item(key = "empty") {
+                state.loading && state.packages.isEmpty() ->
+                    item(key = "loading") { LoadingBox(Modifier.fillParentMaxSize()) }
+                !state.loading && state.packages.isEmpty() -> item(key = "empty") {
                     EmptyHint(
                         text = stringResource(Res.string.no_saved_packages),
                         verticalPadding = 96,
