@@ -1,8 +1,8 @@
 object ProjectConfig {
     const val APP_NAME = "AppMarket"
     const val PACKAGE_NAME = "com.app.market"
-    const val VERSION_NAME = "2.10.51"
-    const val VERSION_CODE = 308
+    const val VERSION_NAME = "2.10.52"
+    const val VERSION_CODE = 309
     const val JVM_VERSION = 21
 
     object Android {

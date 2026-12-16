@@ -11,6 +11,8 @@ import com.app.market.resources.config_backup_summary
 import com.app.market.resources.current_version
 import com.app.market.resources.downloading_short
 import com.app.market.resources.dl_install_full
+import com.app.market.resources.dl_queued_short
+import com.app.market.resources.dl_installing_short
 import com.app.market.resources.expand
 import com.app.market.resources.export_config
 import com.app.market.resources.export_with_token
@@ -532,8 +534,9 @@ private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUp
         selfError?.let { reason ->
             // 检查失败以前被 runCatching().getOrNull() 静默吞掉：第一次失败界面毫无反应，
             // 第二次失败还会留着上一轮「已是最新」的结论，等于给错答案。
+            // reason 已经是完整句子（检查失败/没有安装包/仅 Wi-Fi），不再二次套壳。
             Text(
-                text = stringResource(Res.string.check_failed, reason),
+                text = reason,
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.error,
             )
@@ -553,16 +556,33 @@ private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUp
                 color = if (item.error != null) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurface,
             )
             if (item.hasUpdate) {
+                // 已经在下载/安装时不该再显示「安装 vX」还能点：重复点只会被队列拒掉，
+                // 用户看到的是「点了没反应」。这里按阶段换文案并去掉点击。
+                val phase = downloadState?.phase
+                val busy = when (phase) {
+                    com.app.market.domain.model.download.DownloadPhase.QUEUED,
+                    com.app.market.domain.model.download.DownloadPhase.DOWNLOADING,
+                    com.app.market.domain.model.download.DownloadPhase.INSTALLING,
+                    com.app.market.domain.model.download.DownloadPhase.AWAITING_USER_ACTION,
+                    -> true
+                    else -> false
+                }
+                val label = when (phase) {
+                    com.app.market.domain.model.download.DownloadPhase.DOWNLOADING ->
+                        stringResource(Res.string.downloading_short) + " ${downloadState?.progress ?: 0}%"
+                    com.app.market.domain.model.download.DownloadPhase.QUEUED ->
+                        stringResource(Res.string.dl_queued_short)
+                    com.app.market.domain.model.download.DownloadPhase.INSTALLING,
+                    com.app.market.domain.model.download.DownloadPhase.AWAITING_USER_ACTION ->
+                        stringResource(Res.string.dl_installing_short)
+                    else -> stringResource(Res.string.dl_install_full) + " ${item.tag}"
+                }
                 Text(
-                    text = when {
-                        downloadState?.phase == com.app.market.domain.model.download.DownloadPhase.DOWNLOADING ->
-                            stringResource(Res.string.downloading_short) + " ${downloadState.progress}%"
-                        else -> stringResource(Res.string.dl_install_full) + " ${item.tag}"
-                    },
+                    text = label,
                     style = MiuixTheme.textStyles.footnote1,
                     fontWeight = FontWeight.Bold,
-                    color = MiuixTheme.colorScheme.primary,
-                    modifier = Modifier.clickable { viewModel.downloadSelf() },
+                    color = if (busy) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.primary,
+                    modifier = if (busy) Modifier else Modifier.clickable { viewModel.downloadSelf() },
                 )
             }
         }

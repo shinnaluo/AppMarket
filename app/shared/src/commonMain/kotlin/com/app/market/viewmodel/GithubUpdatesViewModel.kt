@@ -34,6 +34,7 @@ import kotlinx.coroutines.sync.withPermit
 import org.jetbrains.compose.resources.getString
 import com.app.market.resources.check_done_short
 import com.app.market.resources.Res
+import com.app.market.resources.check_failed
 import com.app.market.resources.check_updates_failed
 import com.app.market.resources.github_check_assets_line
 import com.app.market.resources.github_check_done_none
@@ -148,8 +149,9 @@ class GithubUpdatesViewModel(
                 .onFailure { error ->
                     // 失败就如实说，别把上一次的结果留在界面上当成本次结论
                     _selfUpdate.value = null
-                    _selfError.value = error.friendlyErrorMessage(
-                        getString(Res.string.check_updates_failed)
+                    _selfError.value = getString(
+                        Res.string.check_failed,
+                        error.friendlyErrorMessage(getString(Res.string.check_updates_failed)),
                     )
                 }
             _selfChecking.value = false
@@ -157,7 +159,20 @@ class GithubUpdatesViewModel(
     }
 
     fun downloadSelf() {
-        _selfUpdate.value?.let { downloadAsset(it, it.assets.firstOrNull { a -> a.name.endsWith(".apk", true) }) }
+        val item = _selfUpdate.value ?: return
+        // 设置页这张卡没有 message 区，downloadAsset 里的「没有 apk」「仅 Wi-Fi」只写 uiState.message，
+        // 在设置页点了会毫无反应，所以这里先自检，把原因塞进 selfError 让卡片自己显示。
+        val picked = item.assets.firstOrNull { a -> a.name.endsWith(".apk", true) } ?: item.installableAsset()
+        if (picked == null) {
+            viewModelScope.launch { _selfError.value = getString(Res.string.github_release_no_apk) }
+            return
+        }
+        if (repo.wifiOnly.value && uiPlatform.isMeteredNetwork) {
+            viewModelScope.launch { _selfError.value = getString(Res.string.github_metered_download_hint) }
+            return
+        }
+        _selfError.value = null
+        downloadAsset(item, picked)
     }
 
     private val inspectSemaphore = Semaphore(4)
