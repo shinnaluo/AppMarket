@@ -502,6 +502,7 @@
     <string name="fork_ff_progress">快进中 %1$s/%2$s：%3$s</string>
     <string name="fork_ff_summary">快进完成：成功 %1$s，失败 %2$s</string>
     <string name="fork_ff_summary_failed">快进完成：成功 %1$s，失败 %2$s。首个失败 %3$s：%4$s</string>
+    <string name="fork_ff_summary_failed_list">快进完成：成功 %1$s，失败 %2$s（%3$s）。首例原因 %4$s：%5$s</string>
     <string name="fork_retry_ok">已重新对比 %1$s</string>
     <string name="fork_retry_still_failed">重试仍失败：%1$s</string>
     <string name="fork_retry_failed">重试 %1$s 失败：%2$s</string>

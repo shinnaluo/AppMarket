@@ -20,6 +20,7 @@ import com.app.market.resources.fork_ff_progress
 import com.app.market.resources.fork_ff_start
 import com.app.market.resources.fork_ff_summary
 import com.app.market.resources.fork_ff_summary_failed
+import com.app.market.resources.fork_ff_summary_failed_list
 import com.app.market.resources.fork_pack_all_done
 import com.app.market.resources.fork_pack_all_start
 import com.app.market.resources.fork_artifacts_empty
@@ -477,11 +478,14 @@ class GithubForkViewModel(
             targets.chunked(FORWARD_CONCURRENCY).forEach { batch ->
                 // 并发块里只发请求并回传结果，计数与状态回写留在单线程，
                 // 否则 ok++ / 集合 += / forwarding 的读改写并发下会互相覆盖
-                val outcomes = batch.map { fork ->
+                // 同一批是并发跑的，done 要等整批结束才 += batch.size，
+                // 所以进度必须用 done + 批内序号，否则一批三条都会显示成「1/N」。
+                val outcomes = batch.withIndex().map { (indexInBatch, fork) ->
                     async {
                         val id = "${fork.owner}/${fork.repo}"
                         _forwarding.update { it + id }
-                        _actionMessage.value = getString(Res.string.fork_ff_progress, done + 1, targets.size, id)
+                        _actionMessage.value =
+                            getString(Res.string.fork_ff_progress, done + indexInBatch + 1, targets.size, id)
                         val outcome = repo.fastForward(fork)
                         _forwarding.update { it - id }
                         Triple(fork, outcome.isSuccess, outcome.exceptionOrNull()?.message.orEmpty())
@@ -502,7 +506,18 @@ class GithubForkViewModel(
             _actionMessage.value = if (first == null) {
                 getString(Res.string.fork_ff_summary, ok, 0)
             } else {
-                getString(Res.string.fork_ff_summary_failed, ok, failures.size, first.first, first.second)
+                // 只报「首个失败」时，其余失败的仓库名全丢了，用户不知道该重试哪个。
+                // 这里把失败仓库名按条列出来（过多时省略），原因仍取第一条。
+                val names = failures.take(3).joinToString("、") { it.first } +
+                        if (failures.size > 3) "…" else ""
+                getString(
+                    Res.string.fork_ff_summary_failed_list,
+                    ok,
+                    failures.size,
+                    names,
+                    first.first,
+                    first.second,
+                )
             }
             if (ok > 0) scheduleRecheck()
         }

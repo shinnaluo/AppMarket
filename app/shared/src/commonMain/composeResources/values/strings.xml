@@ -502,6 +502,7 @@
     <string name="fork_ff_progress">Fast-forwarding %1$s/%2$s: %3$s</string>
     <string name="fork_ff_summary">Fast-forward finished: %1$s succeeded, %2$s failed</string>
     <string name="fork_ff_summary_failed">Fast-forward finished: %1$s succeeded, %2$s failed. First failure %3$s: %4$s</string>
+    <string name="fork_ff_summary_failed_list">Fast-forward finished: %1$s succeeded, %2$s failed (%3$s). First reason %4$s: %5$s</string>
     <string name="fork_retry_ok">Re-compared %1$s</string>
     <string name="fork_retry_still_failed">Still failing: %1$s</string>
     <string name="fork_retry_failed">Could not retry %1$s: %2$s</string>
