@@ -50,6 +50,15 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.app.market.resources.cancel
+import com.app.market.resources.clear_once_ignored_confirm
+import com.app.market.resources.confirm
+import com.app.market.ui.component.AppTextButton
+import top.yukonga.miuix.kmp.window.WindowDialog
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 
 @Composable
 fun IgnoredAppsScreen(
@@ -59,6 +68,8 @@ fun IgnoredAppsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
+    // 清空是一次性忽略里唯一的批量破坏性操作，跟「已保存安装包」「更新历史」一样先问一句
+    var confirmingClear by remember { mutableStateOf(false) }
     val permanentTitle = stringResource(Res.string.ignored_permanent)
     val permanent = remember(state.permanent, query) {
         state.permanent.filter { it.matches(query) }
@@ -104,7 +115,7 @@ fun IgnoredAppsScreen(
                                 color = MiuixTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .padding(top = 8.dp)
-                                    .clickable { viewModel.clearOnce() },
+                                    .clickable { confirmingClear = true },
                             )
                         }
                     }
@@ -128,6 +139,36 @@ fun IgnoredAppsScreen(
                 onRestore = { viewModel.removeOnce(it.packageName) },
             )
         }
+
+    WindowDialog(
+        show = confirmingClear,
+        title = stringResource(Res.string.clear_once_ignored, state.once.size),
+        onDismissRequest = { confirmingClear = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = stringResource(Res.string.clear_once_ignored_confirm),
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                AppTextButton(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(Res.string.cancel),
+                    onClick = { confirmingClear = false },
+                )
+                Spacer(Modifier.width(16.dp))
+                AppTextButton(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(Res.string.confirm),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    onClick = {
+                        confirmingClear = false
+                        viewModel.clearOnce()
+                    },
+                )
+            }
+        }
+    }
     }
 }
 

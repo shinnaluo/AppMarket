@@ -894,18 +894,21 @@ fun GithubTokenPreference(viewModel: GithubForkViewModel) {
             AppCompactButton(text = stringResource(Res.string.save), onClick = { viewModel.saveToken(draft) })
             AppQuietButton(text = stringResource(Res.string.clear), onClick = { viewModel.clearToken() })
         }
+        // 这里只反映「令牌本身」的状态。以前把 Fork 列表刷新的 error 也贴过来，
+        // 一次网络超时就会在这张卡上显示成「令牌有问题」，让人以为要重新填 token。
+        // Fork 检测失败在 Fork 页自己有错误行，不必在这重复。
         val hint = when {
             message != null -> message!!
-            forkState.error != null -> forkState.error!!
             forkState.loading -> stringResource(Res.string.token_verifying)
-            saved.isNotBlank() && forkState.forks.isNotEmpty() -> stringResource(Res.string.token_verified, forkState.forks.size)
+            saved.isNotBlank() && forkState.forks.isNotEmpty() ->
+                stringResource(Res.string.token_verified, forkState.forks.size)
             else -> null
         }
         if (hint != null) {
             Text(
                 text = hint,
                 style = MiuixTheme.textStyles.footnote1,
-                color = if (forkState.error != null) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
+                color = MiuixTheme.colorScheme.primary,
             )
         }
     }

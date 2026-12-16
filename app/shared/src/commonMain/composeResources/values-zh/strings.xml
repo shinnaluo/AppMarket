@@ -281,6 +281,7 @@
     <string name="sort_size">体积</string>
     <string name="ignored_search_hint">搜索应用或包名</string>
     <string name="clear_once_ignored">清空 %1$d 项一次性忽略</string>
+    <string name="clear_once_ignored_confirm">清空后这些版本会重新出现在更新列表里，确定清空？</string>
 
     <!-- i18n batch 2.9.6 -->
     <string name="check_cancel">取消检查</string>

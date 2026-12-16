@@ -628,6 +628,8 @@ class GithubForkViewModel(
             val savedMsg = getString(Res.string.token_saved_verifying)
             runCatching { repo.setToken(token) }
                 .onSuccess {
+                    // 存好以后把输入框清空：上方已有 **** 掩码，别再让令牌明文留在屏幕上
+                    _tokenDraft.value = ""
                     _tokenMessage.value = savedMsg
                     refresh()
                 }
