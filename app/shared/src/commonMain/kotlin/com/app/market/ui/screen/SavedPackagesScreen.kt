@@ -64,6 +64,7 @@ import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -78,6 +79,8 @@ import com.app.market.resources.saved_packages_delete_selected_confirm
 import com.app.market.ui.component.EmptyHint
 import com.app.market.resources.saved_packages_total
 import com.app.market.resources.saved_packages_selected_size
+import com.app.market.resources.saved_packages_search_hint
+import com.app.market.resources.empty_filtered
 
 @Composable
 fun SavedPackagesScreen(
@@ -96,8 +99,23 @@ fun SavedPackagesScreen(
         ),
     ) { mutableStateOf(emptySet<String>()) }
     var deletingSelected by remember { mutableStateOf(false) }
+    // 安装包会越攒越多（几十个常见），没有搜索只能一屏屏翻
+    var keyword by rememberSaveable { mutableStateOf("") }
     var retainedInstallingName by remember { mutableStateOf("") }
     var retainedInstalledName by remember { mutableStateOf("") }
+    val visible = remember(state.packages, keyword) {
+        val q = keyword.trim()
+        if (q.isEmpty()) {
+            state.packages
+        } else {
+            state.packages.filter { pkg ->
+                pkg.displayName.contains(q, ignoreCase = true) ||
+                    pkg.packageName.contains(q, ignoreCase = true) ||
+                    pkg.versionName.contains(q, ignoreCase = true) ||
+                    pkg.fileName.contains(q, ignoreCase = true)
+            }
+        }
+    }
     LaunchedEffect(state.installingPackage?.displayName) {
         state.installingPackage?.displayName?.let { retainedInstallingName = it }
     }
@@ -134,6 +152,17 @@ fun SavedPackagesScreen(
                 }
             }
             if (state.packages.isNotEmpty()) {
+                item(key = "search") {
+                    TextField(
+                        value = keyword,
+                        onValueChange = { keyword = it },
+                        label = stringResource(Res.string.saved_packages_search_hint),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
                 item(key = "manage") {
                     Row(
                         modifier = Modifier
@@ -171,10 +200,10 @@ fun SavedPackagesScreen(
                             Text(
                                 text = stringResource(Res.string.saved_packages_select_all),
                                 modifier = Modifier.clickable {
-                                    selected = if (selected.size == state.packages.size) {
+                                    selected = if (visible.all { it.id in selected }) {
                                         emptySet()
                                     } else {
-                                        state.packages.mapTo(mutableSetOf()) { it.id }
+                                        visible.mapTo(mutableSetOf()) { it.id }
                                     }
                                 },
                                 fontWeight = FontWeight.SemiBold,
@@ -188,7 +217,7 @@ fun SavedPackagesScreen(
                                             selected.size,
                                         ),
                                     )
-                                    val bytes = state.packages.filter { it.id in selected }.sumOf { it.size }
+                                    val bytes = visible.filter { it.id in selected }.sumOf { it.size }
                                     if (bytes > 0) {
                                         append(" · ")
                                         append(stringResource(Res.string.saved_packages_selected_size, formatSize(bytes)))
@@ -210,14 +239,22 @@ fun SavedPackagesScreen(
                     }
                 }
             }
+            if (state.packages.isNotEmpty() && visible.isEmpty()) {
+                item(key = "empty-filtered") {
+                    EmptyHint(
+                        text = stringResource(Res.string.empty_filtered),
+                        verticalPadding = 96,
+                    )
+                }
+            }
             itemsIndexed(
-                state.packages,
+                visible,
                 key = { _, pkg -> pkg.id },
             ) { index, pkg ->
                 val isSelected = pkg.id in selected
                 CardSegmentContainer(
                     isFirst = index == 0,
-                    isLast = index == state.packages.lastIndex,
+                    isLast = index == visible.lastIndex,
                     modifier = Modifier.animateItem(placementSpec = null),
                 ) {
                     Box(

@@ -239,6 +239,7 @@
     <string name="saved_packages">保存的安装包</string>
     <string name="saved_packages_total">共 %1$s 个 · 占用 %2$s</string>
     <string name="saved_packages_selected_size">将释放 %1$s</string>
+    <string name="saved_packages_search_hint">按应用名、包名或版本搜索</string>
     <string name="saved_packages_manage">管理</string>
     <string name="saved_packages_select_all">全选</string>
     <string name="saved_packages_selected_count">已选 %1$s 项</string>
