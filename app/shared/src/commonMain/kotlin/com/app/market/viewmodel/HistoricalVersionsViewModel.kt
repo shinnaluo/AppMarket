@@ -23,6 +23,8 @@ import com.app.market.resources.Res
 data class HistoricalVersionsUiState(
     val loading: Boolean = true,
     val loadingMore: Boolean = false,
+    /** 翻页失败：只在列表底部提示并给重试，不要拿它当整页错误把列表顶下去 */
+    val loadMoreFailed: Boolean = false,
     val errorMessage: String = "",
     val items: List<HistoricalVersion> = emptyList(),
     val nextOffset: Int? = 0,
@@ -43,7 +45,7 @@ class HistoricalVersionsViewModel(
 
     fun load(appId: Long, packageName: String) {
         val key = appId to packageName
-        if (loadedKey == key || _uiState.value.loading && loadedKey != null) return
+        if (loadedKey == key) return
         loadedKey = key
         _uiState.value = HistoricalVersionsUiState()
         viewModelScope.launch {
@@ -71,7 +73,7 @@ class HistoricalVersionsViewModel(
     fun loadMore(appId: Long, packageName: String) {
         val offset = _uiState.value.nextOffset ?: return
         if (_uiState.value.loading || _uiState.value.loadingMore) return
-        _uiState.update { it.copy(loadingMore = true, errorMessage = "") }
+        _uiState.update { it.copy(loadingMore = true, loadMoreFailed = false) }
         viewModelScope.launch {
             runCatchingCancellable { wandoujia.historicalVersions(appId, packageName, offset) }
                 .onSuccess { page ->
@@ -79,19 +81,14 @@ class HistoricalVersionsViewModel(
                         val known = state.items.asSequence().map { it.versionId }.toHashSet()
                         state.copy(
                             loadingMore = false,
+                            loadMoreFailed = false,
                             items = state.items + page.items.filterNot { it.versionId in known },
                             nextOffset = page.nextOffset,
-                            errorMessage = "",
                         )
                     }
                 }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(
-                            loadingMore = false,
-                            errorMessage = error.friendlyErrorMessage(getString(Res.string.request_failed)),
-                        )
-                    }
+                .onFailure {
+                    _uiState.update { it.copy(loadingMore = false, loadMoreFailed = true) }
                 }
         }
     }

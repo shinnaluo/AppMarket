@@ -271,6 +271,7 @@
     <string name="image_save_unsupported">保存图片仅在 Android 上可用</string>
     <string name="fork_search_hint">搜索 fork 或上游仓库名</string>
     <string name="load_failed">加载失败</string>
+    <string name="delete_failed_count">%1$d 项删除失败</string>
     <string name="delete_failed">删除失败</string>
     <string name="link_copied">已复制链接</string>
     <string name="sort_default">默认</string>

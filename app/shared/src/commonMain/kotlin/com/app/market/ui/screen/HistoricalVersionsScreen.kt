@@ -37,6 +37,7 @@ import com.app.market.resources.download_finished
 import com.app.market.resources.download_paused
 import com.app.market.resources.downloading_short
 import com.app.market.resources.historical_versions_title
+import com.app.market.resources.load_more_failed_retry
 import com.app.market.resources.installing_short
 import com.app.market.resources.no_historical_versions
 import com.app.market.resources.retry
@@ -117,7 +118,8 @@ fun HistoricalVersionsScreen(
                 }
             }
 
-            if (state.errorMessage.isNotBlank()) {
+            // 首屏失败才占整页错误位；翻页失败放到底部，跟搜索结果、今日页保持同一套规则
+            if (state.items.isEmpty() && state.errorMessage.isNotBlank()) {
                 item(key = "error-${state.errorMessage}") {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(24.dp),
@@ -160,6 +162,14 @@ fun HistoricalVersionsScreen(
 
             if (state.loadingMore) {
                 item(key = "loading-more") { LoadingBox(Modifier.fillMaxWidth().padding(20.dp)) }
+            } else if (state.loadMoreFailed) {
+                item(key = "load-more-failed") {
+                    AppTextButton(
+                        text = stringResource(Res.string.load_more_failed_retry),
+                        onClick = { viewModel.retry(appId, packageName) },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    )
+                }
             }
         }
     }

@@ -271,6 +271,7 @@
     <string name="image_save_unsupported">Saving images is only available on Android</string>
     <string name="fork_search_hint">Search fork or upstream repo</string>
     <string name="load_failed">Load failed</string>
+    <string name="delete_failed_count">%1$d item(s) failed to delete</string>
     <string name="delete_failed">Delete failed</string>
     <string name="link_copied">Link copied</string>
     <string name="sort_default">Default</string>

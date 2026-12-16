@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import com.app.market.resources.delete_failed
+import com.app.market.resources.delete_failed_count
 import com.app.market.resources.load_failed
 import com.app.market.resources.Res
 
@@ -115,7 +116,10 @@ class SavedPackagesViewModel(
                     .onFailure { failed++ }
             }
             if (failed > 0) {
-                uiPlatform.showToast(getString(Res.string.delete_failed))
+                // 一批几十个里挂掉几个，只说「删除失败」等于没说，带上条数
+                uiPlatform.showToast(
+                    getString(Res.string.delete_failed_count, failed),
+                )
                 // 只有存在失败时才需要回读校验，成功路径的本地移除已经是准的
                 refresh(showLoading = false)
             }
