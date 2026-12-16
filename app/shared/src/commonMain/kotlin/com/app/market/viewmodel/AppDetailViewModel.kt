@@ -39,6 +39,11 @@ data class AppDetailUiState(
     val detail: AppDetail? = null,
     /** Primary action for [detail]; derived from the app's resolved installed version (no I/O). */
     val actionKind: AppActionKind? = null,
+    /**
+     * 评论区/同开发者这类「可有可无的附属区」拉取失败。
+     * 以前失败被静默吞掉，界面看起来像「这应用没人评价」，用户没有任何重试入口。
+     */
+    val optionalFailed: Boolean = false,
 )
 
 class AppDetailViewModel(
@@ -61,6 +66,7 @@ class AppDetailViewModel(
 
     // in-flight 去重靠 job 而非布尔标记：失败后必须允许重新加载，否则错误态永久卡死
     private var loadJob: Job? = null
+    private var lastSource: AppSource? = null
     private val pendingDownloads = mutableSetOf<String>()
 
     init {
@@ -79,6 +85,7 @@ class AppDetailViewModel(
     ) {
         if (loadJob?.isActive == true) return
         if (_uiState.value.detail != null) return
+        lastSource = source
         _uiState.update { it.copy(loading = true, errorMessage = "") }
         loadJob = viewModelScope.launch {
             try {
@@ -103,6 +110,7 @@ class AppDetailViewModel(
     private fun loadOptionalSections(source: AppSource, detail: AppDetail) {
         viewModelScope.launch {
             prefs.initialized.first { it }
+            _uiState.update { it.copy(optionalFailed = false) }
             supervisorScope {
                 if (prefs.showAppComments.value) launch {
                     runCatchingCancellable { sources.appComments(source, detail.app) }
@@ -114,13 +122,22 @@ class AppDetailViewModel(
                                 )
                             }
                         }
+                        .onFailure { _uiState.update { state -> state.copy(optionalFailed = true) } }
                 }
                 if (prefs.showSameDeveloper.value) launch {
                     runCatchingCancellable { sources.sameDeveloperApps(source, detail.app) }
                         .onSuccess { apps -> updateCurrentDetail(detail) { it.copy(sameDeveloperApps = apps) } }
+                        .onFailure { _uiState.update { state -> state.copy(optionalFailed = true) } }
                 }
             }
         }
+    }
+
+    /** 附属区（评论/同开发者）拉取失败后的重试入口。 */
+    fun retryOptionalSections() {
+        val detail = _uiState.value.detail ?: return
+        val source = lastSource ?: detail.app.source
+        loadOptionalSections(source, detail)
     }
 
     /** 匿名第三方商店不认识本机，已安装版本得自己补，否则已装应用会显示成「安装」。 */

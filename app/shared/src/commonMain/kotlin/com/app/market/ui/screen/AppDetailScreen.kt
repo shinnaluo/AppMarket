@@ -127,6 +127,7 @@ import com.app.market.resources.image_saved
 import com.app.market.resources.introduction
 import com.app.market.resources.more_options
 import com.app.market.resources.no_other_app_store
+import com.app.market.resources.load_more_failed_retry
 import com.app.market.resources.num_comments
 import com.app.market.resources.open
 import com.app.market.resources.open_in_other_app_store
@@ -148,6 +149,7 @@ import com.app.market.ui.component.AppActionButton
 import com.app.market.ui.component.AppAsyncImage
 import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.AppIcon
+import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.component.AppVideoViewer
 import com.app.market.ui.component.CollapsibleMarketScaffold
 import com.app.market.ui.component.LoadingBox
@@ -413,6 +415,7 @@ fun AppDetailScreen(
                         DetailPhase.Content -> current?.let { detail ->
                             AppDetailContent(
                                 current = detail,
+                                optionalFailed = state.optionalFailed,
                                 downloadStates = downloadStates,
                                 showComments = showComments,
                                 showSameDeveloper = showSameDeveloper,
@@ -468,6 +471,7 @@ private enum class DetailPhase { Loading, Error, Content }
 @Composable
 private fun AppDetailContent(
     current: AppDetail,
+    optionalFailed: Boolean,
     downloadStates: State<Map<String, DownloadState>>,
     showComments: Boolean,
     showSameDeveloper: Boolean,
@@ -669,6 +673,17 @@ private fun AppDetailContent(
                         }
                     }
                 }
+            }
+        }
+
+        // 评论/同开发者拉取失败时给一条重试，别让「拉失败」长得像「这应用没内容」
+        if (optionalFailed && (showComments || showSameDeveloper)) {
+            item(key = "optional-retry") {
+                AppTextButton(
+                    text = stringResource(Res.string.load_more_failed_retry),
+                    onClick = { viewModel.retryOptionalSections() },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                )
             }
         }
 

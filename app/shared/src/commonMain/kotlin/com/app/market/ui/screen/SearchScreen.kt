@@ -89,6 +89,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.resources.Res
+import com.app.market.resources.retry
 import com.app.market.resources.cancel
 import com.app.market.resources.clear_history
 import com.app.market.resources.nav_search
@@ -100,6 +101,7 @@ import com.app.market.resources.search_history
 import com.app.market.resources.update
 import com.app.market.ui.component.AdaptiveTopAppBar
 import com.app.market.ui.component.AppRow
+import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.component.LoadingBox
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SelectChip
@@ -438,11 +440,20 @@ private fun SearchResultsList(
         if (state.loading && state.results.isNotEmpty()) item(key = "loading") { LoadingBox() }
         if (state.errorMessage.isNotEmpty()) {
             item(key = "error") {
-                Text(
-                    state.errorMessage,
-                    color = MiuixTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        state.errorMessage,
+                        color = MiuixTheme.colorScheme.onErrorContainer,
+                    )
+                    // 超时/断网时以前只有一行红字，得自己再敲一遍关键词；给一条就地重试
+                    AppTextButton(
+                        text = stringResource(Res.string.retry),
+                        onClick = { viewModel.runSearch() },
+                    )
+                }
             }
         } else if (state.showNoResults) {
             item(key = "empty") {
