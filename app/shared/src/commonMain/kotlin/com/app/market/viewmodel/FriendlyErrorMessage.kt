@@ -19,8 +19,9 @@ internal fun Throwable.friendlyErrorMessage(fallback: String): String {
         this is HttpRequestTimeoutException -> fallback
         this is IOException -> fallback
         raw == null -> fallback
-        // 英文界面下别把数据层的中文业务句子原样抛出来：那半句中文比「出错了」更难读
-        AppTextLocale.isEnglish && AppTextLocale.looksChinese(raw) -> fallback
+        // 英文界面下别把数据层的中文业务句子原样抛出来：那半句中文比「出错了」更难读。
+        // 但直接退成兜底又等于「什么都不告诉用户」，先按站点 + 失败类型翻成一句英文
+        AppTextLocale.isEnglish && AppTextLocale.looksChinese(raw) -> marketErrorSentence(raw) ?: fallback
         // 平台实现没套 kotlinx.io 的异常时，靠关键字识别，避免英文原句漏出去
         looksLikeTransportFailure(raw) -> fallback
         else -> raw

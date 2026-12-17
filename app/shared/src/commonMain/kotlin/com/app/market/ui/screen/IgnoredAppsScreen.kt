@@ -33,6 +33,7 @@ import com.app.market.resources.ignored_once
 import com.app.market.resources.ignored_search_hint
 import com.app.market.resources.ignored_permanent
 import com.app.market.resources.no_ignored
+import com.app.market.resources.no_results
 import com.app.market.resources.restore
 import com.app.market.resources.system_app_tag
 import com.app.market.ui.component.AppCompactButton
@@ -78,7 +79,12 @@ fun IgnoredAppsScreen(
         state.once.filter { it.matches(query) }
     }
     val onceTitle = stringResource(Res.string.ignored_once)
-    val emptyHint = stringResource(Res.string.no_ignored)
+    // 搜索无匹配 ≠ 一项都没忽略：前者该说「没有匹配」，后者才是「暂无忽略」
+    val emptyHint = if (query.isBlank()) {
+        stringResource(Res.string.no_ignored)
+    } else {
+        stringResource(Res.string.no_results)
+    }
     val systemTag = stringResource(Res.string.system_app_tag)
 
     MarketScaffold(title = stringResource(Res.string.ignored_apps), onBack = onBack) { innerPadding, backdropModifier, scrollBehavior ->
@@ -135,6 +141,8 @@ fun IgnoredAppsScreen(
                 entries = once,
                 emptyHint = emptyHint,
                 systemTag = systemTag,
+                // 一次性忽略是绑在版本号上的：不写版本，用户会误当「这个应用永久不提醒了」
+                showVersion = true,
                 onOpenDetail = onOpenDetail,
                 onRestore = { viewModel.removeOnce(it.packageName) },
             )
@@ -180,6 +188,7 @@ private fun LazyListScope.ignoredSection(
     onOpenDetail: (IgnoredUpdate) -> Unit,
     onRestore: (IgnoredUpdate) -> Unit,
     isFirst: Boolean = false,
+    showVersion: Boolean = false,
 ) {
     item(key = "title-$title") {
         SectionTitle(text = title, topPadding = if (isFirst) 0.dp else 20.dp)
@@ -205,6 +214,7 @@ private fun LazyListScope.ignoredSection(
                 IgnoredAppRow(
                     entry = entry,
                     systemTag = systemTag,
+                    showVersion = showVersion,
                     onOpenDetail = onOpenDetail,
                     onRestore = onRestore,
                 )
@@ -219,7 +229,14 @@ private fun IgnoredAppRow(
     systemTag: String,
     onOpenDetail: (IgnoredUpdate) -> Unit,
     onRestore: (IgnoredUpdate) -> Unit,
+    showVersion: Boolean = false,
 ) {
+    // 系统应用原来只写「系统应用」，包名整个丢掉，同名应用无从分辨
+    val subtitle = buildList {
+        if (entry.isSystemApp) add(systemTag)
+        add(entry.packageName)
+        if (showVersion && entry.versionName.isNotBlank()) add("v${entry.versionName}")
+    }.joinToString(" · ")
     Row(
         Modifier
             .fillMaxWidth()
@@ -242,7 +259,7 @@ private fun IgnoredAppRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (entry.isSystemApp) systemTag else entry.packageName,
+                text = subtitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MiuixTheme.textStyles.body2,
