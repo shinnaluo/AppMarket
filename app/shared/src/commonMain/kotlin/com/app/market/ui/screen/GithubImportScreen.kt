@@ -115,7 +115,8 @@ fun GithubImportScreen(
                     AppQuietButton(
                         text = stringResource(Res.string.import_verify_apk),
                         onClick = viewModel::verifySelected,
-                        enabled = state.selectedCount > 0,
+                        // 有一批在跑（验证或导入共用这组计数）时不能再点，否则计数会被重置
+                        enabled = state.selectedCount > 0 && state.verifyTotal == 0,
                     )
                     AppQuietButton(
                         text = stringResource(Res.string.import_clear_selection),
@@ -134,7 +135,7 @@ fun GithubImportScreen(
                         stringResource(Res.string.import_action_empty)
                     },
                     onClick = viewModel::importSelected,
-                    enabled = state.selectedCount > 0 && !state.loading,
+                    enabled = state.selectedCount > 0 && !state.loading && state.verifyTotal == 0,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

@@ -38,6 +38,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.jetbrains.compose.resources.getString
+import com.app.market.resources.import_verify_none
+import com.app.market.resources.import_done_add_failed
+import com.app.market.resources.import_done_skipped_both
 
 /** 导入页的四种来源，和 G-Update 的 StarListActivity 对齐。 */
 enum class ImportSource { MINE, USER, LIST, SEARCH }
@@ -344,10 +347,23 @@ class GithubImportViewModel(
         }
     }
 
-    /** 验证 APK：把选中项的包名读出来，读不出的留在原地下次再试。 */
+    /**
+     * 验证 APK：把选中项的包名读出来，读不出的留在原地下次再试。
+     *
+     * [GithubImportUiState.verifyTotal] 大于 0 表示正有一批在跑（验证或导入时共用这组计数），
+     * 这时再点一次会另起一批并重置计数，进度条直接乱跳，所以直接挡掉。
+     */
     fun verifySelected() {
-        val targets = _uiState.value.items.filter { it.selected && it.pkg.isBlank() }
-        if (targets.isEmpty()) return
+        val current = _uiState.value
+        if (current.verifyTotal > 0) return
+        val targets = current.items.filter { it.selected && it.pkg.isBlank() }
+        if (targets.isEmpty()) {
+            // 选中的都验证过了：以前这里直接 return，按钮一点反应都没有
+            viewModelScope.launch {
+                _uiState.update { it.copy(message = getString(Res.string.import_verify_none)) }
+            }
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(verifyDone = 0, verifyTotal = targets.size) }
             // 几个协程并行写同一个计数会丢数（进度条卡住不动），用锁护住
@@ -415,6 +431,8 @@ class GithubImportViewModel(
      * 免得加入一条永远判不出更新的死条目。
      */
     fun importSelected() {
+        // 已经有一批在跑就别再起一批（按钮也会灰掉，这里兜底）
+        if (_uiState.value.verifyTotal > 0) return
         val selected = _uiState.value.items.filter { it.selected }
         if (selected.isEmpty()) {
             viewModelScope.launch {
@@ -425,14 +443,17 @@ class GithubImportViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, verifyDone = 0, verifyTotal = selected.size) }
             var imported = 0
-            var skipped = 0
+            // 跳过要分两种原因：读不出包名（网络/仓库里没 APK）和写入失败。
+            // 以前两种都算「读不出包名」，明明是本地写入失败也会被这么告知。
+            var noPkg = 0
+            var addFailed = 0
             var done = 0
             selected.forEach { item ->
                 val pkg = item.pkg.ifBlank {
                     probeSemaphore.withPermit { probe.probe(item.owner, item.name) }.getOrDefault("")
                 }
                 val ok = pkg.isNotBlank() && repo.add(item.owner, item.name, pkg, item.name)
-                if (ok) imported++ else skipped++
+                if (ok) imported++ else if (pkg.isBlank()) noPkg++ else addFailed++
                 done++
                 _uiState.update { state ->
                     state.copy(
@@ -451,10 +472,19 @@ class GithubImportViewModel(
                     )
                 }
             }
-            val msg = if (skipped == 0) {
-                getString(Res.string.import_done, imported.toString())
-            } else {
-                getString(Res.string.import_done_skipped, imported.toString(), skipped.toString())
+            val msg = when {
+                noPkg == 0 && addFailed == 0 -> getString(Res.string.import_done, imported.toString())
+                addFailed == 0 ->
+                    getString(Res.string.import_done_skipped, imported.toString(), noPkg.toString())
+                noPkg == 0 ->
+                    getString(Res.string.import_done_add_failed, imported.toString(), addFailed.toString())
+                else -> getString(
+                    Res.string.import_done_skipped_both,
+                    imported.toString(),
+                    (noPkg + addFailed).toString(),
+                    noPkg.toString(),
+                    addFailed.toString(),
+                )
             }
             _uiState.update { it.copy(loading = false, verifyTotal = 0, verifyDone = 0, message = msg) }
         }

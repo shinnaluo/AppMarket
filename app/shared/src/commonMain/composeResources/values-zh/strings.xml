@@ -602,6 +602,9 @@
     <string name="import_action_empty">导入已选</string>
     <string name="import_done">已导入 %1$d 项</string>
     <string name="import_done_skipped">已导入 %1$d 项，跳过 %2$d 项（读不出包名）</string>
+    <string name="import_verify_none">选中的仓库都已读取到包名，无需再验证</string>
+    <string name="import_done_add_failed">已导入 %1$d 项，%2$d 项写入失败</string>
+    <string name="import_done_skipped_both">已导入 %1$d 项，跳过 %2$d 项（%3$d 项读不出包名、%4$d 项写入失败）</string>
     <string name="import_already">已跟踪</string>
     <string name="import_ignore">忽略</string>
     <string name="import_ignored_toast">已忽略 %1$s，可用「恢复忽略」找回</string>

@@ -602,6 +602,9 @@
     <string name="import_action_empty">Import selected</string>
     <string name="import_done">Imported %1$d</string>
     <string name="import_done_skipped">Imported %1$d, skipped %2$d (no package name)</string>
+    <string name="import_verify_none">Selected repos already have package names; nothing to verify</string>
+    <string name="import_done_add_failed">Imported %1$d, %2$d failed to save</string>
+    <string name="import_done_skipped_both">Imported %1$d, skipped %2$d (%3$d without a package name, %4$d failed to save)</string>
     <string name="import_already">Tracked</string>
     <string name="import_ignore">Ignore</string>
     <string name="import_ignored_toast">Ignored %1$s, use "Restore ignored" to bring it back</string>
