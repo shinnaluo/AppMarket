@@ -268,7 +268,8 @@ private fun DownloadingAppRow(
             )
             Text(
                 text = statusText(state),
-                maxLines = 1,
+                // 失败那句通常带「去哪儿开权限」的指引，一行会被省略号吃掉关键半句
+                maxLines = if (state.phase == DownloadPhase.FAILED) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MiuixTheme.textStyles.body2,
                 // 失败的副标题用警示色，别和「下载中 42%」一个灰

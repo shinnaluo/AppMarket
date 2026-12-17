@@ -57,7 +57,15 @@ import kotlinx.serialization.json.put
  * 优先稳定版，只有当用户为该仓库打开"偏好预发布"时才取 prerelease；没有任何非 draft 条目时
  * 回退到最新一条。资源过滤同 G-Update：arm64 存在时丢掉 armeabi/x86 分包。
  */
-private const val CHECK_TIMEOUT_MS = 20_000L
+private const val CHECK_TIMEOUT_MS = 30_000L
+
+/**
+ * 补跑那轮的等待上限：比首轮短，避免用户盯着屏幕等两遍。
+ *
+ * 首轮从 20 秒提到 30 秒，是因为国内直连 api.github.com 经常在 20 秒边缘抖一下；
+ * 既然还会补跑一轮，首轮就没必要卡得太紧。
+ */
+private const val CHECK_RETRY_TIMEOUT_MS = 20_000L
 
 /** 同时在飞的仓库检查数；和 HttpClientFactory 放开的连接数配套。 */
 private const val CHECK_CONCURRENCY = 12
@@ -199,16 +207,24 @@ internal class GithubUpdateRepositoryImpl(
         val stale = first.withIndex().filter { entry ->
             entry.value.error?.let { CheckFailure.isNetwork(it) } == true
         }
-        if (stale.isEmpty() || stale.size == first.size) return first
+        if (stale.isEmpty()) return first
+        // 全都失败时只补跑「超时」：DNS / 连接失败说明是真没网，再等一轮只是让用户多盯几十秒。
+        // 原来这里是「全失败就一律不补跑」，而集体超时恰恰是最该再问一次的情况。
+        val retryable = if (stale.size == first.size) {
+            stale.filter { CheckFailure.kindOf(it.value.error.orEmpty()) == CheckFailure.TIMEOUT }
+        } else {
+            stale
+        }
+        if (retryable.isEmpty()) return first
         delay(1_200)
         val fixed = first.toMutableList()
         coroutineScope {
             val semaphore = Semaphore(6)
-            stale.map { (index, _) ->
+            retryable.map { (index, _) ->
                 async(Dispatchers.Default) {
                     val app = apps.getOrNull(index) ?: return@async
                     val again = semaphore.withPermit {
-                        withTimeoutOrNull(CHECK_TIMEOUT_MS) {
+                        withTimeoutOrNull(CHECK_RETRY_TIMEOUT_MS) {
                             runCatching { fetchLatest(app) }.getOrNull()
                         }
                     } ?: return@async

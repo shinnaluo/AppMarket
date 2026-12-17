@@ -649,14 +649,14 @@
     <string name="download_redirect_insecure">下载被重定向到非加密地址，已中止</string>
     <string name="download_https_only">只允许从 HTTPS 地址下载</string>
     <string name="download_route_switch">这条线路不通，正在换第 %1$d/%2$d 条：%3$s</string>
-    <string name="install_failed_unknown_sources">没有安装未知来源应用的权限，去系统设置里给「自家小店」打开就能继续</string>
+    <string name="install_failed_unknown_sources">缺少「安装未知应用」权限，去系统设置里开一下</string>
     <string name="install_failed_shizuku_missing">Shizuku 没有运行，先启动 Shizuku 再重试</string>
     <string name="install_failed_shizuku_denied">Shizuku 权限被拒绝了，在 Shizuku 里允许「自家小店」</string>
     <string name="install_failed_root">没有拿到 Root 权限，换个安装方式再试</string>
     <string name="install_failed_third_party">系统安装器不给用，换一种安装方式</string>
     <string name="install_failed_network">网络连接失败，检查网络后重试</string>
-    <string name="install_failed_storage">存储写入失败，可能是空间不足或权限被限制</string>
-    <string name="install_failed_integrity">安装包校验没通过，可能下载不完整，重新下载即可</string>
+    <string name="install_failed_storage">存储写入失败，可能空间不足或权限受限</string>
+    <string name="install_failed_integrity">安装包校验没通过，建议重新下载一次</string>
     <string name="install_failed_session">系统安装会话失败，重试一次通常就好</string>
     <string name="install_failed_cancelled">安装已取消</string>
 </resources>
