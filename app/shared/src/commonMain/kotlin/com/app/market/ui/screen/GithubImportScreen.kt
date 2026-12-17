@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,7 +28,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.app.market.domain.model.github.GithubGroup
 import com.app.market.domain.model.github.StarClassifier
 import com.app.market.domain.model.github.RepoKind
 import com.app.market.resources.import_tab_fork
@@ -44,6 +49,19 @@ import com.app.market.resources.import_group_app
 import com.app.market.resources.import_group_module
 import com.app.market.resources.import_group_lsp
 import com.app.market.resources.import_group_home
+import com.app.market.resources.import_group_auto
+import com.app.market.resources.import_group_new
+import com.app.market.resources.import_group_name
+import com.app.market.resources.import_group_members
+import com.app.market.resources.import_group_add
+import com.app.market.resources.import_group_add_hint
+import com.app.market.resources.import_group_rename
+import com.app.market.resources.import_group_delete
+import com.app.market.resources.import_group_empty
+import com.app.market.resources.import_group_remove
+import com.app.market.resources.import_group_put
+import com.app.market.resources.cancel
+import com.app.market.resources.confirm
 import com.app.market.resources.import_group_other
 import com.app.market.resources.Res
 import com.app.market.resources.github_import
@@ -89,6 +107,7 @@ import com.app.market.ui.component.AppCompactButton
 import com.app.market.ui.component.AppQuietButton
 import com.app.market.ui.component.AppShapes
 import com.app.market.ui.component.EmptyHint
+import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.component.ErrorLine
 import com.app.market.ui.component.MarketScaffold
 import com.app.market.ui.component.MessageAutoDismiss
@@ -103,6 +122,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.window.WindowDialog
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -119,6 +139,11 @@ fun GithubImportScreen(
     onBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val activeGroup = state.activeGroup
+    var creatingGroup by remember { mutableStateOf(false) }
+    var renamingGroup by remember { mutableStateOf<GithubGroup?>(null) }
+    var groupNameInput by remember { mutableStateOf("") }
+    var addingMember by remember { mutableStateOf(false) }
 
     // 提示条是「刚才这次操作的结果」，不是常驻状态：几秒后自动收掉，
     // 否则「已导入 12 条」会一直挂在列表顶上，被误读成当前状态。
@@ -259,6 +284,82 @@ fun GithubImportScreen(
                     )
                 }
             }
+            item(key = "groups") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SelectChip(
+                        text = stringResource(Res.string.import_group_auto),
+                        active = state.activeGroupId == null,
+                        onClick = { viewModel.setActiveGroup(null) },
+                    )
+                    state.groups.forEach { group ->
+                        SelectChip(
+                            text = group.name,
+                            active = state.activeGroupId == group.id,
+                            onClick = { viewModel.setActiveGroup(group.id) },
+                        )
+                    }
+                    SelectChip(
+                        text = stringResource(Res.string.import_group_new),
+                        active = false,
+                        onClick = {
+                            groupNameInput = ""
+                            creatingGroup = true
+                        },
+                    )
+                }
+            }
+            if (activeGroup != null) {
+                // 自定义分组：只列组内成员，操作都摆在这一行里（添加 / 重命名 / 删除）
+                item(key = "group-actions") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.import_group_members, activeGroup.keys.size),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = stringResource(Res.string.import_group_add),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier.clickable { addingMember = true },
+                        )
+                        Text(
+                            text = stringResource(Res.string.import_group_rename),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.clickable {
+                                groupNameInput = activeGroup.name
+                                renamingGroup = activeGroup
+                            },
+                        )
+                        Text(
+                            text = stringResource(Res.string.import_group_delete),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.error,
+                            modifier = Modifier.clickable { viewModel.deleteGroup(activeGroup.id) },
+                        )
+                    }
+                }
+                if (activeGroup.keys.isEmpty()) {
+                    item(key = "group-empty") {
+                        EmptyHint(text = stringResource(Res.string.import_group_empty), verticalPadding = 32)
+                    }
+                }
+                items(activeGroup.keys, key = { "member-$it" }) { key ->
+                    val known = state.items.firstOrNull { it.id == key }
+                        ?: state.ignoredItems.firstOrNull { it.id == key }
+                    GroupMemberRow(
+                        fullName = key,
+                        description = known?.description.orEmpty(),
+                        onRemove = { viewModel.toggleGroupMember(activeGroup.id, key) },
+                    )
+                }
+            } else {
             item(key = "filters") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -309,6 +410,140 @@ fun GithubImportScreen(
                     )
                 }
             }
+            }
+        }
+
+        // 新建 / 重命名分组：名称在对话框里输，确认后才落盘
+        WindowDialog(
+            show = creatingGroup || renamingGroup != null,
+            title = stringResource(
+                if (renamingGroup != null) Res.string.import_group_rename else Res.string.import_group_new,
+            ),
+            onDismissRequest = {
+                creatingGroup = false
+                renamingGroup = null
+            },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextField(
+                    value = groupNameInput,
+                    onValueChange = { groupNameInput = it },
+                    label = stringResource(Res.string.import_group_name),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    AppTextButton(
+                        modifier = Modifier.weight(1f),
+                        text = stringResource(Res.string.cancel),
+                        onClick = {
+                            creatingGroup = false
+                            renamingGroup = null
+                        },
+                    )
+                    AppTextButton(
+                        modifier = Modifier.weight(1f),
+                        text = stringResource(Res.string.confirm),
+                        enabled = groupNameInput.isNotBlank(),
+                        onClick = {
+                            val name = groupNameInput.trim()
+                            val renaming = renamingGroup
+                            if (renaming != null) viewModel.renameGroup(renaming.id, name) else viewModel.createGroup(name)
+                            creatingGroup = false
+                            renamingGroup = null
+                        },
+                    )
+                }
+            }
+        }
+
+        // 往分组里加项目：直接列当前来源的候选，点一下就进组/出组
+        WindowDialog(
+            show = addingMember,
+            title = stringResource(Res.string.import_group_add),
+            onDismissRequest = { addingMember = false },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.items.isEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.import_group_add_hint),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
+                        items(state.items, key = { "pick-${it.id}" }) { item ->
+                            val inGroup = activeGroup?.keys?.contains(item.id) == true
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        activeGroup?.let { viewModel.toggleGroupMember(it.id, item.fullName) }
+                                    }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = item.fullName,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (inGroup) Res.string.import_group_remove else Res.string.import_group_put,
+                                    ),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = if (inGroup) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+                AppTextButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = stringResource(Res.string.confirm),
+                    onClick = { addingMember = false },
+                )
+            }
+        }
+    }
+}
+
+/** 分组里的一个仓库：名称 + 全名，右侧一个「移出」。 */
+@Composable
+private fun GroupMemberRow(
+    fullName: String,
+    description: String,
+    onRemove: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = fullName,
+                    style = MiuixTheme.textStyles.body1,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+                if (description.isNotBlank()) {
+                    Text(
+                        text = description,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Text(
+                text = stringResource(Res.string.import_group_remove),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.clickable(onClick = onRemove),
+            )
         }
     }
 }

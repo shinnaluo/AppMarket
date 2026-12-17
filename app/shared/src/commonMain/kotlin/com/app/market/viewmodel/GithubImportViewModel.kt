@@ -3,6 +3,7 @@ package com.app.market.viewmodel
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.app.market.domain.model.github.GithubGroup
 import com.app.market.domain.model.github.GithubRepoSummary
 import com.app.market.domain.model.github.RepoLink
 import com.app.market.domain.model.github.RepoLinkKind
@@ -86,7 +87,17 @@ data class GithubImportUiState(
     val filter: ImportFilter = ImportFilter.ALL,
     val verifyDone: Int = 0,
     val verifyTotal: Int = 0,
+    /** 用户自建分组（跨来源，手工维护）。 */
+    val groups: List<GithubGroup> = emptyList(),
+    /** 正在看的分组；null 表示按类型自动分组。 */
+    val activeGroupId: String? = null,
 ) {
+    /** 当前查看的自定义分组；没选中就是 null。 */
+    val activeGroup: GithubGroup? get() = groups.firstOrNull { it.id == activeGroupId }
+
+    /** 组内成员（`owner/repo` 小写全名）。 */
+    val groupKeys: List<String> get() = activeGroup?.keys.orEmpty()
+
     val selectedCount: Int get() = items.count { it.selected }
 
     val visible: List<ImportCandidate>
@@ -99,7 +110,7 @@ data class GithubImportUiState(
     /** 按项目形态分组的候选：安卓应用 → 面具模块 → HA 集成 → 其他。 */
     val grouped: List<Pair<String, List<ImportCandidate>>>
         get() {
-            val order = listOf(RepoKind.APP, RepoKind.MODULE, RepoKind.LSP, RepoKind.HOME, RepoKind.OTHER)
+            val order = listOf(RepoKind.APP, RepoKind.LSP, RepoKind.MODULE, RepoKind.HOME, RepoKind.OTHER)
             return order.mapNotNull { kind ->
                 val rows = visible.filter { it.kind == kind }
                 if (rows.isEmpty()) null else kind to rows
@@ -148,6 +159,15 @@ class GithubImportViewModel(
                             },
                         ignoredItems = state.ignoredItems.filterNot { it.id in keys },
                     )
+                }
+            }
+        }
+        viewModelScope.launch {
+            repo.groups.collect { list ->
+                _uiState.update { state ->
+                    // 分组被删掉时要把选中态一起清掉，否则停在「不存在的分组」上是一片空白
+                    val active = state.activeGroupId?.takeIf { id -> list.any { it.id == id } }
+                    state.copy(groups = list, activeGroupId = active)
                 }
             }
         }
@@ -373,11 +393,11 @@ class GithubImportViewModel(
             .map { (_, item) -> item }
     }
 
-    /** 类型排序权重，和用户要的「APP、面具、HA、其他」顺序一致。 */
+    /** 类型排序权重，和用户要的「APP、LSP 模块、面具模块、HA、其他」顺序一致。 */
     private fun kindTier(kind: String): Int = when (kind) {
         RepoKind.APP -> 0
-        RepoKind.MODULE -> 1
-        RepoKind.LSP -> 2
+        RepoKind.LSP -> 1
+        RepoKind.MODULE -> 2
         RepoKind.HOME -> 3
         else -> 4
     }
@@ -387,6 +407,41 @@ class GithubImportViewModel(
         StarClassifier.StarQuality.MAYBE -> 1
         StarClassifier.StarQuality.ARCHIVED -> 2
         StarClassifier.StarQuality.OTHER -> 3
+    }
+
+    /** 切到某个自定义分组；传 null 回到按类型自动分组。 */
+    fun setActiveGroup(id: String?) {
+        _uiState.update { it.copy(activeGroupId = id, filter = ImportFilter.ALL) }
+    }
+
+    fun createGroup(name: String) {
+        viewModelScope.launch {
+            val id = repo.createGroup(name)
+            _uiState.update { it.copy(activeGroupId = id) }
+        }
+    }
+
+    fun renameGroup(id: String, name: String) {
+        viewModelScope.launch { repo.renameGroup(id, name) }
+    }
+
+    fun deleteGroup(id: String) {
+        viewModelScope.launch {
+            repo.deleteGroup(id)
+            _uiState.update { it.copy(activeGroupId = null) }
+        }
+    }
+
+    /** 加入 / 移出一个仓库；[fullName] 传候选的全名即可。 */
+    fun toggleGroupMember(groupId: String, fullName: String) {
+        val group = _uiState.value.groups.firstOrNull { it.id == groupId } ?: return
+        viewModelScope.launch {
+            if (fullName.lowercase() in group.keys) {
+                repo.removeFromGroup(groupId, fullName)
+            } else {
+                repo.addToGroup(groupId, fullName)
+            }
+        }
     }
 
     fun toggle(id: String) {

@@ -112,6 +112,19 @@ object RepoKind {
     const val OTHER = "other"
 }
 
+/**
+ * 用户自建的仓库分组。
+ *
+ * 默认的类型分组（安卓应用 / LSP 模块 / 面具模块 / HA / 其他）是自动判的，判错或想按自己的
+ * 用法归类时没处下手，所以另开一套手工分组：[keys] 里是 `owner/repo` 的小写全名，
+ * 同一个仓库可以同时存在多个分组里，互不影响。
+ */
+data class GithubGroup(
+    val id: String,
+    val name: String,
+    val keys: List<String> = emptyList(),
+)
+
 /** 打包（Actions 运行）状态的稳定编码，跨层传递一律用它。 */
 object PackStatus {
     const val QUEUED = "queued"

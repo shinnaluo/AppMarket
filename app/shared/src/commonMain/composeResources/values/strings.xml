@@ -677,8 +677,20 @@
     <string name="import_restore">Restore</string>
     <string name="import_group_app">Android apps</string>
     <string name="import_group_module">Magisk modules</string>
+    <string name="import_group_auto">Auto</string>
+    <string name="import_group_new">+ New group</string>
+    <string name="import_group_name">Group name</string>
+    <string name="import_group_members">%1$d repos</string>
+    <string name="import_group_add">Add</string>
+    <string name="import_group_add_hint">Load a source first, then pick repos to put in this group.</string>
+    <string name="import_group_rename">Rename</string>
+    <string name="import_group_delete">Delete</string>
+    <string name="import_group_empty">No repos in this group yet</string>
+    <string name="import_group_remove">Remove</string>
+    <string name="import_group_put">Add</string>
     <string name="import_group_lsp">LSP modules</string>
     <string name="import_group_home">HA integrations</string>
     <string name="import_group_other">Others</string>
-    <string name="github_pending_check">Not checked yet — tap refresh</string>
+    <string name="github_check_now">Check now</string>
+    <string name="github_pending_check">Not checked yet</string>
 </resources>

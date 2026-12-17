@@ -156,8 +156,8 @@ internal fun GithubForkPane(
     val kindFilters = listOf(
         stringResource(Res.string.filter_all) to active.size,
         stringResource(Res.string.repo_kind_app) to appCount,
-        stringResource(Res.string.repo_kind_module) to active.count { it.kind == RepoKind.MODULE },
         stringResource(Res.string.repo_kind_lsp) to active.count { it.kind == RepoKind.LSP },
+        stringResource(Res.string.repo_kind_module) to active.count { it.kind == RepoKind.MODULE },
         stringResource(Res.string.repo_kind_home) to active.count { it.kind == RepoKind.HOME },
     )
     // 与 GithubScreen 的 visible 同样处理：过滤结果只在列表或条件变化时重算
@@ -174,8 +174,8 @@ internal fun GithubForkPane(
             }
             val byKind = when (kindFilter) {
                 1 -> fork.kind == RepoKind.APP
-                2 -> fork.kind == RepoKind.MODULE
-                3 -> fork.kind == RepoKind.LSP
+                2 -> fork.kind == RepoKind.LSP
+                3 -> fork.kind == RepoKind.MODULE
                 4 -> fork.kind == RepoKind.HOME
                 else -> true
             }

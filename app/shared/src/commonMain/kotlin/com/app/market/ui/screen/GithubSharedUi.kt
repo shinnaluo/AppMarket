@@ -91,7 +91,9 @@ internal fun AssetRow(
             .padding(top = 6.dp)
             // 圆角靠 clip 裁出来：只给 background 传形状时，内容仍按直角布局，
             // 列表滚动时第一行还会露出直角边
-            .clip(AppShapes.Small)
+            // 圆角跟同页其它卡片取同一档（Card=16dp）：以前用 Tag 那一档 8dp，
+            // 上下全是 16dp 的卡片，中间夹一条小圆角，看着就是「圆角没统一」
+            .clip(AppShapes.Card)
             .background(MiuixTheme.colorScheme.surfaceContainer)
             // 两行文字与单行文字的行高不同，逐条纹高度会差几 dp；给个统一下限，
             // 一屏里的资产行高度才齐平

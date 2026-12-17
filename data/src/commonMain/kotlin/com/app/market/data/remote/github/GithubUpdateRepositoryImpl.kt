@@ -6,6 +6,7 @@ import com.app.market.domain.model.github.GithubApkAsset
 import com.app.market.domain.model.github.GithubAsset
 import com.app.market.domain.model.github.GithubRateLimit
 import com.app.market.domain.model.github.GithubRepoSummary
+import com.app.market.domain.model.github.GithubGroup
 import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.github.CheckFailure
 import com.app.market.domain.model.github.GithubUpdate
@@ -647,6 +648,79 @@ internal class GithubUpdateRepositoryImpl(
             }
         }
         .stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    override val groups: StateFlow<List<GithubGroup>> = preferences
+        .observe(GithubPreferenceKeys.Groups)
+        .map { raw -> decodeGroups(raw) }
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    override suspend fun createGroup(name: String): String {
+        val clean = name.trim().ifBlank { "分组" }
+        val id = "g" + kotlin.random.Random.nextLong(1_000_000_000L, 9_999_999_999L)
+        persistGroups(groups.value + GithubGroup(id = id, name = clean))
+        return id
+    }
+
+    override suspend fun renameGroup(id: String, name: String) {
+        val clean = name.trim()
+        if (clean.isBlank()) return
+        persistGroups(groups.value.map { if (it.id == id) it.copy(name = clean) else it })
+    }
+
+    override suspend fun deleteGroup(id: String) {
+        persistGroups(groups.value.filterNot { it.id == id })
+    }
+
+    override suspend fun addToGroup(id: String, fullName: String) {
+        val key = fullName.trim().lowercase()
+        if (key.isBlank() || !key.contains('/')) return
+        persistGroups(
+            groups.value.map { group ->
+                if (group.id != id || key in group.keys) group else group.copy(keys = group.keys + key)
+            },
+        )
+    }
+
+    override suspend fun removeFromGroup(id: String, fullName: String) {
+        val key = fullName.trim().lowercase()
+        persistGroups(
+            groups.value.map { group ->
+                if (group.id != id) group else group.copy(keys = group.keys.filterNot { it == key })
+            },
+        )
+    }
+
+    private suspend fun persistGroups(list: List<GithubGroup>) {
+        val payload = buildJsonArray {
+            list.forEach { group ->
+                add(
+                    buildJsonObject {
+                        put("id", group.id)
+                        put("name", group.name)
+                        put("keys", buildJsonArray { group.keys.forEach { add(JsonPrimitive(it)) } })
+                    },
+                )
+            }
+        }
+        preferences.put(GithubPreferenceKeys.Groups, payload.toString())
+    }
+
+    private fun decodeGroups(raw: String?): List<GithubGroup> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            json.parseToJsonElement(raw).jsonArray.mapNotNull { element ->
+                val obj = element as? JsonObject ?: return@mapNotNull null
+                val id = obj.optString("id").ifBlank { return@mapNotNull null }
+                GithubGroup(
+                    id = id,
+                    name = obj.optString("name").ifBlank { id },
+                    keys = (obj["keys"] as? JsonArray)?.mapNotNull {
+                        (it as? JsonPrimitive)?.content?.takeIf { k -> k.isNotBlank() }?.lowercase()
+                    }.orEmpty(),
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
 
     override suspend fun ignoreStar(fullName: String) {
         if (fullName.isBlank()) return

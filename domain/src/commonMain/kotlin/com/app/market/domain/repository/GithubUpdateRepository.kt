@@ -111,6 +111,21 @@ interface GithubUpdateRepository {
 
     suspend fun restoreStarIgnores()
 
+    /** 用户自建分组：默认按类型自动分，想要自己的口径时用这套。 */
+    val groups: StateFlow<List<com.app.market.domain.model.github.GithubGroup>>
+
+    /** 新建分组，返回新分组 id。 */
+    suspend fun createGroup(name: String): String
+
+    suspend fun renameGroup(id: String, name: String)
+
+    suspend fun deleteGroup(id: String)
+
+    /** 把仓库加进分组（已在组里则忽略）。[fullName] 会统一转小写。 */
+    suspend fun addToGroup(id: String, fullName: String)
+
+    suspend fun removeFromGroup(id: String, fullName: String)
+
     /** 只查一个仓库（应用自更新用）。 */
     suspend fun checkOne(app: GithubTrackedApp): GithubUpdate
 

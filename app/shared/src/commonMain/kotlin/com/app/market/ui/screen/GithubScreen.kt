@@ -19,6 +19,7 @@ import com.app.market.resources.github_empty_no_repos
 import com.app.market.resources.github_empty_not_checked
 import com.app.market.resources.github_latest_version
 import com.app.market.resources.github_local_version
+import com.app.market.resources.github_check_now
 import com.app.market.resources.github_pending_check
 import com.app.market.resources.github_not_installed
 import com.app.market.resources.github_search_hint
@@ -519,6 +520,7 @@ private fun GithubUpdatesPane(
                     },
                     onDownloadAsset = { asset -> viewModel.downloadAsset(item, asset) },
                     onCopyAsset = viewModel::copyText,
+                    onCheck = viewModel::check,
                     onIgnore = { if (item.ignored) viewModel.cancelIgnoreTag(item) else viewModel.ignoreTag(item) },
                     onTogglePrerelease = { viewModel.setPreferPrerelease(item, !item.app.preferPrerelease) },
                     onToggleActions = { viewModel.setCheckActions(item, !item.app.checkActions) },
@@ -621,6 +623,7 @@ private fun GithubUpdateCard(
     onDownload: () -> Unit,
     onDownloadAsset: (com.app.market.domain.model.github.GithubAsset) -> Unit,
     onCopyAsset: (String) -> Unit,
+    onCheck: () -> Unit,
     onIgnore: () -> Unit,
     onTogglePrerelease: () -> Unit,
     onToggleActions: () -> Unit,
@@ -673,6 +676,17 @@ private fun GithubUpdateCard(
                         contentDescription = stringResource(Res.string.state_up_to_date),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.size(20.dp),
+                    )
+                    // 刚导入的仓库只有一行占位：这里直接给检测入口，
+                    // 原来只写「尚未检测，点右上角刷新」，用户停在高亮行上找不到按钮
+                    item.pending -> Text(
+                        text = stringResource(Res.string.github_check_now),
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .clickable { onCheck() },
                     )
                 }
                 // 点击区放大到 36dp：原来就是 20dp 的图标本体，手指很难点中

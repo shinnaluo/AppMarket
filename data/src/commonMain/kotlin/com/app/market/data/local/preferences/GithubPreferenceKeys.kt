@@ -31,6 +31,9 @@ object GithubPreferenceKeys {
     /** 导入器里被忽略的仓库（JSON 数组，元素为 owner/repo）。 */
     val StarIgnored = StringPreferenceKey(NS, "star_ignored")
 
+    /** 用户自建分组（JSON 数组：`[{id,name,keys[]}]`）。 */
+    val Groups = StringPreferenceKey(NS, "groups")
+
     /** 上一次 fork 对比完成的时间戳（毫秒），Fork 跟进页标题旁显示。 */
     val ForkLastCheck = StringPreferenceKey(NS, "fork_last_check")
 
