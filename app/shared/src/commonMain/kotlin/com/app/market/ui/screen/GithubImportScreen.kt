@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -57,6 +58,8 @@ import com.app.market.resources.import_group_add
 import com.app.market.resources.import_group_add_hint
 import com.app.market.resources.import_group_rename
 import com.app.market.resources.import_group_delete
+import com.app.market.resources.import_group_delete_body
+import com.app.market.resources.import_group_delete_title
 import com.app.market.resources.import_group_empty
 import com.app.market.resources.import_group_remove
 import com.app.market.resources.import_group_put
@@ -147,6 +150,7 @@ fun GithubImportScreen(
     var groupNameInput by remember { mutableStateOf("") }
     var addingMember by remember { mutableStateOf(false) }
     var memberQuery by remember { mutableStateOf("") }
+    var deletingGroup by remember { mutableStateOf<GithubGroup?>(null) }
 
     // 提示条是「刚才这次操作的结果」，不是常驻状态：几秒后自动收掉，
     // 否则「已导入 12 条」会一直挂在列表顶上，被误读成当前状态。
@@ -299,6 +303,8 @@ fun GithubImportScreen(
                             text = group.name,
                             active = state.activeGroupId == group.id,
                             onClick = { viewModel.setActiveGroup(group.id) },
+                            // 名字起长一点就只这一块把整行挤爆，限制一下宽度
+                            modifier = Modifier.widthIn(max = 160.dp),
                         )
                     }
                     SelectChip(
@@ -347,7 +353,7 @@ fun GithubImportScreen(
                             text = stringResource(Res.string.import_group_delete),
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.error,
-                            modifier = Modifier.clickable { viewModel.deleteGroup(activeGroup.id) },
+                            modifier = Modifier.clickable { deletingGroup = activeGroup },
                         )
                     }
                 }
@@ -420,6 +426,40 @@ fun GithubImportScreen(
                     )
                 }
             }
+            }
+        }
+
+        // 删除分组要二次确认：误触一下就把整组拆掉，成员还得一个个捡回来
+        WindowDialog(
+            show = deletingGroup != null,
+            title = stringResource(Res.string.import_group_delete_title),
+            onDismissRequest = { deletingGroup = null },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = stringResource(
+                        Res.string.import_group_delete_body,
+                        deletingGroup?.name.orEmpty(),
+                        deletingGroup?.keys?.size ?: 0,
+                    ),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    AppTextButton(
+                        modifier = Modifier.weight(1f),
+                        text = stringResource(Res.string.cancel),
+                        onClick = { deletingGroup = null },
+                    )
+                    AppTextButton(
+                        modifier = Modifier.weight(1f),
+                        text = stringResource(Res.string.import_group_delete),
+                        onClick = {
+                            deletingGroup?.let { viewModel.deleteGroup(it.id) }
+                            deletingGroup = null
+                        },
+                    )
+                }
             }
         }
 

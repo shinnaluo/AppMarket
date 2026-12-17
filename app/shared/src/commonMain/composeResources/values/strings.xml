@@ -687,6 +687,8 @@
     <string name="import_group_no_match">No matching repos</string>
     <string name="import_group_rename">Rename</string>
     <string name="import_group_delete">Delete</string>
+    <string name="import_group_delete_title">Delete group?</string>
+    <string name="import_group_delete_body">The %2$d repos in “%1$s” are only removed from the group; tracking stays as is.</string>
     <string name="import_group_empty">No repos in this group yet</string>
     <string name="import_group_remove">Remove</string>
     <string name="import_group_put">Add</string>

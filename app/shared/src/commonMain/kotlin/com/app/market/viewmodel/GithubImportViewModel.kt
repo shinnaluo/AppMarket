@@ -419,14 +419,27 @@ class GithubImportViewModel(
     }
 
     fun createGroup(name: String) {
+        val clean = name.trim()
+        if (clean.isBlank()) return
+        // 重名分组在芯片行上是完全分不清的两块，直接挡住
+        if (_uiState.value.groups.any { it.name.equals(clean, true) }) {
+            _uiState.update { it.copy(message = "已经有叫「$clean」的分组了") }
+            return
+        }
         viewModelScope.launch {
-            val id = repo.createGroup(name)
+            val id = repo.createGroup(clean)
             _uiState.update { it.copy(activeGroupId = id) }
         }
     }
 
     fun renameGroup(id: String, name: String) {
-        viewModelScope.launch { repo.renameGroup(id, name) }
+        val clean = name.trim()
+        if (clean.isBlank()) return
+        if (_uiState.value.groups.any { it.id != id && it.name.equals(clean, true) }) {
+            _uiState.update { it.copy(message = "已经有叫「$clean」的分组了") }
+            return
+        }
+        viewModelScope.launch { repo.renameGroup(id, clean) }
     }
 
     fun deleteGroup(id: String) {
