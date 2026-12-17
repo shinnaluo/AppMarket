@@ -1,6 +1,8 @@
 package com.app.market.ui.screen
 
 import com.app.market.resources.filter_all
+import com.app.market.resources.github_group_empty
+import com.app.market.resources.fork_filter_empty
 import com.app.market.resources.filter_failed
 import com.app.market.resources.fork_ahead
 import com.app.market.resources.fork_behind
@@ -168,6 +170,11 @@ internal fun GithubForkPane(
         stringResource(Res.string.fork_filter_ignored) to (scoped.size - active.size),
     )
     val appCount = active.count { it.kind == RepoKind.APP }
+    // 「打包应用」实际把 APP 和 LSPosed 模块一起打（产物都是 apk），计数得跟着算，
+    // 否则按钮上写 3、点下去打了 8 个
+    val packableCount = active.count { it.kind == RepoKind.APP || it.kind == RepoKind.LSP }
+    // 批量动作的作用范围：当前页面这批（已去掉被忽略的），由 VM 再按各自条件收一遍
+    val scope = remember(active) { active.map { "${it.owner}/${it.repo}" }.toSet() }
     val kindFilters = listOf(
         stringResource(Res.string.filter_all) to active.size,
         stringResource(Res.string.repo_kind_app) to appCount,
@@ -313,16 +320,16 @@ internal fun GithubForkPane(
                                     text = stringResource(Res.string.fork_fast_forward_all, fastForwardable),
                                     fontWeight = FontWeight.Bold,
                                     color = MiuixTheme.colorScheme.primary,
-                                    modifier = Modifier.clickable { viewModel.fastForwardAll() }
+                                    modifier = Modifier.clickable { viewModel.fastForwardAll(scope) }
                                         .padding(vertical = 4.dp),
                                 )
                             }
-                            if (appCount > 0) {
+                            if (packableCount > 0) {
                                 Text(
-                                    text = stringResource(Res.string.fork_pack_all, appCount),
+                                    text = stringResource(Res.string.fork_pack_all, packableCount),
                                     fontWeight = FontWeight.Bold,
                                     color = MiuixTheme.colorScheme.primary,
-                                    modifier = Modifier.clickable { viewModel.packApps() }
+                                    modifier = Modifier.clickable { viewModel.packApps(scope) }
                                         .padding(vertical = 4.dp),
                                 )
                             }
@@ -356,7 +363,7 @@ internal fun GithubForkPane(
                                     style = MiuixTheme.textStyles.footnote1,
                                     modifier = Modifier
                                         .clickable(interactionSource = null, indication = null) {
-                                            viewModel.retryFailed()
+                                            viewModel.retryFailed(scope)
                                         }
                                         .padding(start = 8.dp),
                                 )
@@ -373,6 +380,16 @@ internal fun GithubForkPane(
                 }
             }
             item { SectionTitle(text = stringResource(Res.string.fork_section_title)) }
+            if (visible.isEmpty()) {
+                item {
+                    EmptyHint(
+                        text = stringResource(
+                            if (groupFilter != null) Res.string.github_group_empty else Res.string.fork_filter_empty,
+                        ),
+                        verticalPadding = 24,
+                    )
+                }
+            }
             items(visible, key = { "${it.owner}/${it.repo}" }) { fork ->
                 val id = "${fork.owner}/${fork.repo}"
                 GithubForkCard(

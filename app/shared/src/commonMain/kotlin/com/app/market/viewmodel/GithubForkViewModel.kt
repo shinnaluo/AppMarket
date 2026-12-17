@@ -278,13 +278,19 @@ class GithubForkViewModel(
      * 只挑类型判定为应用的（模块、HA 集成、认不出类型的都不碰），派发完各自后台轮询，
      * 不阻塞界面；结束给一句汇总。
      */
-    fun packApps() {
+    /**
+     * 打包可打包的项目。[scope] 是当前页面看得见的那批 key：筛选了分组或类型时，
+     * 批量动作必须只动这一批，否则按钮上写着 3 个、实际把别的分组也一起打了。
+     */
+    fun packApps(scope: Set<String>? = null) {
         val ignored = ignoredForks.value
         val targets = _uiState.value.forks.filter { fork ->
+            val id = "${fork.owner}/${fork.repo}"
             // LSPosed 模块的产物就是 apk，和普通应用走同一套打包工作流
             (fork.kind == RepoKind.APP || fork.kind == RepoKind.LSP) &&
-                "${fork.owner}/${fork.repo}" !in _packing.value &&
-                "${fork.owner}/${fork.repo}" !in ignored
+                (scope == null || id in scope) &&
+                id !in _packing.value &&
+                id !in ignored
         }
         if (targets.isEmpty()) {
             viewModelScope.launch {
@@ -516,11 +522,14 @@ class GithubForkViewModel(
     }
 
     /** 把所有「可快进」的 fork 分批推上去。 */
-    fun fastForwardAll() {
+    fun fastForwardAll(scope: Set<String>? = null) {
         // 连点两下「全部快进」会同时跑两轮，同一批仓库被推两遍；转发标记非空即视为在跑
         if (_forwarding.value.isNotEmpty()) return
         val ignored = ignoredForks.value
-        val targets = _uiState.value.forks.filter { it.canFastForward && "${it.owner}/${it.repo}" !in ignored }
+        val targets = _uiState.value.forks.filter {
+            val id = "${it.owner}/${it.repo}"
+            it.canFastForward && (scope == null || id in scope) && id !in ignored
+        }
         if (targets.isEmpty()) {
             viewModelScope.launch {
                 val msg = getString(Res.string.fork_ff_none)
@@ -626,10 +635,13 @@ class GithubForkViewModel(
      * 失败十几条时逐条点「重试」纯属折磨，和「应用更新」页的「全部重试」对齐。
      * 3 条一批：再快就会撞上 GitHub 的二级限流，反而更慢。
      */
-    fun retryFailed() {
+    fun retryFailed(scope: Set<String>? = null) {
         if (_retryingAll.value) return
         val ignored = ignoredForks.value
-        val targets = _uiState.value.forks.filter { it.error != null && "${it.owner}/${it.repo}" !in ignored }
+        val targets = _uiState.value.forks.filter {
+            val id = "${it.owner}/${it.repo}"
+            it.error != null && (scope == null || id in scope) && id !in ignored
+        }
         if (targets.isEmpty()) return
         job?.cancel()
         viewModelScope.launch {

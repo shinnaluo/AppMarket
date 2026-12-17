@@ -703,6 +703,7 @@
     <string name="import_group_home">HA integrations</string>
     <string name="import_group_other">Others</string>
     <string name="github_check_now">Check now</string>
+    <string name="fork_filter_empty">Nothing matches the current filters.</string>
     <string name="github_group_empty">No repos in this group yet. Add them from the import page.</string>
     <string name="github_pending_check">Not checked yet</string>
 </resources>
