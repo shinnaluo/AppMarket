@@ -261,7 +261,8 @@ class GithubForkViewModel(
     fun packApps() {
         val ignored = ignoredForks.value
         val targets = _uiState.value.forks.filter { fork ->
-            fork.kind == RepoKind.APP &&
+            // LSPosed 模块的产物就是 apk，和普通应用走同一套打包工作流
+            (fork.kind == RepoKind.APP || fork.kind == RepoKind.LSP) &&
                 "${fork.owner}/${fork.repo}" !in _packing.value &&
                 "${fork.owner}/${fork.repo}" !in ignored
         }

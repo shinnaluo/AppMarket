@@ -361,6 +361,7 @@
     <string name="fork_pack_line">Pack: %1$s</string>
     <string name="repo_kind_app">APK</string>
     <string name="repo_kind_module">Module</string>
+    <string name="repo_kind_lsp">LSP</string>
     <string name="repo_kind_home">HA</string>
     <string name="repo_kind_other">Other</string>
     <string name="fork_ff_running">Fast-forwarding…</string>
@@ -676,6 +677,7 @@
     <string name="import_restore">Restore</string>
     <string name="import_group_app">Android apps</string>
     <string name="import_group_module">Magisk modules</string>
+    <string name="import_group_lsp">LSP modules</string>
     <string name="import_group_home">HA integrations</string>
     <string name="import_group_other">Others</string>
     <string name="github_pending_check">Not checked yet — tap refresh</string>

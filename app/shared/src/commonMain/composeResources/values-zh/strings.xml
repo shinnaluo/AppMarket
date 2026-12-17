@@ -361,6 +361,7 @@
     <string name="fork_pack_line">打包：%1$s</string>
     <string name="repo_kind_app">APK</string>
     <string name="repo_kind_module">模块</string>
+    <string name="repo_kind_lsp">LSP</string>
     <string name="repo_kind_home">HA</string>
     <string name="repo_kind_other">其他</string>
     <string name="fork_ff_running">快进中…</string>
@@ -676,6 +677,7 @@
     <string name="import_restore">恢复</string>
     <string name="import_group_app">安卓应用</string>
     <string name="import_group_module">面具模块</string>
+    <string name="import_group_lsp">LSP 模块</string>
     <string name="import_group_home">HA 集成</string>
     <string name="import_group_other">其他</string>
     <string name="github_pending_check">尚未检测，点右上角刷新</string>

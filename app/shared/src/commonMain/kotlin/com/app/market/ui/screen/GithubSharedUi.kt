@@ -45,6 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.download.DownloadState
@@ -83,8 +85,17 @@ internal fun AssetRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // 其它卡片（head / notes / actions）左右都留 12dp，这里以前一路顶到屏幕边，
+            // 同一页里有的卡片窄、有的卡片通栏，看着就是「大小不一致」
+            .padding(horizontal = 12.dp)
             .padding(top = 6.dp)
-            .background(MiuixTheme.colorScheme.surfaceContainer, AppShapes.Small)
+            // 圆角靠 clip 裁出来：只给 background 传形状时，内容仍按直角布局，
+            // 列表滚动时第一行还会露出直角边
+            .clip(AppShapes.Small)
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            // 两行文字与单行文字的行高不同，逐条纹高度会差几 dp；给个统一下限，
+            // 一屏里的资产行高度才齐平
+            .heightIn(min = 56.dp)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

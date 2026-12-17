@@ -97,6 +97,14 @@ object RepoKind {
     /** 面具 / KernelSU 模块，产物是 .zip。 */
     const val MODULE = "module"
 
+    /**
+     * LSPosed / Xposed 模块：产物是 .apk，装完在 LSPosed 里启用。
+     *
+     * 以前和面具模块混在一类，列表里显示成「面具模块」，用户看到自己的 LSP 模块被当成 zip 刷机包，
+     * 打包时也会去找 build-module.yml，最后什么也出不来。
+     */
+    const val LSP = "lsp"
+
     /** Home Assistant 集成 / 前端卡片，产物是 .zip。 */
     const val HOME = "home"
 

@@ -66,9 +66,17 @@ object StarClassifier {
         val lowerTopics = topics.map { it.lowercase() }
         val lang = language.trim().lowercase()
         val text = "$name $description ${topics.joinToString(" ")}".lowercase()
+        // LSPosed / Xposed 模块要单独认：它们的产物是 apk（装完在 LSPosed 里启用），
+        // 和面具模块的 zip 刷机包不是一回事，混在一起会判成「面具模块」。
+        if (lowerTopics.any { it in lspTopics } ||
+            text.contains("lsposed") || text.contains("xposed") ||
+            text.contains("edxposed") || text.contains("lspatch")
+        ) {
+            return RepoKind.LSP
+        }
         if (lowerTopics.any { it in moduleTopics } ||
             text.contains("magisk") || text.contains("面具模块") ||
-            text.contains("zygisk") || text.contains("kernelsu") || text.contains("lsposed")
+            text.contains("zygisk") || text.contains("kernelsu")
         ) {
             return RepoKind.MODULE
         }
@@ -94,9 +102,15 @@ object StarClassifier {
         "zwave", "mushroom-cards", "card", "cards", "frontend-card",
     )
 
+    /** LSPosed / Xposed 模块的 topic：产物是 apk，不算刷机包。 */
+    private val lspTopics = setOf(
+        "lsposed", "lsposed-module", "xposed", "xposed-module", "edxposed",
+        "xposed-framework", "lspatch",
+    )
+
     private val moduleTopics = setOf(
-        "magisk-module", "magiskmodule", "magisk-modules", "zygisk", "lsposed",
-        "xposed-module", "kernel", "kernel-module", "kernelsu-module", "twrp", "recovery",
+        "magisk-module", "magiskmodule", "magisk-modules", "zygisk",
+        "kernel", "kernel-module", "kernelsu-module", "twrp", "recovery",
         "rom", "bootanimation", "gki", "ksu-module", "apatch-module",
     )
 

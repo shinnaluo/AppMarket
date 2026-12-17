@@ -96,6 +96,7 @@ import com.app.market.resources.pack_state_queued
 import com.app.market.resources.fork_search_hint
 import com.app.market.resources.repo_kind_app
 import com.app.market.resources.repo_kind_module
+import com.app.market.resources.repo_kind_lsp
 import com.app.market.resources.repo_kind_home
 import com.app.market.resources.repo_kind_other
 import org.jetbrains.compose.resources.stringResource
@@ -156,6 +157,7 @@ internal fun GithubForkPane(
         stringResource(Res.string.filter_all) to active.size,
         stringResource(Res.string.repo_kind_app) to appCount,
         stringResource(Res.string.repo_kind_module) to active.count { it.kind == RepoKind.MODULE },
+        stringResource(Res.string.repo_kind_lsp) to active.count { it.kind == RepoKind.LSP },
         stringResource(Res.string.repo_kind_home) to active.count { it.kind == RepoKind.HOME },
     )
     // 与 GithubScreen 的 visible 同样处理：过滤结果只在列表或条件变化时重算
@@ -173,7 +175,8 @@ internal fun GithubForkPane(
             val byKind = when (kindFilter) {
                 1 -> fork.kind == RepoKind.APP
                 2 -> fork.kind == RepoKind.MODULE
-                3 -> fork.kind == RepoKind.HOME
+                3 -> fork.kind == RepoKind.LSP
+                4 -> fork.kind == RepoKind.HOME
                 else -> true
             }
             byFilter && byKind && (key.isEmpty() ||
@@ -554,6 +557,7 @@ private fun GithubForkCard(
 private fun repoKindLabel(kind: String): String = when (kind) {
     RepoKind.APP -> stringResource(Res.string.repo_kind_app)
     RepoKind.MODULE -> stringResource(Res.string.repo_kind_module)
+    RepoKind.LSP -> stringResource(Res.string.repo_kind_lsp)
     RepoKind.HOME -> stringResource(Res.string.repo_kind_home)
     else -> stringResource(Res.string.repo_kind_other)
 }

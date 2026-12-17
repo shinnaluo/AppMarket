@@ -99,7 +99,7 @@ data class GithubImportUiState(
     /** 按项目形态分组的候选：安卓应用 → 面具模块 → HA 集成 → 其他。 */
     val grouped: List<Pair<String, List<ImportCandidate>>>
         get() {
-            val order = listOf(RepoKind.APP, RepoKind.MODULE, RepoKind.HOME, RepoKind.OTHER)
+            val order = listOf(RepoKind.APP, RepoKind.MODULE, RepoKind.LSP, RepoKind.HOME, RepoKind.OTHER)
             return order.mapNotNull { kind ->
                 val rows = visible.filter { it.kind == kind }
                 if (rows.isEmpty()) null else kind to rows
@@ -377,8 +377,9 @@ class GithubImportViewModel(
     private fun kindTier(kind: String): Int = when (kind) {
         RepoKind.APP -> 0
         RepoKind.MODULE -> 1
-        RepoKind.HOME -> 2
-        else -> 3
+        RepoKind.LSP -> 2
+        RepoKind.HOME -> 3
+        else -> 4
     }
 
     private fun tierOf(quality: StarClassifier.StarQuality): Int = when (quality) {
@@ -537,9 +538,15 @@ class GithubImportViewModel(
                                 probeSemaphore.withPermit { probe.probe(item.owner, item.name) }
                             }?.getOrDefault("").orEmpty()
                         }
-                        val ok = pkg.isNotBlank() && writeLock.withLock {
+                        // add 返回 false 有两种情况：真的没写进去，以及「这个仓库已经在跟踪里」。
+                        // 后者是幂等的成功，以前会显示成「写入失败 N 个」，用户以为导入没成功。
+                        val added = pkg.isNotBlank() && writeLock.withLock {
                             repo.add(item.owner, item.name, pkg, item.name)
                         }
+                        val alreadyTracked = !added && repo.tracked.value.any {
+                            it.owner.equals(item.owner, true) && it.repo.equals(item.name, true)
+                        }
+                        val ok = added || alreadyTracked
                         val progress = counter.withLock { ++done }
                         _uiState.update { state ->
                             state.copy(

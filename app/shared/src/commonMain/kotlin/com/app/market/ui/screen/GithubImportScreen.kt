@@ -42,6 +42,7 @@ import com.app.market.resources.import_filter_ignored
 import com.app.market.resources.import_restore
 import com.app.market.resources.import_group_app
 import com.app.market.resources.import_group_module
+import com.app.market.resources.import_group_lsp
 import com.app.market.resources.import_group_home
 import com.app.market.resources.import_group_other
 import com.app.market.resources.Res
@@ -511,6 +512,7 @@ private val ImportFilter.labelRes: StringResource
 private fun groupLabelRes(kind: String): StringResource = when (kind) {
     RepoKind.APP -> Res.string.import_group_app
     RepoKind.MODULE -> Res.string.import_group_module
+    RepoKind.LSP -> Res.string.import_group_lsp
     RepoKind.HOME -> Res.string.import_group_home
     else -> Res.string.import_group_other
 }

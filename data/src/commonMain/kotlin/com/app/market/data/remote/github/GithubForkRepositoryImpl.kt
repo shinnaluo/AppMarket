@@ -710,6 +710,7 @@ internal class GithubForkRepositoryImpl(
     /** 按类型挑工作流：应用要 apk，模块和 HA 集成要 zip，认不出类型就按通用顺序试。 */
     private fun packWorkflows(kind: String): List<String> = when (kind) {
         RepoKind.APP -> listOf("build-apk.yml", "release.yml", "android.yml", "build.yml")
+        RepoKind.LSP -> listOf("build-apk.yml", "release.yml", "android.yml", "build.yml")
         RepoKind.MODULE -> listOf("build-module.yml", "module.yml", "release.yml", "build.yml", "android.yml")
         RepoKind.HOME -> listOf("release.yml", "hacs.yml", "build.yml", "validate.yml")
         else -> listOf("release.yml", "build.yml", "build-apk.yml", "android.yml")
