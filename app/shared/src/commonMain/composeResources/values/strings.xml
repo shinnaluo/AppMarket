@@ -638,4 +638,14 @@
     <string name="fork_restore_action">Resume</string>
     <string name="fork_ignore_done">Ignored %1$s; it will no longer be compared</string>
     <string name="fork_restore_done">Resumed %1$s; rechecking now</string>
+    <string name="download_failed_http">Download failed: server returned HTTP %1$s · %2$s</string>
+    <string name="download_http_missing">file not found or deleted</string>
+    <string name="download_http_denied">access denied, credentials may be required</string>
+    <string name="download_http_range">range mismatch, restarted the download</string>
+    <string name="download_http_rate">rate limited, try again later</string>
+    <string name="download_http_server">server error, try again later</string>
+    <string name="download_http_other">unexpected response</string>
+    <string name="download_bad_checksum">checksum mismatch, the downloaded file may be corrupted</string>
+    <string name="download_redirect_insecure">download redirected to an insecure address, aborted</string>
+    <string name="download_https_only">only HTTPS download URLs are allowed</string>
 </resources>

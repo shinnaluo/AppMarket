@@ -147,6 +147,7 @@ import com.app.market.resources.view_more
 import com.app.market.resources.view_offer
 import com.app.market.ui.component.AppActionButton
 import com.app.market.ui.component.AppAsyncImage
+import com.app.market.ui.component.downloadFailureText
 import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.AppIcon
 import com.app.market.ui.component.AppTextButton
@@ -1027,7 +1028,7 @@ private fun AppDetailHeading(
 /** 详情加载失败时的提示：错误码走资源，其它（网络/解析报错原文）原样显示。 */
 @Composable
 private fun detailErrorMessage(raw: String): String =
-    if (raw == APP_NOT_LISTED_CODE) stringResource(Res.string.app_not_listed) else raw
+    if (raw == APP_NOT_LISTED_CODE) stringResource(Res.string.app_not_listed) else downloadFailureText(raw)
 
 /** 存图到相册并给出提示；四段文案只在组合期取一次。 */
 @Composable

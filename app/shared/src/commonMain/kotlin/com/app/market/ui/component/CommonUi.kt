@@ -51,6 +51,30 @@ object AppCorners {
     val Pill = 100.dp
 }
 
+/**
+ * 间距只有这几档：4 / 8 / 12 / 16 / 24。
+ *
+ * 页面里大量出现 6、10、14、18、20 这类「就近取整」的魔法数字，同类元素在不同页面
+ * 差两三个 dp，看起来就是「没对齐」。新写的布局从这里取，别在调用处写数字。
+ */
+object AppSpacing {
+    /** 图标与文字、标题与副标题之间的紧凑间距 */
+    val Tight = 4.dp
+
+    /** 列表项之间、卡片内元素之间的默认间距 */
+    val Stack = 8.dp
+
+    /** 小标签 / 徽标的内边距 */
+    val ChipHorizontal = 12.dp
+    val ChipVertical = 8.dp
+
+    /** 卡片内边距 */
+    val Card = 16.dp
+
+    /** 区块之间 */
+    val Section = 24.dp
+}
+
 object AppShapes {
     /** 普通卡片、浮层、弹层 */
     val Card = RoundedCornerShape(AppCorners.Card)

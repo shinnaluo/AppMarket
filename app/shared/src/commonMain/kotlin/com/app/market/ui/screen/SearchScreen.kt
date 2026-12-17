@@ -99,6 +99,7 @@ import com.app.market.resources.reserve
 import com.app.market.resources.search_hint
 import com.app.market.resources.search_history
 import com.app.market.resources.update
+import com.app.market.ui.component.AppSpacing
 import com.app.market.ui.component.AdaptiveTopAppBar
 import com.app.market.ui.component.AppRow
 import com.app.market.ui.component.AppTextButton
@@ -494,7 +495,7 @@ private fun SearchResultsList(
                                             indication = null,
                                             onClick = viewModel::clearHistory,
                                         )
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        .padding(horizontal = AppSpacing.ChipHorizontal, vertical = AppSpacing.ChipVertical),
                                 )
                             }
                         }

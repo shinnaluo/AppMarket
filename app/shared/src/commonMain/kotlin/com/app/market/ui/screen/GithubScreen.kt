@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.download.DownloadState
+import com.app.market.ui.component.AppSpacing
 import com.app.market.ui.component.MarkdownText
 import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.model.market.MarketAppInfo
@@ -629,7 +630,7 @@ private fun GithubUpdateCard(
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .clickable { onOpenDetail() },
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.Card, vertical = 12.dp)) {
             // 第一行：头像 + 名称/包名 + 下载按钮 + 更多 + 展开
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -970,7 +971,7 @@ private fun GithubSummaryCard(
 ) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.Card, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

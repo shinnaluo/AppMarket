@@ -49,7 +49,9 @@ import com.app.market.resources.downloading_apps_empty
 import com.app.market.resources.downloading_short
 import com.app.market.resources.installing_short
 import com.app.market.resources.waiting_install_confirmation
+import com.app.market.ui.component.AppSpacing
 import com.app.market.ui.component.AppActionButton
+import com.app.market.ui.component.downloadFailureText
 import com.app.market.ui.component.AppColors
 import com.app.market.ui.component.AppCorners
 import com.app.market.ui.component.AppShapes
@@ -140,7 +142,7 @@ fun DownloadingAppsScreen(
                                         .clickable(interactionSource = null, indication = null) {
                                             viewModel.resumeAllPaused()
                                         }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        .padding(horizontal = AppSpacing.ChipHorizontal, vertical = AppSpacing.ChipVertical),
                                 )
                             }
                             if (runningCount > 0) {
@@ -152,7 +154,7 @@ fun DownloadingAppsScreen(
                                         .clickable(interactionSource = null, indication = null) {
                                             viewModel.pauseAll()
                                         }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        .padding(horizontal = AppSpacing.ChipHorizontal, vertical = AppSpacing.ChipVertical),
                                 )
                             }
                         }
@@ -311,7 +313,7 @@ private fun statusText(state: DownloadState): String = when (state.phase) {
         stringResource(Res.string.download_finished)
     }
 
-    DownloadPhase.FAILED -> state.errorMessage.ifBlank { stringResource(Res.string.download_failed) }
+    DownloadPhase.FAILED -> downloadFailureText(state.errorMessage)
 }
 
 /**

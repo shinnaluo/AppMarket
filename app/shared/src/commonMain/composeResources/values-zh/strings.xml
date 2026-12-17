@@ -638,4 +638,14 @@
     <string name="fork_restore_action">恢复跟进</string>
     <string name="fork_ignore_done">已忽略 %1$s，之后不再对比</string>
     <string name="fork_restore_done">已恢复 %1$s，正在重新对比</string>
+    <string name="download_failed_http">下载失败：服务器返回 HTTP %1$s，%2$s</string>
+    <string name="download_http_missing">文件不存在或已被删除</string>
+    <string name="download_http_denied">服务器拒绝访问，可能需要登录凭据</string>
+    <string name="download_http_range">断点位置与文件对不上，已重新下载</string>
+    <string name="download_http_rate">请求太频繁被限流，稍后再试</string>
+    <string name="download_http_server">服务器出错，稍后重试</string>
+    <string name="download_http_other">返回了预期之外的状态</string>
+    <string name="download_bad_checksum">文件校验不一致，下载内容可能已损坏</string>
+    <string name="download_redirect_insecure">下载被重定向到非加密地址，已中止</string>
+    <string name="download_https_only">只允许从 HTTPS 地址下载</string>
 </resources>
