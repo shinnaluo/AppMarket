@@ -1,5 +1,6 @@
 package com.app.market.data.remote.backup
 
+import com.app.market.domain.model.github.GithubGroup
 import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.installer.InstallerMode
 import com.app.market.domain.model.market.AppSource
@@ -67,6 +68,20 @@ internal class ConfigBackupRepositoryImpl(
                 },
             )
             put("ignored", ignoredJson())
+            put(
+                "githubGroups",
+                buildJsonArray {
+                    github.groups.value.forEach { group ->
+                        add(
+                            buildJsonObject {
+                                put("id", group.id)
+                                put("name", group.name)
+                                put("keys", buildJsonArray { group.keys.forEach { add(JsonPrimitive(it)) } })
+                            },
+                        )
+                    }
+                },
+            )
             put("searchHistory", buildJsonArray { searchHistory.load().forEach { add(JsonPrimitive(it)) } })
             put(
                 "updateHistory",
@@ -306,7 +321,28 @@ internal class ConfigBackupRepositoryImpl(
                 applied += items.size
             }
         }
+        // 自定义分组：备份里带了就整批还原（用户口的分组属于配置，不该换机就丢）
+        val groupArray = (holder["githubGroups"] as? JsonArray) ?: (root["githubGroups"] as? JsonArray)
+        if (groupArray != null) {
+            val groups = parseGroups(groupArray)
+            if (groups.isNotEmpty()) {
+                github.replaceGroups(groups)
+                applied += groups.size
+            }
+        }
         return applied
+    }
+
+    private fun parseGroups(array: JsonArray): List<GithubGroup> = array.mapNotNull { element ->
+        val obj = element as? JsonObject ?: return@mapNotNull null
+        val id = obj.str("id").ifBlank { return@mapNotNull null }
+        GithubGroup(
+            id = id,
+            name = obj.str("name").ifBlank { id },
+            keys = (obj["keys"] as? JsonArray)?.mapNotNull {
+                (it as? JsonPrimitive)?.contentOrNull?.takeIf { k -> k.isNotBlank() }?.lowercase()
+            }.orEmpty().distinct(),
+        )
     }
 
     private suspend fun settingsJson(): JsonObject = buildJsonObject {

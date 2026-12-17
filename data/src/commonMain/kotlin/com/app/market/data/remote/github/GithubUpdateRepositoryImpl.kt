@@ -690,6 +690,10 @@ internal class GithubUpdateRepositoryImpl(
         )
     }
 
+    override suspend fun replaceGroups(list: List<GithubGroup>) {
+        persistGroups(list)
+    }
+
     private suspend fun persistGroups(list: List<GithubGroup>) {
         val payload = buildJsonArray {
             list.forEach { group ->

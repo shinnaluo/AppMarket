@@ -682,7 +682,9 @@
     <string name="import_group_name">Group name</string>
     <string name="import_group_members">%1$d repos</string>
     <string name="import_group_add">Add</string>
-    <string name="import_group_add_hint">Load a source first, then pick repos to put in this group.</string>
+    <string name="import_group_add_hint">No repos to pick yet. Load a source above, or add repos to the update list first.</string>
+    <string name="import_group_pick_hint">Search owner/repo</string>
+    <string name="import_group_no_match">No matching repos</string>
     <string name="import_group_rename">Rename</string>
     <string name="import_group_delete">Delete</string>
     <string name="import_group_empty">No repos in this group yet</string>

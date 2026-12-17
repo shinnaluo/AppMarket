@@ -126,6 +126,9 @@ interface GithubUpdateRepository {
 
     suspend fun removeFromGroup(id: String, fullName: String)
 
+    /** 整批覆盖分组（配置备份导入用）：传进来的就是最终结果。 */
+    suspend fun replaceGroups(list: List<com.app.market.domain.model.github.GithubGroup>)
+
     /** 只查一个仓库（应用自更新用）。 */
     suspend fun checkOne(app: GithubTrackedApp): GithubUpdate
 

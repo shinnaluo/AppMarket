@@ -60,6 +60,8 @@ import com.app.market.resources.import_group_delete
 import com.app.market.resources.import_group_empty
 import com.app.market.resources.import_group_remove
 import com.app.market.resources.import_group_put
+import com.app.market.resources.import_group_no_match
+import com.app.market.resources.import_group_pick_hint
 import com.app.market.resources.cancel
 import com.app.market.resources.confirm
 import com.app.market.resources.import_group_other
@@ -144,6 +146,7 @@ fun GithubImportScreen(
     var renamingGroup by remember { mutableStateOf<GithubGroup?>(null) }
     var groupNameInput by remember { mutableStateOf("") }
     var addingMember by remember { mutableStateOf(false) }
+    var memberQuery by remember { mutableStateOf("") }
 
     // 提示条是「刚才这次操作的结果」，不是常驻状态：几秒后自动收掉，
     // 否则「已导入 12 条」会一直挂在列表顶上，被误读成当前状态。
@@ -326,7 +329,10 @@ fun GithubImportScreen(
                             text = stringResource(Res.string.import_group_add),
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier.clickable { addingMember = true },
+                            modifier = Modifier.clickable {
+                                memberQuery = ""
+                                addingMember = true
+                            },
                         )
                         Text(
                             text = stringResource(Res.string.import_group_rename),
@@ -353,9 +359,13 @@ fun GithubImportScreen(
                 items(activeGroup.keys, key = { "member-$it" }) { key ->
                     val known = state.items.firstOrNull { it.id == key }
                         ?: state.ignoredItems.firstOrNull { it.id == key }
+                    val tracked = state.trackedRepos.firstOrNull {
+                        "${it.owner}/${it.repo}".lowercase() == key
+                    }
                     GroupMemberRow(
                         fullName = key,
-                        description = known?.description.orEmpty(),
+                        description = known?.description?.ifBlank { tracked?.label.orEmpty() }
+                            ?: tracked?.label.orEmpty(),
                         onRemove = { viewModel.toggleGroupMember(activeGroup.id, key) },
                     )
                 }
@@ -457,44 +467,75 @@ fun GithubImportScreen(
             }
         }
 
-        // 往分组里加项目：直接列当前来源的候选，点一下就进组/出组
+        // 往分组里加项目：当前来源的候选先列，再把已跟踪但不在候选里的仓库补在后面，
+        // 这样「分组管理」不会被来源页的加载范围卡住；条目多了用上面的框搜
         WindowDialog(
             show = addingMember,
             title = stringResource(Res.string.import_group_add),
             onDismissRequest = { addingMember = false },
         ) {
+            val picks = remember(state.items, state.trackedRepos) {
+                val fromItems = state.items.map { it.id to it.description }
+                val seen = fromItems.map { it.first }.toSet()
+                fromItems + state.trackedRepos
+                    .map { "${it.owner}/${it.repo}".lowercase() to it.label }
+                    .filterNot { it.first in seen }
+                    .distinctBy { it.first }
+            }
+            val keyword = memberQuery.trim().lowercase()
+            val filtered = if (keyword.isBlank()) picks else picks.filter { it.first.contains(keyword) }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (state.items.isEmpty()) {
+                if (picks.isEmpty()) {
                     Text(
                         text = stringResource(Res.string.import_group_add_hint),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 } else {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
-                        items(state.items, key = { "pick-${it.id}" }) { item ->
-                            val inGroup = activeGroup?.keys?.contains(item.id) == true
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        activeGroup?.let { viewModel.toggleGroupMember(it.id, item.fullName) }
+                    TextField(
+                        value = memberQuery,
+                        onValueChange = { memberQuery = it },
+                        label = stringResource(Res.string.import_group_pick_hint),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (filtered.isEmpty()) {
+                        EmptyHint(text = stringResource(Res.string.import_group_no_match), verticalPadding = 20)
+                    } else {
+                        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                            items(filtered, key = { "pick-${it.first}" }) { pick ->
+                                val inGroup = activeGroup?.keys?.contains(pick.first) == true
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            activeGroup?.let { viewModel.toggleGroupMember(it.id, pick.first) }
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = pick.first,
+                                            style = MiuixTheme.textStyles.footnote1,
+                                        )
+                                        if (pick.second.isNotBlank()) {
+                                            Text(
+                                                text = pick.second,
+                                                style = MiuixTheme.textStyles.footnote2,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                maxLines = 1,
+                                            )
+                                        }
                                     }
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = item.fullName,
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    text = stringResource(
-                                        if (inGroup) Res.string.import_group_remove else Res.string.import_group_put,
-                                    ),
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = if (inGroup) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.primary,
-                                )
+                                    Text(
+                                        text = stringResource(
+                                            if (inGroup) Res.string.import_group_remove else Res.string.import_group_put,
+                                        ),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = if (inGroup) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.primary,
+                                    )
+                                }
                             }
                         }
                     }

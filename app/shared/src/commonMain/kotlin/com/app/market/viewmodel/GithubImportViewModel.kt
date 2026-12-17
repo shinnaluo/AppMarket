@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.app.market.domain.model.github.GithubGroup
 import com.app.market.domain.model.github.GithubRepoSummary
+import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.github.RepoLink
 import com.app.market.domain.model.github.RepoLinkKind
 import com.app.market.domain.model.github.RepoKind
@@ -91,6 +92,8 @@ data class GithubImportUiState(
     val groups: List<GithubGroup> = emptyList(),
     /** 正在看的分组；null 表示按类型自动分组。 */
     val activeGroupId: String? = null,
+    /** 已跟踪的仓库：分组「添加项目」时也要能选它们，不能只限当前来源的候选。 */
+    val trackedRepos: List<GithubTrackedApp> = emptyList(),
 ) {
     /** 当前查看的自定义分组；没选中就是 null。 */
     val activeGroup: GithubGroup? get() = groups.firstOrNull { it.id == activeGroupId }
@@ -149,6 +152,7 @@ class GithubImportViewModel(
                     // 已经导入跟踪的直接从候选里拿掉：原来是打上「已跟踪」灰着留在原地，
                     // 导入完回到列表还能看见自己刚导过的项目，等于没过滤
                     state.copy(
+                        trackedRepos = list,
                         items = state.items
                             .filterNot { it.id in keys }
                             .map { item ->
