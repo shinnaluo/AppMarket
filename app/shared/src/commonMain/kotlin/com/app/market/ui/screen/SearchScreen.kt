@@ -99,6 +99,7 @@ import com.app.market.resources.reserve
 import com.app.market.resources.search_hint
 import com.app.market.resources.search_history
 import com.app.market.resources.update
+import com.app.market.ui.component.AppCompactButton
 import com.app.market.ui.component.AppSpacing
 import com.app.market.ui.component.AdaptiveTopAppBar
 import com.app.market.ui.component.AppRow
@@ -114,6 +115,8 @@ import com.app.market.ui.util.rememberIsWideScreen
 import com.app.market.viewmodel.SearchUiState
 import com.app.market.viewmodel.SearchViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
+import com.app.market.resources.search_other_sources
+import com.app.market.resources.search_other_sources_probing
 import org.jetbrains.compose.resources.stringResource
 import com.app.market.ui.util.appSourceLabel
 import top.yukonga.miuix.kmp.basic.Card
@@ -469,11 +472,41 @@ private fun SearchResultsList(
             }
         } else if (state.showNoResults) {
             item(key = "empty") {
-                Text(
-                    noResults,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                    Text(
+                        noResults,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    // 当前源没有不等于全网没有：小众包常常只在一家商店上架，
+                    // 这里把「别家有几条」直接摆出来，点一下就切源重搜，省得用户自己挨个试
+                    when {
+                        state.probingOtherSources -> Text(
+                            stringResource(Res.string.search_other_sources_probing),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(top = 10.dp),
+                        )
+                        state.otherSourceHits.isNotEmpty() -> {
+                            Text(
+                                stringResource(Res.string.search_other_sources),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                state.otherSourceHits.forEach { (source, count) ->
+                                    AppCompactButton(
+                                        text = "${appSourceLabel(source)} · $count",
+                                        onClick = { viewModel.setSearchSource(source) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 

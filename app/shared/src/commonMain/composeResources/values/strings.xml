@@ -669,4 +669,6 @@
     <string name="run_log_copied">Log copied</string>
     <string name="error_detail_show">Details</string>
     <string name="error_detail_hide">Hide</string>
+    <string name="search_other_sources">Other stores have it</string>
+    <string name="search_other_sources_probing">Looking in other stores…</string>
 </resources>

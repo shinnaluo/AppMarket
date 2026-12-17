@@ -18,6 +18,12 @@ import com.app.market.ui.model.AppActionKind
 import com.app.market.ui.model.SearchResultItem
 import com.app.market.ui.model.resolveActionKind
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,12 +57,25 @@ data class SearchUiState(
     val searchEpoch: Int = 0,
     /** 当前生效的搜索来源；搜索永远只有一个来源。 */
     val source: AppSource = AppSource.Default.first(),
+    /**
+     * 当前来源没搜到东西时，其他来源首页命中数（源 → 条数）。
+     *
+     * 商店生态是割裂的：小众包只在某一家上架，用户默认源搜不到就真的走了。
+     * 这里只报「有几条」，点一下才切过去，不额外拉详情、不合并列表。
+     */
+    val otherSourceHits: Map<AppSource, Int> = emptyMap(),
+    /** 正在探其他来源（给一行「正在其他来源里找…」）。 */
+    val probingOtherSources: Boolean = false,
 ) {
     val hasMore: Boolean get() = paging.hasMore
 }
 
 /** Cap pages fetched per load-more trigger so an all-duplicate tail can't spin indefinitely. */
 private const val MAX_PAGES_PER_LOAD = 5
+
+/** 跨源探测：同时问几个源，以及单个源最多等多久（秒级，用户还在等结果页）。 */
+private const val PROBE_CONCURRENCY = 4
+private const val PROBE_TIMEOUT_MS = 8_000L
 
 class SearchViewModel(
     private val sources: MarketSourceRepository,
@@ -93,6 +112,7 @@ class SearchViewModel(
     }
     private val pendingDownloads = mutableSetOf<String>()
     private var searchJob: Job? = null
+    private var probeJob: Job? = null
 
     init {
         viewModelScope.launch { reloadHistory() }
@@ -200,6 +220,8 @@ class SearchViewModel(
                 results = if (keepResults) it.results else emptyList(),
                 activeKeyword = if (keepResults) it.activeKeyword else "",
                 paging = if (keepResults) it.paging else SourcePaging(),
+                otherSourceHits = emptyMap(),
+                probingOtherSources = false,
             )
         }
         if (recordHistory) {
@@ -233,6 +255,45 @@ class SearchViewModel(
                     paging = SourcePaging(page = 0, hasMore = page.hasMore),
                     showNoResults = items.isEmpty(),
                     searchEpoch = it.searchEpoch + 1,
+                )
+            }
+            if (items.isEmpty()) probeOtherSources(keyword, source)
+        }
+    }
+
+    /**
+     * 当前来源空手而归时，问一圈其他来源有没有货。
+     *
+     * 只取第一页、只要条数：4 路并发 + 8 秒硬超时，任何一个源卡住都不影响其余结果，
+     * 也不会因为这里多拉了几页把「搜不到」变成「搜得慢」。
+     */
+    private fun probeOtherSources(keyword: String, exclude: AppSource) {
+        probeJob?.cancel()
+        val others = AppSource.entries.filter { it != exclude }
+        if (others.isEmpty()) return
+        _uiState.update { it.copy(probingOtherSources = true, otherSourceHits = emptyMap()) }
+        probeJob = viewModelScope.launch {
+            val gate = Semaphore(PROBE_CONCURRENCY)
+            val hits = coroutineScope {
+                others.map { source ->
+                    async {
+                        gate.withPermit {
+                            val page = withTimeoutOrNull(PROBE_TIMEOUT_MS) {
+                                runCatchingCancellable { sources.search(source, keyword, 0) }.getOrNull()
+                            }
+                            source to (page?.items?.size ?: 0)
+                        }
+                    }
+                }.awaitAll()
+            }
+            if (_uiState.value.keyword.trim() != keyword) return@launch
+            _uiState.update {
+                it.copy(
+                    probingOtherSources = false,
+                    // 命中多的源放前面，用户多半想点那个
+                    otherSourceHits = hits.filter { (_, n) -> n > 0 }
+                        .sortedByDescending { it.second }
+                        .toMap(),
                 )
             }
         }

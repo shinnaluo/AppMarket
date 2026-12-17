@@ -669,4 +669,6 @@
     <string name="run_log_copied">已复制日志</string>
     <string name="error_detail_show">详情</string>
     <string name="error_detail_hide">收起</string>
+    <string name="search_other_sources">其他来源有结果</string>
+    <string name="search_other_sources_probing">正在其他来源里找…</string>
 </resources>
