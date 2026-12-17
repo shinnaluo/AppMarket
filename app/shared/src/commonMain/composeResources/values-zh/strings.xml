@@ -690,6 +690,7 @@
     <string name="import_group_delete_title">删除分组？</string>
     <string name="import_group_delete_body">「%1$s」里的 %2$d 个仓库只会移出分组，跟踪状态不变。</string>
     <string name="import_group_empty">这个分组还没有项目</string>
+    <string name="import_group_duplicate">已经有叫「%1$s」的分组了</string>
     <string name="import_group_remove">移出</string>
     <string name="import_group_put">加入</string>
     <string name="import_group_lsp">LSP 模块</string>

@@ -292,7 +292,11 @@ fun GithubImportScreen(
                 }
             }
             item(key = "groups") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // 分组多了会折成两行，行间距必须给，否则上下两排芯片会贴在一起
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     SelectChip(
                         text = stringResource(Res.string.import_group_auto),
                         active = state.activeGroupId == null,
@@ -388,7 +392,10 @@ fun GithubImportScreen(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         ImportFilter.entries.forEach { filter ->
                             SelectChip(
                                 text = stringResource(filter.labelRes),

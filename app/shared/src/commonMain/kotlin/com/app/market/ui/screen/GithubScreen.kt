@@ -431,6 +431,8 @@ private fun GithubUpdatesPane(
                 FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    // 分组多到折行时，两排芯片之间要有距离
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SelectChip(
                         text = stringResource(Res.string.filter_all),

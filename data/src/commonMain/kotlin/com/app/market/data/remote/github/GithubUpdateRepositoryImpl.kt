@@ -27,7 +27,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.map
@@ -87,6 +89,10 @@ internal class GithubUpdateRepositoryImpl(
     private val json: Json,
     scope: CoroutineScope,
 ) : GithubUpdateRepository {
+
+    // 分组是「读-改-写」偏好设置：连点两下「加入」时两个协程会拿到同一份旧列表，
+    // 后写的那次把前一次加的成员覆盖掉。写入串行化，并且每次都从持久化值重新读。
+    private val groupsWriteLock = Mutex()
 
     private val _tracked = MutableStateFlow<List<GithubTrackedApp>>(emptyList())
     private val _token = MutableStateFlow("")
@@ -657,41 +663,49 @@ internal class GithubUpdateRepositoryImpl(
     override suspend fun createGroup(name: String): String {
         val clean = name.trim().ifBlank { "分组" }
         val id = "g" + kotlin.random.Random.nextLong(1_000_000_000L, 9_999_999_999L)
-        persistGroups(groups.value + GithubGroup(id = id, name = clean))
+        mutateGroups { it + GithubGroup(id = id, name = clean) }
         return id
     }
 
     override suspend fun renameGroup(id: String, name: String) {
         val clean = name.trim()
         if (clean.isBlank()) return
-        persistGroups(groups.value.map { if (it.id == id) it.copy(name = clean) else it })
+        mutateGroups { list -> list.map { if (it.id == id) it.copy(name = clean) else it } }
     }
 
     override suspend fun deleteGroup(id: String) {
-        persistGroups(groups.value.filterNot { it.id == id })
+        mutateGroups { list -> list.filterNot { it.id == id } }
     }
 
     override suspend fun addToGroup(id: String, fullName: String) {
         val key = fullName.trim().lowercase()
         if (key.isBlank() || !key.contains('/')) return
-        persistGroups(
-            groups.value.map { group ->
+        mutateGroups { list ->
+            list.map { group ->
                 if (group.id != id || key in group.keys) group else group.copy(keys = group.keys + key)
-            },
-        )
+            }
+        }
     }
 
     override suspend fun removeFromGroup(id: String, fullName: String) {
         val key = fullName.trim().lowercase()
-        persistGroups(
-            groups.value.map { group ->
+        mutateGroups { list ->
+            list.map { group ->
                 if (group.id != id) group else group.copy(keys = group.keys.filterNot { it == key })
-            },
-        )
+            }
+        }
     }
 
     override suspend fun replaceGroups(list: List<GithubGroup>) {
-        persistGroups(list)
+        mutateGroups { list }
+    }
+
+    /** 串行地读最新值 → 改 → 落盘，避免并发写入互相覆盖。 */
+    private suspend fun mutateGroups(block: (List<GithubGroup>) -> List<GithubGroup>) {
+        groupsWriteLock.withLock {
+            val current = decodeGroups(preferences.read(GithubPreferenceKeys.Groups))
+            persistGroups(block(current))
+        }
     }
 
     private suspend fun persistGroups(list: List<GithubGroup>) {

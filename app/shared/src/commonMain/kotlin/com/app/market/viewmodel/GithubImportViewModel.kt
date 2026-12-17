@@ -18,6 +18,7 @@ import com.app.market.resources.github_need_username
 import com.app.market.resources.import_done
 import com.app.market.resources.import_done_skipped
 import com.app.market.resources.import_empty
+import com.app.market.resources.import_group_duplicate
 import com.app.market.resources.import_probe_failed
 import com.app.market.resources.load_failed
 import com.app.market.resources.import_ignored_toast
@@ -423,7 +424,9 @@ class GithubImportViewModel(
         if (clean.isBlank()) return
         // 重名分组在芯片行上是完全分不清的两块，直接挡住
         if (_uiState.value.groups.any { it.name.equals(clean, true) }) {
-            _uiState.update { it.copy(message = "已经有叫「$clean」的分组了") }
+            viewModelScope.launch {
+                _uiState.update { it.copy(message = getString(Res.string.import_group_duplicate, clean)) }
+            }
             return
         }
         viewModelScope.launch {
@@ -436,7 +439,9 @@ class GithubImportViewModel(
         val clean = name.trim()
         if (clean.isBlank()) return
         if (_uiState.value.groups.any { it.id != id && it.name.equals(clean, true) }) {
-            _uiState.update { it.copy(message = "已经有叫「$clean」的分组了") }
+            viewModelScope.launch {
+                _uiState.update { it.copy(message = getString(Res.string.import_group_duplicate, clean)) }
+            }
             return
         }
         viewModelScope.launch { repo.renameGroup(id, clean) }
