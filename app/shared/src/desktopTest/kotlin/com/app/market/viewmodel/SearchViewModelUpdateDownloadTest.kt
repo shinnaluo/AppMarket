@@ -4,6 +4,7 @@ import com.app.market.domain.model.download.DownloadMeta
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.download.DownloadTaskKey
 import com.app.market.domain.model.install.DeltaFallback
+import com.app.market.domain.model.install.RouteSwitch
 import com.app.market.domain.model.install.InstallUserAction
 import com.app.market.domain.model.installed.PackageChange
 import com.app.market.domain.model.market.AppComments
@@ -165,6 +166,7 @@ private class RecordingDownloads : DownloadRepository {
     override val taskStates = MutableStateFlow<Map<DownloadTaskKey, DownloadState>>(emptyMap())
     override val installedPackages = MutableSharedFlow<String>()
     override val deltaFallbacks = MutableSharedFlow<DeltaFallback>()
+    override val routeSwitches = MutableSharedFlow<RouteSwitch>()
     override val pendingUserAction = MutableStateFlow<InstallUserAction?>(null)
     val started = mutableListOf<DownloadMeta>()
 
