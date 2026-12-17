@@ -56,6 +56,7 @@ import com.app.market.ui.component.AppColors
 import com.app.market.ui.component.AppCorners
 import com.app.market.ui.component.AppShapes
 import com.app.market.ui.component.AppIcon
+import com.app.market.ui.component.ErrorDetailToggle
 import com.app.market.ui.component.CardSegmentContainer
 import com.app.market.ui.component.MarketScaffold
 import com.app.market.ui.component.PageVerticalPadding
@@ -280,6 +281,11 @@ private fun DownloadingAppRow(
                     MiuixTheme.colorScheme.onSurfaceVariantSummary
                 },
             )
+            // 友好文案只说结论，原始报错（HTTP 码、校验失败、IO 异常）藏在 state 里；
+            // 给一个「详情」口子，用户反馈问题时能直接把原文念出来
+            if (state.phase == DownloadPhase.FAILED) {
+                ErrorDetailToggle(detail = state.errorMessage, fallbackText = statusText(state))
+            }
         }
         AppActionButton(
             packageName = state.packageName,

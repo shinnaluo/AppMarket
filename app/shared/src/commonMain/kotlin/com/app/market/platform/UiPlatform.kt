@@ -82,6 +82,12 @@ interface UiPlatform {
     /** 清掉崩溃记录 */
     suspend fun clearLastCrash() {}
 
+    /** 最近一段运行日志（下载换线、安装失败等），供设置页查看/复制 */
+    suspend fun recentRunLog(lines: Int = 300): String = ""
+
+    /** 清空运行日志 */
+    suspend fun clearRunLog() {}
+
     /** 当前是否在计费网络（移动数据 / 热点）上 */
     val isMeteredNetwork: Boolean get() = false
 

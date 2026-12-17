@@ -134,6 +134,19 @@ class AndroidUiPlatform(
         }
     }
 
+    override suspend fun recentRunLog(lines: Int): String = withContext(Dispatchers.IO) {
+        runCatching {
+            val file = java.io.File(context.filesDir, "run.log")
+            if (!file.exists()) "" else file.readLines(Charsets.UTF_8).takeLast(lines).joinToString("\n")
+        }.getOrDefault("")
+    }
+
+    override suspend fun clearRunLog() {
+        withContext(Dispatchers.IO) {
+            runCatching { java.io.File(context.filesDir, "run.log").delete() }
+        }
+    }
+
     override val isMeteredNetwork: Boolean
         get() = runCatching {
             val manager = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return@runCatching false

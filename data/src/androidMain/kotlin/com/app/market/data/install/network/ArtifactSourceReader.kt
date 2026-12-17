@@ -6,6 +6,7 @@ import com.app.market.data.install.InstallPipelineException
 import com.app.market.data.install.patch.DeltaPatchEngine
 import com.app.market.data.install.storage.MediaStorePackageStore
 import com.app.market.data.platform.debugLog
+import com.app.market.data.platform.eventLog
 import com.app.market.domain.model.install.InstallArtifact
 import com.app.market.domain.model.install.InstallFailureCode
 import com.app.market.domain.model.install.InstallSource
@@ -20,9 +21,18 @@ import io.ktor.http.URLProtocol
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.io.IOException
 import java.io.OutputStream
 import java.security.MessageDigest
@@ -31,6 +41,9 @@ import kotlin.coroutines.coroutineContext
 /** 暂存数据与远端不一致（Range 被拒 / 校验失败），需要清空重下。 */
 private class StaleStagingException : Exception()
 
+/** 服务器不认 Range（返回 200 或忽略区间）：本次起整进程降级为单连接下载。 */
+private class SegmentUnsupportedException : Exception()
+
 internal class ArtifactSourceReader(
     private val http: InstallHttpClient,
     private val packageStore: MediaStorePackageStore,
@@ -38,6 +51,13 @@ internal class ArtifactSourceReader(
     private val routes: DownloadRoutePlanner,
     private val routeNotifier: DownloadRouteNotifier,
 ) {
+    /**
+     * 只要有一条线路明确不认 Range，就不再对后续包尝试分片——省掉每次探测的额外往返。
+     * 进程内记忆即可，重启后重新探测。
+     */
+    @Volatile
+    private var segmentUnsupported = false
+
     /**
      * 确保 [artifact] 完整落在 [target]（增量补丁暂存在 [patchTarget]）；已有字节走 Range 续传。
      * [onProgress] 同时回调已传输字节与当前分母——增量降级为全量时分母会从补丁大小切到整包大小。
@@ -136,6 +156,9 @@ internal class ArtifactSourceReader(
                 )
             } catch (error: InstallPipelineException) {
                 routes.reportFailure(route.id)
+                eventLog("Download") {
+                    "artifact=${target.name} route=${route.label} code=${error.code.name} message=${error.message}"
+                }
                 lastError = error
                 if (error.code == InstallFailureCode.INTEGRITY) {
                     // 坏数据必须清掉，否则下一条线路会接着续传
@@ -180,7 +203,10 @@ internal class ArtifactSourceReader(
         if (expectedSize in 1..<target.length()) throw StaleStagingException()
         val existing = target.takeIf { it.isFile }?.length() ?: 0L
         val verifiesChecksum = checksum.isNotBlank()
-        val rollingDigest = checksum.takeIf { verifiesChecksum && existing == 0L }?.let(::messageDigest)
+        // 分片是乱序写入，没法边下边滚动摘要：超过分片门槛的包改成下完整文件校验一次
+        val rollingDigest = checksum.takeIf {
+            verifiesChecksum && existing == 0L && expectedSize < SEGMENT_MIN_BYTES
+        }?.let(::messageDigest)
         var transferred = existing
         if (existing > 0L) onBytes(existing)
         if (expectedSize <= 0L || transferred < expectedSize) {
@@ -205,7 +231,21 @@ internal class ArtifactSourceReader(
         expectedSize: Long,
         digest: MessageDigest?,
         onBytes: suspend (Long) -> Unit,
-    ): Long = try {
+    ): Long {
+        // 全新下载且包够大时走分片并发：单连接在国内网络下经常只有几百 KB/s，
+        // 4 段并发能把这一个包的等待时间压到三分之一上下；服务器不认 Range 会自动退回单连接
+        if (offset == 0L && digest == null && expectedSize >= SEGMENT_MIN_BYTES && !segmentUnsupported) {
+            val ranges = splitToRanges(expectedSize, SEGMENT_MIN_PART_BYTES, SEGMENT_MAX_PARTS)
+            if (ranges.size > 1) {
+                try {
+                    return fetchSegmented(url, headers, target, ranges, expectedSize, onBytes)
+                } catch (_: SegmentUnsupportedException) {
+                    segmentUnsupported = true
+                    target.delete()
+                }
+            }
+        }
+        return try {
         http.client.prepareGet(url) {
             headers.forEach { (name, value) ->
                 if (!name.equals(HttpHeaders.Host, ignoreCase = true) &&
@@ -264,6 +304,138 @@ internal class ArtifactSourceReader(
             error.message ?: "Package download failed",
             error,
         )
+    }
+
+    }
+
+    /** 把一个包按字节范围切成若干片并发拉取，全部落齐才算完成。 */
+    private suspend fun fetchSegmented(
+        url: String,
+        headers: Map<String, String>,
+        target: File,
+        ranges: List<LongRange>,
+        expectedSize: Long,
+        onBytes: suspend (Long) -> Unit,
+    ): Long = coroutineScope {
+        target.parentFile?.mkdirs()
+        // 分片是各自 seek 写同一文件，旧的半成品必须先清掉
+        if (target.exists()) target.delete()
+        val progress = LongArray(ranges.size)
+        val progressLock = Mutex()
+        val jobs = ranges.mapIndexed { index, range ->
+            async(Dispatchers.IO) {
+                downloadSegment(url, headers, target, range, index, progress, progressLock)
+            }
+        }
+        val reporter = launch {
+            var last = -1L
+            while (true) {
+                delay(SEGMENT_REPORT_INTERVAL_MS)
+                val sum = progressLock.withLock { progress.sum() }
+                if (sum != last) {
+                    last = sum
+                    onBytes(sum)
+                }
+            }
+        }
+        try {
+            jobs.awaitAll()
+        } catch (error: Throwable) {
+            // 半途失败的文件中间是空洞：长度看着够、内容其实是空的，
+            // 留着会被后续「按长度续传」当成有效数据，直接删干净重下
+            if (error is CancellationException) {
+                target.delete()
+                throw error
+            }
+            if (error !is SegmentUnsupportedException) target.delete()
+            throw error
+        } finally {
+            reporter.cancel()
+        }
+        val total = progressLock.withLock { progress.sum() }
+        onBytes(total)
+        if (total != expectedSize) {
+            target.delete()
+            throw InstallPipelineException(
+                InstallFailureCode.INTEGRITY,
+                "Incomplete artifact ${target.name}: $total/$expectedSize",
+            )
+        }
+        total
+    }
+
+    /** 单分片下载：只写自己那段区间，失败按次数指数退避重试，有进展就从断点继续。 */
+    private suspend fun downloadSegment(
+        url: String,
+        headers: Map<String, String>,
+        target: File,
+        range: LongRange,
+        index: Int,
+        progress: LongArray,
+        progressLock: Mutex,
+    ) {
+        val length = range.last - range.first + 1
+        var attempt = 0
+        while (true) {
+            try {
+                val start = range.first + progressLock.withLock { progress[index] }
+                http.client.prepareGet(url) {
+                    headers.forEach { (name, value) ->
+                        if (!name.equals(HttpHeaders.Host, ignoreCase = true) &&
+                            !name.equals(HttpHeaders.ContentLength, ignoreCase = true) &&
+                            !name.equals(HttpHeaders.Range, ignoreCase = true)
+                        ) {
+                            header(name, value)
+                        }
+                    }
+                    header(HttpHeaders.AcceptEncoding, "identity")
+                    header(HttpHeaders.Range, "bytes=$start-${range.last}")
+                }.execute { response ->
+                    if (response.status != HttpStatusCode.PartialContent) throw SegmentUnsupportedException()
+                    if (response.request.url.protocol != URLProtocol.HTTPS) {
+                        throw InstallPipelineException(
+                            InstallFailureCode.NETWORK,
+                            "Package redirect left HTTPS",
+                        )
+                    }
+                    val channel = response.bodyAsChannel()
+                    val buffer = ByteArray(IO_BUFFER_SIZE)
+                    RandomAccessFile(target, "rw").use { raf ->
+                        var position = start
+                        raf.seek(position)
+                        while (position <= range.last) {
+                            coroutineContext.ensureActive()
+                            val want = minOf(buffer.size.toLong(), range.last - position + 1).toInt()
+                            val read = channel.readAvailable(buffer, 0, want)
+                            if (read < 0) break
+                            if (read == 0) continue
+                            raf.write(buffer, 0, read)
+                            position += read
+                            progressLock.withLock { progress[index] = position - range.first }
+                        }
+                    }
+                }
+                if (progressLock.withLock { progress[index] } >= length) return
+                // 连接正常结束但没写满：当成一次可重试的失败，从已写位置继续
+                throw IOException("Segment $index ended early")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: SegmentUnsupportedException) {
+                throw error
+            } catch (error: InstallPipelineException) {
+                throw error
+            } catch (error: Throwable) {
+                attempt++
+                if (attempt > SEGMENT_MAX_RETRIES) {
+                    throw InstallPipelineException(
+                        InstallFailureCode.NETWORK,
+                        error.message ?: "Segment download failed",
+                        error,
+                    )
+                }
+                delay(SEGMENT_RETRY_DELAY_MS * attempt)
+            }
+        }
     }
 
     /**
@@ -435,5 +607,37 @@ internal class ArtifactSourceReader(
 
     private companion object {
         const val IO_BUFFER_SIZE = 128 * 1024
+
+        /** 小于这个体积不值得切分：多开连接的头开销比省下的时间还多。 */
+        const val SEGMENT_MIN_BYTES = 6L * 1024 * 1024
+
+        /** 单片下限，保证每片都有足够字节摊薄握手成本。 */
+        const val SEGMENT_MIN_PART_BYTES = 2L * 1024 * 1024
+
+        /** 并发分片数：4 段在多数国内链路上已接近带宽上限，再多容易被限速。 */
+        const val SEGMENT_MAX_PARTS = 4
+
+        const val SEGMENT_MAX_RETRIES = 3
+        const val SEGMENT_RETRY_DELAY_MS = 700L
+        const val SEGMENT_REPORT_INTERVAL_MS = 120L
     }
+}
+
+/** 把 [size] 字节切成连续区间：片数受 [maxPartCount] 与 [minPartSize] 约束，余数分给靠前的分片。 */
+private fun splitToRanges(size: Long, minPartSize: Long, maxPartCount: Int): List<LongRange> {
+    require(size >= 1) { "size must be >= 1, passed: $size" }
+    require(minPartSize >= 1) { "minPartSize must be >= 1, passed: $minPartSize" }
+    require(maxPartCount >= 1) { "maxPartCount must be >= 1, passed: $maxPartCount" }
+    val minParts = (size + minPartSize - 1) / minPartSize
+    val partCount = minOf(maxPartCount.toLong(), minParts).toInt().coerceAtLeast(1)
+    val idealPartSize = size / partCount
+    val remainder = size % partCount
+    val ranges = ArrayList<LongRange>(partCount)
+    var start = 0L
+    for (index in 0 until partCount) {
+        val end = start + idealPartSize - 1 + if (index < remainder) 1L else 0L
+        ranges.add(start..end)
+        start = end + 1
+    }
+    return ranges
 }

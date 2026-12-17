@@ -1,5 +1,10 @@
 package com.app.market.ui.screen
 
+import com.app.market.resources.run_log_title
+import com.app.market.resources.run_log_summary
+import com.app.market.resources.run_log_empty
+import com.app.market.resources.run_log_show
+import com.app.market.resources.copy
 import com.app.market.resources.already_latest
 import com.app.market.resources.check_failed
 import com.app.market.resources.check_updates
@@ -377,6 +382,7 @@ fun SettingsTab(
             item {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     CrashLogPreference()
+                    RunLogPreference()
                     AppSelfUpdatePreference(githubUpdatesViewModel)
                     ConfigBackupSection(backupViewModel = backupViewModel, backupState = backupState, onPickFile = { pickBackup() })
                     // 选项直接取 dock 的四页：商店 / 软件 / 搜索 / 设置，文案也用 dock 的写法，
@@ -632,6 +638,72 @@ private fun CrashLogPreference() {
                 text = stringResource(Res.string.clear_record),
                 onClick = { scope.launch { uiPlatform.clearLastCrash(); crash = null } },
             )
+        }
+    }
+}
+
+/** 设置 · 通用段：运行日志（下载换线 / 安装失败的记录），默认折叠，点开才读文件。 */
+@Composable
+private fun RunLogPreference() {
+    val uiPlatform: UiPlatform = remember {
+        org.koin.core.context.GlobalContext.get().get<UiPlatform>()
+    }
+    var log by remember { mutableStateOf<String?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    var loaded by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(text = stringResource(Res.string.run_log_title), style = MiuixTheme.textStyles.body1)
+        Text(
+            text = stringResource(Res.string.run_log_summary),
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        if (loaded) {
+            val raw = log.orEmpty()
+            // stringResource 不能在 ifBlank 的 lambda 里调，先取出来
+            val shown = if (raw.isBlank()) stringResource(Res.string.run_log_empty) else raw
+            val all = shown.lines()
+            val limit = if (expanded) 300 else 6
+            val head = (all.size - limit).coerceAtLeast(0)
+            Text(
+                text = all.subList(head, all.size).joinToString("\n"),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppCompactButton(
+                text = if (expanded) stringResource(Res.string.collapse) else stringResource(Res.string.run_log_show),
+                onClick = {
+                    scope.launch {
+                        if (!loaded) {
+                            log = uiPlatform.recentRunLog()
+                            loaded = true
+                        }
+                        expanded = !expanded
+                    }
+                },
+            )
+            if (loaded) {
+                AppQuietButton(
+                    text = stringResource(Res.string.copy),
+                    onClick = { uiPlatform.copyToClipboard(log.orEmpty()) },
+                )
+                AppQuietButton(
+                    text = stringResource(Res.string.clear_record),
+                    onClick = {
+                        scope.launch {
+                            uiPlatform.clearRunLog()
+                            log = ""
+                            loaded = true
+                        }
+                    },
+                )
+            }
         }
     }
 }

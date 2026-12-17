@@ -16,6 +16,7 @@ import com.app.market.data.install.storage.MediaStorePackageStore
 import com.app.market.data.install.task.InstallTaskRecord
 import com.app.market.data.install.task.InstallTaskStore
 import com.app.market.data.platform.debugLog
+import com.app.market.data.platform.eventLog
 import com.app.market.domain.model.download.DownloadMeta
 import com.app.market.domain.model.download.DownloadPart
 import com.app.market.domain.model.download.DownloadPhase
@@ -766,6 +767,10 @@ internal class AndroidDownloadDataSource(
         message: String,
         transform: (InstallTaskRecord) -> InstallTaskRecord,
     ) {
+        // 所有失败都从这里出去：趁机落一条运行日志，用户导日志时能看到「哪个包、什么码、什么原文」
+        eventLog("Install") {
+            "task=$taskId code=${code.name} message=${message.take(400)}"
+        }
         publishFailureAction(code, message)
         // 错误码统一在这里盖章：调用点只写 phase / errorMessage，不会漏
         runCatching { updateRecord(taskId) { transform(it).copy(failureCode = code.name) } }

@@ -45,6 +45,7 @@ class MarketApplication : Application(), KoinComponent {
 
     override fun onCreate() {
         super.onCreate()
+        com.app.market.data.platform.RunLogFile.init(filesDir)
         DebugLogging.enabled = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
             HiddenApiBypass.addHiddenApiExemptions("")

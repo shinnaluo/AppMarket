@@ -662,4 +662,11 @@
     <string name="install_failed_session">系统安装会话失败，重试一次通常就好</string>
     <string name="install_failed_cancelled">安装已取消</string>
     <string name="pref_download_route_title">下载线路</string>
+    <string name="run_log_title">运行日志</string>
+    <string name="run_log_summary">下载换线、安装失败的记录，排查问题时复制出来</string>
+    <string name="run_log_empty">暂无记录</string>
+    <string name="run_log_show">查看</string>
+    <string name="run_log_copied">已复制日志</string>
+    <string name="error_detail_show">详情</string>
+    <string name="error_detail_hide">收起</string>
 </resources>

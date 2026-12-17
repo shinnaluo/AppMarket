@@ -1,7 +1,75 @@
 package com.app.market.data.platform
 
 import android.util.Log
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 actual fun writeDebugLog(tag: String, message: String) {
     Log.i(tag, message)
 }
+
+/** 运行日志落盘器：追加写 `files/run.log`，超过上限只保留尾部。 */
+object RunLogFile {
+    private const val FILE_NAME = "run.log"
+    private const val MAX_BYTES = 192L * 1024
+    private const val KEEP_BYTES = 96L * 1024
+
+    private val lock = Any()
+    private val stamp = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
+
+    @Volatile
+    private var dir: File? = null
+
+    fun init(filesDir: File) {
+        dir = filesDir
+    }
+
+    private fun file(): File? = dir?.let { File(it, FILE_NAME) }
+
+    fun write(tag: String, message: String) {
+        val target = file() ?: return
+        val line = "${stamp.format(Date())} $tag $message\n"
+        synchronized(lock) {
+            runCatching {
+                target.parentFile?.mkdirs()
+                if (target.exists() && target.length() > MAX_BYTES) trim(target)
+                target.appendText(line, Charsets.UTF_8)
+            }
+        }
+    }
+
+    fun tail(maxLines: Int): String {
+        val target = file() ?: return ""
+        return synchronized(lock) {
+            runCatching {
+                if (!target.exists()) return ""
+                val lines = target.readLines(Charsets.UTF_8)
+                lines.takeLast(maxLines).joinToString("\n")
+            }.getOrDefault("")
+        }
+    }
+
+    fun clear() {
+        val target = file() ?: return
+        synchronized(lock) { runCatching { if (target.exists()) target.delete() } }
+    }
+
+    /** 只留尾部：整份重写比逐行删更省事，日志也就几十上百 KB。 */
+    private fun trim(target: File) {
+        val bytes = target.readBytes()
+        if (bytes.size <= KEEP_BYTES) return
+        val tail = bytes.copyOfRange(bytes.size - KEEP_BYTES.toInt(), bytes.size)
+        target.writeBytes(tail)
+    }
+}
+
+actual fun writeEventLog(tag: String, message: String) {
+    RunLogFile.write(tag, message)
+    Log.i(tag, message)
+}
+
+actual fun readEventLog(maxLines: Int): String = RunLogFile.tail(maxLines)
+
+actual fun clearEventLog() = RunLogFile.clear()

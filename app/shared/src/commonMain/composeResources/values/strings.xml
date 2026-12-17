@@ -662,4 +662,11 @@
     <string name="install_failed_session">The system install session failed. Retrying usually helps.</string>
     <string name="install_failed_cancelled">Installation was cancelled.</string>
     <string name="pref_download_route_title">Download routes</string>
+    <string name="run_log_title">Run log</string>
+    <string name="run_log_summary">Route switches and install failures, for troubleshooting</string>
+    <string name="run_log_empty">Nothing logged yet</string>
+    <string name="run_log_show">Show</string>
+    <string name="run_log_copied">Log copied</string>
+    <string name="error_detail_show">Details</string>
+    <string name="error_detail_hide">Hide</string>
 </resources>
