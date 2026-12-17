@@ -29,8 +29,7 @@ import com.app.market.resources.pref_auto_refresh_title
 import com.app.market.resources.pref_bg_guard_action
 import com.app.market.resources.pref_bg_guard_summary
 import com.app.market.resources.pref_bg_guard_title
-import com.app.market.resources.pref_download_accel_summary
-import com.app.market.resources.pref_download_accel_title
+import com.app.market.resources.pref_download_accel_moved
 import com.app.market.resources.pref_language_title
 import com.app.market.resources.pref_language_summary
 import com.app.market.resources.pref_language_system
@@ -639,9 +638,7 @@ private fun GithubCheckSettingsContent(
     val notifyResult by updatesViewModel.notifyCheckResult.collectAsStateWithLifecycle()
     val searchEnabled by viewModel.githubSearchEnabled.collectAsStateWithLifecycle()
     val wifiOnly by viewModel.wifiOnly.collectAsStateWithLifecycle()
-    val mirror by viewModel.mirrorPrefix.collectAsStateWithLifecycle()
     val rate by viewModel.rate.collectAsStateWithLifecycle()
-    val proxies = com.app.market.domain.model.github.GithubMirror.proxies
 
     Column {
         SwitchPreference(
@@ -674,12 +671,12 @@ private fun GithubCheckSettingsContent(
             checked = wifiOnly,
             onCheckedChange = viewModel::setWifiOnly,
         )
-        WindowDropdownPreference(
-            title = stringResource(Res.string.pref_download_accel_title),
-            summary = stringResource(Res.string.pref_download_accel_summary),
-            items = proxies.map { it.second },
-            selectedIndex = proxies.indexOfFirst { it.first == mirror }.coerceAtLeast(0),
-            onSelectedIndexChange = { viewModel.setMirror(proxies[it].first) },
+        // 老的「下载加速前缀」只有三条写死线路，且会把地址改成非 github.com 导致换线失效；
+        // 现在统一由「安装设置 → 下载线路」管理，这里只留一句指路，不再放一个改了不生效的开关。
+        Text(
+            text = stringResource(Res.string.pref_download_accel_moved),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
         // 前台服务只能保证不被当 cached 冻结；系统还要求应用被允许「后台运行」，
         // 没放开时检测仍可能停在中途，这里直接给状态和入口。

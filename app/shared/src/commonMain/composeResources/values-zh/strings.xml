@@ -441,8 +441,7 @@
     <string name="pref_search_github_summary">开关后可在搜索框右侧切到 GitHub，搜到的仓库可直接加入更新跟踪</string>
     <string name="pref_wifi_only_title">仅 Wi-Fi 下载</string>
     <string name="pref_wifi_only_summary">移动网络下不自动开始下载 Release 里的安装包</string>
-    <string name="pref_download_accel_title">下载加速</string>
-    <string name="pref_download_accel_summary">下 GitHub 安装包时走的代理前缀</string>
+    <string name="pref_download_accel_moved">下载线路已统一到「安装设置」里管理，可在那里开关镜像、查看每条线路的实测速度。</string>
     <string name="pref_bg_guard_title">后台运行未放开</string>
     <string name="pref_bg_guard_summary">检测期间会挂前台服务保住进程，但系统还要求允许「后台运行」；没放开时切后台仍可能被冻结，表现为进度停住</string>
     <string name="pref_bg_guard_action">去设置</string>
@@ -633,4 +632,10 @@
     <string name="mirror_probing">正在检测…</string>
     <string name="mirror_probe_done">%2$d 条中 %1$d 条可用</string>
     <string name="mirror_hint">线路只用于下载 GitHub 文件，接口请求仍直连。</string>
+    <string name="fork_filter_ignored">已忽略</string>
+    <string name="fork_ignored_state">已忽略跟进，不参与对比</string>
+    <string name="fork_ignore_action">忽略跟进</string>
+    <string name="fork_restore_action">恢复跟进</string>
+    <string name="fork_ignore_done">已忽略 %1$s，之后不再对比</string>
+    <string name="fork_restore_done">已恢复 %1$s，正在重新对比</string>
 </resources>

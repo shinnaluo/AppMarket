@@ -22,6 +22,8 @@ data class GithubAsset(
     val size: Long,
     /** Release 资产 id：私有仓库要靠它走 API 带令牌下载 */
     val id: Long = 0L,
+    /** 官方给的文件摘要（sha256，纯 hex）。新版 API 才有，老仓库可能为空。 */
+    val digest: String = "",
 )
 
 /** GitHub API 额度（5000/小时，匿名 60/小时）。 */

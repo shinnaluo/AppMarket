@@ -785,6 +785,8 @@ internal class AndroidDownloadDataSource(
     ): InstallRequest {
         val resolvedParts = parts.takeIf { it.isNotEmpty() }
             ?: listOf(DownloadPart("base", "base", url, size))
+        // 整包摘要只对单包成立；分卷、增量都不套用
+        val wholeChecksum = checksum.takeIf { resolvedParts.size == 1 }.orEmpty()
         val baseApk = File(installedBaseApkPath)
         val canUseDelta = deltaUpdateEnabled &&
                 resolvedParts.size == 1 &&
@@ -820,7 +822,7 @@ internal class AndroidDownloadDataSource(
                         fullSource
                     },
                     size = part.size,
-                    checksum = part.hash,
+                    checksum = part.hash.ifBlank { wholeChecksum },
                 )
             },
             saveToDownloads = saveToDownloads,

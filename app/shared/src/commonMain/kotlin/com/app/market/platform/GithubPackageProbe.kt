@@ -1,6 +1,5 @@
 package com.app.market.platform
 
-import com.app.market.domain.model.github.GithubMirror
 import com.app.market.domain.repository.GithubUpdateRepository
 
 /**
@@ -33,8 +32,7 @@ class GithubPackageProbe(
         } else {
             emptyMap()
         }
-        val url = GithubMirror.route(raw, if (viaApi) "" else repo.mirrorPrefix.value)
-        val info = uiPlatform.inspectApk(url, headers) ?: error("cannot read manifest")
+        val info = uiPlatform.inspectApk(raw, headers) ?: error("cannot read manifest")
         info.packageName.ifBlank { error("cannot read package name") }
     }
 

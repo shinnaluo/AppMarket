@@ -11,13 +11,8 @@ object GithubPreferenceKeys {
     /** 仅 Wi-Fi 下载：移动网络下不自动开始 */
     val WifiOnly = com.app.market.data.local.BooleanPreferenceKey(NS, "wifi_only", default = false)
 
-    /** 下载加速前缀（空串 = 直连）。 */
-    val MirrorPrefix = StringPreferenceKey(NS, "mirror_prefix")
-
     /** 进入 GitHub 软件更新 / Fork 跟进页时是否自动检查一次；默认关，只看上次结果。 */
     val AutoRefreshOnOpen = com.app.market.data.local.BooleanPreferenceKey(NS, "auto_refresh_on_open", default = false)
-
-    /** 后台定时检查间隔（小时），0 表示关闭。 */
 
     /** 上一次检查完成的时间戳（毫秒）。 */
     val LastCheck = StringPreferenceKey(NS, "last_check")
@@ -41,6 +36,9 @@ object GithubPreferenceKeys {
 
     /** 上一次 fork 对比结果（JSON 数组）。 */
     val ForksCache = StringPreferenceKey(NS, "forks_cache")
+
+    /** 被「忽略跟进」的 fork（JSON 数组，元素为 owner/repo）：不参与对比，也不再占列表位置。 */
+    val ForkIgnored = StringPreferenceKey(NS, "fork_ignored")
 
     /** 已解析过的远端 APK 清单，键 `owner/repo@tag`，值为 `包名|versionCode`。 */
     val ManifestCache = StringPreferenceKey(NS, "manifest_cache")

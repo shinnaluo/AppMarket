@@ -24,6 +24,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.updateAndGet
@@ -75,7 +78,7 @@ internal class GithubForkRepositoryImpl(
     private val client: HttpClient,
     private val preferences: PreferencesDataSource,
     private val json: Json,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) : GithubForkRepository {
 
     private data class ForkHead(
@@ -105,6 +108,40 @@ internal class GithubForkRepositoryImpl(
         }
     }
 
+    override val ignoredForks: StateFlow<Set<String>> = preferences
+        .observe(GithubPreferenceKeys.ForkIgnored)
+        .map { raw ->
+            if (raw.isNullOrBlank()) {
+                emptySet()
+            } else {
+                runCatching {
+                    json.parseToJsonElement(raw).jsonArray
+                        .mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { v -> v.isNotBlank() } }
+                        .toSet()
+                }.getOrDefault(emptySet())
+            }
+        }
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    override suspend fun ignoreFork(fullName: String) {
+        val key = fullName.trim()
+        if (key.isBlank()) return
+        persistIgnored(ignoredForks.value + key)
+    }
+
+    override suspend fun restoreForkIgnore(fullName: String) {
+        val key = fullName.trim()
+        if (key.isBlank() || key !in ignoredForks.value) return
+        persistIgnored(ignoredForks.value - key)
+    }
+
+    private suspend fun persistIgnored(next: Set<String>) {
+        preferences.put(
+            GithubPreferenceKeys.ForkIgnored,
+            buildJsonArray { next.sorted().forEach { add(JsonPrimitive(it)) } }.toString(),
+        )
+    }
+
     override suspend fun setToken(value: String) {
         preferences.put(GithubPreferenceKeys.Token, value.trim())
     }
@@ -118,7 +155,10 @@ internal class GithubForkRepositoryImpl(
                 "https://api.github.com/user/repos" +
                     "?per_page=100&page=$page&affiliation=owner&sort=updated",
             ).mapNotNull { it as? JsonObject }
-            repos += pageItems.filter { it.optBoolean("fork") }
+            val ignored = ignoredForks.value
+            repos += pageItems.filter { item ->
+                item.optBoolean("fork") && item.optString("full_name") !in ignored
+            }
             // 翻页要看「这一页拿到几个仓库」，不是「筛出几个 fork」：
             // 一页 100 个里只有 3 个 fork 时，按 fork 数判断会误以为已经到底，
             // 后面几页的 fork 全部漏掉——仓库总数过百的人就是这么少了一半列表。

@@ -13,6 +13,10 @@ import com.app.market.resources.fork_fast_forward_all
 import com.app.market.resources.fork_ff_action
 import com.app.market.resources.fork_ff_running
 import com.app.market.resources.fork_filter_ff
+import com.app.market.resources.fork_filter_ignored
+import com.app.market.resources.fork_ignore_action
+import com.app.market.resources.fork_ignored_state
+import com.app.market.resources.fork_restore_action
 import com.app.market.resources.fork_filter_identical
 import com.app.market.resources.fork_identical
 import com.app.market.resources.fork_no_token
@@ -114,6 +118,7 @@ internal fun GithubForkPane(
     val forwarding by viewModel.forwarding.collectAsStateWithLifecycle()
     val packing by viewModel.packing.collectAsStateWithLifecycle()
     val retryingAll by viewModel.retryingAll.collectAsStateWithLifecycle()
+    val ignored by viewModel.ignoredForks.collectAsStateWithLifecycle()
     // 筛选与关键词存在 ViewModel 里：切到别的子页再回来不会丢
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val kindFilter by viewModel.kindFilter.collectAsStateWithLifecycle()
@@ -134,31 +139,36 @@ internal fun GithubForkPane(
         onDispose { viewModel.setVisible(false) }
     }
 
-    val fastForwardable = state.forks.count { it.canFastForward }
-    val identical = state.forks.count { it.error == null && !it.canFastForward && it.behindBy == 0 && it.aheadBy == 0 }
-    val failed = state.forks.count { it.error != null }
+    // 已忽略的项目不参与任何统计与批量操作，只留「已忽略」那一档给人反悔
+    val active = state.forks.filter { "${it.owner}/${it.repo}" !in ignored }
+    val fastForwardable = active.count { it.canFastForward }
+    val identical = active.count { it.error == null && !it.canFastForward && it.behindBy == 0 && it.aheadBy == 0 }
+    val failed = active.count { it.error != null }
     val filters = listOf(
-        stringResource(Res.string.filter_all) to state.forks.size,
+        stringResource(Res.string.filter_all) to active.size,
         stringResource(Res.string.fork_filter_ff) to fastForwardable,
         stringResource(Res.string.fork_filter_identical) to identical,
         stringResource(Res.string.filter_failed) to failed,
+        stringResource(Res.string.fork_filter_ignored) to (state.forks.size - active.size),
     )
-    val appCount = state.forks.count { it.kind == RepoKind.APP }
+    val appCount = active.count { it.kind == RepoKind.APP }
     val kindFilters = listOf(
-        stringResource(Res.string.filter_all) to state.forks.size,
+        stringResource(Res.string.filter_all) to active.size,
         stringResource(Res.string.repo_kind_app) to appCount,
-        stringResource(Res.string.repo_kind_module) to state.forks.count { it.kind == RepoKind.MODULE },
-        stringResource(Res.string.repo_kind_home) to state.forks.count { it.kind == RepoKind.HOME },
+        stringResource(Res.string.repo_kind_module) to active.count { it.kind == RepoKind.MODULE },
+        stringResource(Res.string.repo_kind_home) to active.count { it.kind == RepoKind.HOME },
     )
     // 与 GithubScreen 的 visible 同样处理：过滤结果只在列表或条件变化时重算
-    val visible = remember(state.forks, filter, kindFilter, keyword) {
+    val visible = remember(state.forks, filter, kindFilter, keyword, ignored) {
         val key = keyword.trim()
         state.forks.filter { fork ->
+            val isIgnored = "${fork.owner}/${fork.repo}" in ignored
             val byFilter = when (filter) {
-                1 -> fork.canFastForward
-                2 -> fork.error == null && !fork.canFastForward && fork.behindBy == 0 && fork.aheadBy == 0
-                3 -> fork.error != null
-                else -> true
+                1 -> fork.canFastForward && !isIgnored
+                2 -> fork.error == null && !fork.canFastForward && fork.behindBy == 0 && fork.aheadBy == 0 && !isIgnored
+                3 -> fork.error != null && !isIgnored
+                4 -> isIgnored
+                else -> !isIgnored
             }
             val byKind = when (kindFilter) {
                 1 -> fork.kind == RepoKind.APP
@@ -318,6 +328,7 @@ internal fun GithubForkPane(
                 val id = "${fork.owner}/${fork.repo}"
                 GithubForkCard(
                     fork = fork,
+                    ignored = id in ignored,
                     busy = id in forwarding,
                     packing = id in packing,
                     artifacts = artifacts[id].orEmpty(),
@@ -328,6 +339,8 @@ internal fun GithubForkPane(
                     onRetry = { viewModel.retry(fork) },
                     onLoadArtifacts = { viewModel.loadArtifacts(fork) },
                     onDownloadArtifact = { viewModel.downloadArtifact(fork, it) },
+                    onIgnore = { viewModel.ignoreFork(fork) },
+                    onRestore = { viewModel.restoreFork(fork) },
                 )
             }
         } else if (!state.checked && state.error == null && savedToken.isNotBlank() && !state.loading) {
@@ -351,6 +364,7 @@ internal fun GithubForkPane(
 @Composable
 private fun GithubForkCard(
     fork: GithubFork,
+    ignored: Boolean,
     busy: Boolean,
     packing: Boolean,
     artifacts: List<com.app.market.domain.model.github.GithubArtifact>,
@@ -361,6 +375,8 @@ private fun GithubForkCard(
     onRetry: () -> Unit,
     onLoadArtifacts: () -> Unit,
     onDownloadArtifact: (com.app.market.domain.model.github.GithubArtifact) -> Unit,
+    onIgnore: () -> Unit,
+    onRestore: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -384,6 +400,7 @@ private fun GithubForkCard(
             )
             Text(
                 text = when {
+                    ignored -> stringResource(Res.string.fork_ignored_state)
                     fork.error != null -> checkFailureText(fork.error.orEmpty())
                     fork.canFastForward -> stringResource(Res.string.fork_behind_ff, fork.behindBy)
                     fork.behindBy > 0 && fork.aheadBy > 0 ->
@@ -394,6 +411,7 @@ private fun GithubForkCard(
                 },
                 style = MiuixTheme.textStyles.body2,
                 color = when {
+                    ignored -> MiuixTheme.colorScheme.onSurfaceVariantSummary
                     fork.error != null -> MiuixTheme.colorScheme.error
                     fork.canFastForward -> MiuixTheme.colorScheme.primary
                     else -> MiuixTheme.colorScheme.onSurface
@@ -476,28 +494,32 @@ private fun GithubForkCard(
                 }
             }
 
-            Row(
+            // 按钮有 4~6 个，窄屏一行放不下会被裁；换成自动换行的 FlowRow
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = 8.dp),
             ) {
-                if (fork.canFastForward) {
+                if (!ignored && fork.canFastForward) {
                     AppCompactButton(
                         text = if (busy) stringResource(Res.string.fork_ff_running) else stringResource(Res.string.fork_ff_action),
                         enabled = !busy,
                         onClick = onFastForward,
                     )
                 }
-                AppCompactButton(
-                    text = if (packing) {
-                            stringResource(Res.string.fork_packing)
-                        } else {
-                            stringResource(Res.string.fork_pack)
-                        },
-                    enabled = !packing,
-                    onClick = onPackage,
-                )
-                if (fork.error != null) {
+                if (!ignored) {
+                    AppCompactButton(
+                        text = if (packing) {
+                                stringResource(Res.string.fork_packing)
+                            } else {
+                                stringResource(Res.string.fork_pack)
+                            },
+                        enabled = !packing,
+                        onClick = onPackage,
+                    )
+                }
+                if (!ignored && fork.error != null) {
                     AppCompactButton(
                         text = if (busy) {
                             stringResource(Res.string.fork_retrying)
@@ -508,6 +530,12 @@ private fun GithubForkCard(
                         onClick = onRetry,
                     )
                 }
+                AppCompactButton(
+                    text = stringResource(
+                        if (ignored) Res.string.fork_restore_action else Res.string.fork_ignore_action
+                    ),
+                    onClick = if (ignored) onRestore else onIgnore,
+                )
                 AppQuietButton(
                     text = stringResource(Res.string.fork_compare),
                     onClick = { onOpen(fork.compareUrl) },

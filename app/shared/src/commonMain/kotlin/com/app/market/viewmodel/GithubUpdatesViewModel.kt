@@ -201,11 +201,8 @@ class GithubUpdatesViewModel(
         } else {
             emptyMap()
         }
-        val url = com.app.market.domain.model.github.GithubMirror.route(
-            rawUrl,
-            if (useApi) "" else repo.mirrorPrefix.value,
-        )
-        return uiPlatform.inspectApk(url, headers)
+        // 线路池统一在下载层处理，这里一律传原始地址，否则镜像前缀会把地址改成非 github.com，换线就失效
+        return uiPlatform.inspectApk(rawUrl, headers)
     }
 
     private companion object {
@@ -628,16 +625,15 @@ class GithubUpdatesViewModel(
                     displayName = item.app.label,
                     versionName = item.tag,
                     versionCode = 0L,
-                    url = com.app.market.domain.model.github.GithubMirror.route(rawUrl, if (useApi) "" else repo.mirrorPrefix.value),
+                    url = rawUrl,
                     size = picked.size,
                     changeLog = item.notes,
                     requestHeaders = headers,
+                    checksum = picked.digest,
                 ),
             )
         }
     }
-
-    val mirrorPrefix: StateFlow<String> = repo.mirrorPrefix
 
     val wifiOnly: StateFlow<Boolean> = repo.wifiOnly
 
@@ -650,10 +646,6 @@ class GithubUpdatesViewModel(
 
     fun refreshRate() {
         viewModelScope.launch { _rate.value = repo.rateLimit().getOrNull() }
-    }
-
-    fun setMirror(prefix: String) {
-        viewModelScope.launch { repo.setMirrorPrefix(prefix) }
     }
 
     fun setPreferPrerelease(item: GithubUpdate, value: Boolean) {

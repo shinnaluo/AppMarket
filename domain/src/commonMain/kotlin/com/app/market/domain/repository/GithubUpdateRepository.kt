@@ -72,10 +72,6 @@ interface GithubUpdateRepository {
     suspend fun rateLimit(): Result<GithubRateLimit>
 
     /** 下载用的加速前缀；空串表示直连 GitHub。 */
-    val mirrorPrefix: StateFlow<String>
-
-    suspend fun setMirrorPrefix(prefix: String)
-
     /** 搜索 GitHub 仓库（发现页用）。 */
     suspend fun searchRepos(query: String, page: Int = 1): Result<List<GithubRepoSummary>>
 

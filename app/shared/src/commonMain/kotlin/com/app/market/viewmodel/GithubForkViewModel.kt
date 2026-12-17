@@ -30,6 +30,8 @@ import com.app.market.resources.fork_download_queued
 import com.app.market.resources.fork_download_queued_zip
 import com.app.market.resources.fork_pack_done_title
 import com.app.market.resources.fork_pack_none
+import com.app.market.resources.fork_ignore_done
+import com.app.market.resources.fork_restore_done
 import com.app.market.resources.fork_pack_result
 import com.app.market.resources.fork_pack_start
 import com.app.market.resources.fork_pack_still_running
@@ -189,6 +191,27 @@ class GithubForkViewModel(
         _kindFilter.value = index
     }
 
+    /** 已忽略跟进的项目（owner/repo）。忽略只停这个 App 的跟进，不动 GitHub 仓库。 */
+    val ignoredForks: StateFlow<Set<String>> = repo.ignoredForks
+
+    fun ignoreFork(fork: GithubFork) {
+        val id = "${fork.owner}/${fork.repo}"
+        viewModelScope.launch {
+            runCatching { repo.ignoreFork(id) }
+            _actionMessage.value = getString(Res.string.fork_ignore_done, id)
+        }
+    }
+
+    fun restoreFork(fork: GithubFork) {
+        val id = "${fork.owner}/${fork.repo}"
+        viewModelScope.launch {
+            runCatching { repo.restoreForkIgnore(id) }
+            // 恢复后立刻补一次对比：忽略期间上游可能又动了，直接显示旧结论会误导
+            repo.compareOne(fork).onSuccess { patchFork(it) }
+            _actionMessage.value = getString(Res.string.fork_restore_done, id)
+        }
+    }
+
     private val _forwarding = MutableStateFlow<Set<String>>(emptySet())
     val forwarding: StateFlow<Set<String>> = _forwarding.asStateFlow()
 
@@ -236,8 +259,11 @@ class GithubForkViewModel(
      * 不阻塞界面；结束给一句汇总。
      */
     fun packApps() {
+        val ignored = ignoredForks.value
         val targets = _uiState.value.forks.filter { fork ->
-            fork.kind == RepoKind.APP && "${fork.owner}/${fork.repo}" !in _packing.value
+            fork.kind == RepoKind.APP &&
+                "${fork.owner}/${fork.repo}" !in _packing.value &&
+                "${fork.owner}/${fork.repo}" !in ignored
         }
         if (targets.isEmpty()) {
             viewModelScope.launch {
@@ -472,7 +498,8 @@ class GithubForkViewModel(
     fun fastForwardAll() {
         // 连点两下「全部快进」会同时跑两轮，同一批仓库被推两遍；转发标记非空即视为在跑
         if (_forwarding.value.isNotEmpty()) return
-        val targets = _uiState.value.forks.filter { it.canFastForward }
+        val ignored = ignoredForks.value
+        val targets = _uiState.value.forks.filter { it.canFastForward && "${it.owner}/${it.repo}" !in ignored }
         if (targets.isEmpty()) {
             viewModelScope.launch {
                 val msg = getString(Res.string.fork_ff_none)
@@ -580,7 +607,8 @@ class GithubForkViewModel(
      */
     fun retryFailed() {
         if (_retryingAll.value) return
-        val targets = _uiState.value.forks.filter { it.error != null }
+        val ignored = ignoredForks.value
+        val targets = _uiState.value.forks.filter { it.error != null && "${it.owner}/${it.repo}" !in ignored }
         if (targets.isEmpty()) return
         job?.cancel()
         viewModelScope.launch {

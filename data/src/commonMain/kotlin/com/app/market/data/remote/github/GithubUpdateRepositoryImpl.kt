@@ -442,15 +442,6 @@ internal class GithubUpdateRepositoryImpl(
         )
     }
 
-    override val mirrorPrefix: StateFlow<String> = preferences
-        .observe(GithubPreferenceKeys.MirrorPrefix)
-        .map { it.orEmpty() }
-        .stateIn(scope, SharingStarted.Eagerly, "")
-
-    override suspend fun setMirrorPrefix(prefix: String) {
-        preferences.put(GithubPreferenceKeys.MirrorPrefix, prefix.trim())
-    }
-
     override suspend fun searchRepos(query: String, page: Int): Result<List<GithubRepoSummary>> = runCatching {
         val q = query.trim()
         if (q.isBlank()) return@runCatching emptyList()
@@ -861,8 +852,18 @@ internal class GithubUpdateRepositoryImpl(
                 url = url,
                 size = entry["size"]?.jsonPrimitive?.longOrNull ?: 0L,
                 id = entry["id"]?.jsonPrimitive?.longOrNull ?: 0L,
+                digest = apiDigest(entry.optString("digest")),
             )
         }
+    }
+
+    /** API 的 digest 形如 `sha256:abc…`；只认 sha256，其它算法或空值一律当没有。 */
+    private fun apiDigest(raw: String): String {
+        val value = raw.trim()
+        if (value.isEmpty()) return ""
+        if (!value.startsWith("sha256:", ignoreCase = true)) return ""
+        val hex = value.substringAfter(':').trim().lowercase()
+        return hex.takeIf { it.length == 64 && it.all { ch -> ch in "0123456789abcdef" } }.orEmpty()
     }
 
     /**

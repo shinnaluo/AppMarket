@@ -37,4 +37,15 @@ interface GithubForkRepository {
 
     /** 把上游合并进 fork（落后且没有本地提交时才有意义）。 */
     suspend fun fastForward(fork: GithubFork): Result<Unit>
+
+    /**
+     * 忽略跟进的项目（`owner/repo`）：不再参与对比，也不在默认列表里出现。
+     *
+     * 忽略只影响这个 App 的跟进，不动 GitHub 上的仓库。
+     */
+    val ignoredForks: StateFlow<Set<String>>
+
+    suspend fun ignoreFork(fullName: String)
+
+    suspend fun restoreForkIgnore(fullName: String)
 }
