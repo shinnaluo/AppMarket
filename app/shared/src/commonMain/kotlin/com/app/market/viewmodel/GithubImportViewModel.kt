@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.app.market.domain.model.github.GithubRepoSummary
 import com.app.market.domain.model.github.RepoLink
 import com.app.market.domain.model.github.RepoLinkKind
+import com.app.market.domain.model.github.RepoKind
 import com.app.market.domain.model.github.StarClassifier
 import com.app.market.domain.repository.GithubUpdateRepository
 import com.app.market.platform.GithubPackageProbe
@@ -44,9 +45,10 @@ import com.app.market.resources.import_done_add_failed
 import com.app.market.resources.import_done_skipped_both
 
 /** 导入页的四种来源，和 G-Update 的 StarListActivity 对齐。 */
-enum class ImportSource { MINE, USER, LIST, SEARCH }
+enum class ImportSource { MINE, FORK, USER, LIST, SEARCH }
 
-enum class ImportFilter { ALL, APP, SELECTED }
+/** 列表筛选。类型不再靠「推荐」这一档表达，改由分组标题 + 行标签展示。 */
+enum class ImportFilter { ALL, SELECTED, IGNORED }
 
 /** 一行候选仓库：分类结论 + 是否已跟踪 / 已忽略 + 选择与包名验证状态。 */
 @Immutable
@@ -56,6 +58,8 @@ data class ImportCandidate(
     val description: String = "",
     val stars: Int = 0,
     val quality: StarClassifier.StarQuality,
+    /** 项目类型：安卓应用 / 面具模块 / HA 集成 / 其他，列表右侧标签与排序都用它。 */
+    val kind: String = RepoKind.OTHER,
     val reasonCode: StarClassifier.StarReasonCode,
     val reasonArg: String = "",
     val tracked: Boolean = false,
@@ -77,23 +81,29 @@ data class GithubImportUiState(
     val loading: Boolean = false,
     val message: String? = null,
     val items: List<ImportCandidate> = emptyList(),
+    /** 被忽略的仓库：候选里不出现，但「已忽略」页要能看见、能单条恢复。 */
+    val ignoredItems: List<ImportCandidate> = emptyList(),
     val filter: ImportFilter = ImportFilter.ALL,
     val verifyDone: Int = 0,
     val verifyTotal: Int = 0,
 ) {
-    val suggestedCount: Int
-        get() = items.count { it.quality == StarClassifier.StarQuality.APP && it.selectable }
-
     val selectedCount: Int get() = items.count { it.selected }
 
     val visible: List<ImportCandidate>
         get() = when (filter) {
             ImportFilter.ALL -> items
-            ImportFilter.APP -> items.filter {
-                it.quality == StarClassifier.StarQuality.APP ||
-                    it.quality == StarClassifier.StarQuality.MAYBE
-            }
             ImportFilter.SELECTED -> items.filter { it.selected }
+            ImportFilter.IGNORED -> ignoredItems
+        }
+
+    /** 按项目形态分组的候选：安卓应用 → 面具模块 → HA 集成 → 其他。 */
+    val grouped: List<Pair<String, List<ImportCandidate>>>
+        get() {
+            val order = listOf(RepoKind.APP, RepoKind.MODULE, RepoKind.HOME, RepoKind.OTHER)
+            return order.mapNotNull { kind ->
+                val rows = visible.filter { it.kind == kind }
+                if (rows.isEmpty()) null else kind to rows
+            }
         }
 }
 
@@ -125,10 +135,18 @@ class GithubImportViewModel(
             repo.tracked.collect { list ->
                 val keys = list.map { "${it.owner}/${it.repo}".lowercase() }.toSet()
                 _uiState.update { state ->
+                    // 已经导入跟踪的直接从候选里拿掉：原来是打上「已跟踪」灰着留在原地，
+                    // 导入完回到列表还能看见自己刚导过的项目，等于没过滤
                     state.copy(
-                        items = state.items.map { item ->
-                            item.copy(tracked = item.id in keys, selected = item.selected && item.id !in keys)
-                        },
+                        items = state.items
+                            .filterNot { it.id in keys }
+                            .map { item ->
+                                item.copy(
+                                    tracked = false,
+                                    selected = item.selected && item.id !in keys,
+                                )
+                            },
+                        ignoredItems = state.ignoredItems.filterNot { it.id in keys },
                     )
                 }
             }
@@ -137,10 +155,14 @@ class GithubImportViewModel(
             repo.starIgnored.collect { ignored ->
                 val keys = ignored.map { it.lowercase() }.toSet()
                 _uiState.update { state ->
+                    val moved = state.items.filter { it.id in keys }
+                        .map { it.copy(ignored = true, selected = false) }
                     state.copy(
-                        items = state.items.map { item ->
-                            item.copy(ignored = item.id in keys, selected = item.selected && item.id !in keys)
-                        },
+                        items = state.items
+                            .filterNot { it.id in keys }
+                            .map { it.copy(ignored = false) },
+                        // 恢复的那条从「已忽略」搬回候选（位置在末尾，不打断当前浏览）
+                        ignoredItems = state.ignoredItems.filterNot { it.id !in keys } + moved,
                     )
                 }
             }
@@ -163,6 +185,7 @@ class GithubImportViewModel(
             )
         }
         if (source == ImportSource.MINE || leavingMine) load()
+        if (source == ImportSource.FORK) load()
     }
 
     fun setInput(value: String) {
@@ -179,6 +202,7 @@ class GithubImportViewModel(
         if (state.loading) return
         when (state.source) {
             ImportSource.MINE -> fetch(notice = notice) { repo.starredRepos() }
+            ImportSource.FORK -> fetch(notice = notice) { repo.forkedRepos() }
             ImportSource.SEARCH -> loadByText(state.input, allowSearch = true, notice = notice)
             else -> loadByText(state.input, allowSearch = false, notice = notice)
         }
@@ -269,19 +293,29 @@ class GithubImportViewModel(
                 }
                 return@launch
             }
-            val items = buildItems(summaries)
+            val ignoredRows = mutableListOf<ImportCandidate>()
+            val items = buildItems(
+                summaries = summaries,
+                ignoredOut = ignoredRows,
+                forkOnly = _uiState.value.source == ImportSource.FORK,
+            )
             val emptyHint = if (summaries.isEmpty()) getString(Res.string.import_empty) else null
             _uiState.update {
                 it.copy(
                     loading = false,
                     items = items,
+                    ignoredItems = ignoredRows,
                     message = noticeText ?: emptyHint,
                 )
             }
         }
     }
 
-    private suspend fun buildItems(summaries: List<GithubRepoSummary>): List<ImportCandidate> {
+    private suspend fun buildItems(
+        summaries: List<GithubRepoSummary>,
+        ignoredOut: MutableList<ImportCandidate>? = null,
+        forkOnly: Boolean = false,
+    ): List<ImportCandidate> {
         val tracked = repo.tracked.value.map { "${it.owner}/${it.repo}".lowercase() }.toSet()
         val ignored = repo.starIgnored.value.map { it.lowercase() }.toSet()
         val seen = HashSet<String>()
@@ -289,7 +323,10 @@ class GithubImportViewModel(
             val id = summary.fullName.lowercase()
             if (!seen.add(id)) return@mapIndexedNotNull null
             // 已经跟过的不再列出来，省得用户在几百行里挑
-            if (id in tracked || id in ignored) return@mapIndexedNotNull null
+            if (id in tracked) return@mapIndexedNotNull null
+            // fork 有自己的来源：「我的 Fork」只留 fork，其余来源一律剔除，
+            // 否则同一个应用会以「上游 + 自己的 fork」两条并排出现，分不清该点哪个
+            if (summary.fork != forkOnly) return@mapIndexedNotNull null
             val fromList = summary.description.isBlank() && summary.topics.isEmpty()
             val verdict = StarClassifier.classify(
                 name = summary.name,
@@ -300,20 +337,48 @@ class GithubImportViewModel(
                 fork = summary.fork,
                 fromList = fromList,
             )
+            // 类型判定和「像不像 App」是两件事：前者看 topics/描述定项目形态，
+            // 后者只管能不能直接装。列表要按形态分组，所以两边都得算
+            val kind = StarClassifier.repoKind(
+                name = summary.name,
+                description = summary.description,
+                language = summary.language,
+                topics = summary.topics,
+            )
             index to ImportCandidate(
                 owner = summary.owner,
                 name = summary.name,
                 description = summary.description,
                 stars = summary.stars,
                 quality = verdict.quality,
+                kind = kind,
                 reasonCode = verdict.reasonCode,
                 reasonArg = verdict.reasonArg,
+                ignored = id in ignored,
             )
         }
-        // 底层排序：apk > 待确认 > 归档/fork > 非 app；同档内保持接口返回的原顺序（星标时间倒序）
-        return built
-            .sortedBy { (_, item) -> tierOf(item.quality) }
+        // 已忽略的单独收着，供「已忽略」页查看和单条恢复；候选列表里不出现
+        val (ignoredRows, activeRows) = built.partition { (_, item) -> item.ignored }
+        ignoredOut?.apply {
+            clear()
+            addAll(
+                ignoredRows
+                    .sortedBy { (_, item) -> kindTier(item.kind) }
+                    .map { (_, item) -> item },
+            )
+        }
+        // 排序：安卓应用 > 面具模块 > HA 集成 > 其他；同类型内保持接口原顺序（星标时间倒序）
+        return activeRows
+            .sortedBy { (_, item) -> kindTier(item.kind) }
             .map { (_, item) -> item }
+    }
+
+    /** 类型排序权重，和用户要的「APP、面具、HA、其他」顺序一致。 */
+    private fun kindTier(kind: String): Int = when (kind) {
+        RepoKind.APP -> 0
+        RepoKind.MODULE -> 1
+        RepoKind.HOME -> 2
+        else -> 3
     }
 
     private fun tierOf(quality: StarClassifier.StarQuality): Int = when (quality) {
@@ -328,21 +393,6 @@ class GithubImportViewModel(
             state.copy(
                 items = state.items.map { item ->
                     if (item.id == id && item.selectable) item.copy(selected = !item.selected) else item
-                },
-            )
-        }
-    }
-
-    /** 选推荐：只挑判定为 App 且没跟踪过的。 */
-    fun selectRecommended() {
-        _uiState.update { state ->
-            state.copy(
-                items = state.items.map { item ->
-                    if (item.selectable && item.quality == StarClassifier.StarQuality.APP) {
-                        item.copy(selected = true)
-                    } else {
-                        item
-                    }
                 },
             )
         }
@@ -376,6 +426,7 @@ class GithubImportViewModel(
             // 几个协程并行写同一个计数会丢数（进度条卡住不动），用锁护住
             val counter = Mutex()
             var done = 0
+            try {
             coroutineScope {
                 targets.map { target ->
                     async(Dispatchers.Default) {
@@ -407,7 +458,18 @@ class GithubImportViewModel(
                     }
                 }.awaitAll()
             }
-            _uiState.update { it.copy(verifyTotal = 0, verifyDone = 0) }
+            } finally {
+                // 以前这里只有成功路径才归零：一旦某次探测抛异常（取消、超时包装失效），
+                // verifyTotal 卡在 >0，导入按钮永久灰着、点了也直接 return——表现就是
+                // 「验证完了但项目一直没导进去」。
+                _uiState.update {
+                    it.copy(
+                        verifyTotal = 0,
+                        verifyDone = 0,
+                        items = it.items.map { item -> item.copy(verifying = false) },
+                    )
+                }
+            }
         }
     }
 
@@ -417,21 +479,30 @@ class GithubImportViewModel(
             repo.ignoreStar(target.fullName)
             val msg = getString(Res.string.import_ignored_toast, target.fullName)
             _uiState.update { state ->
+                val target2 = state.items.firstOrNull { it.id == id }
                 state.copy(
                     items = state.items.filterNot { it.id == id },
+                    ignoredItems = if (target2 == null) state.ignoredItems else
+                        (state.ignoredItems + target2.copy(ignored = true, selected = false)),
                     message = msg,
                 )
             }
         }
     }
 
-    fun restoreIgnored() {
+    /** 从「已忽略」里恢复单条：把它搬回候选列表，并从忽略清单里删掉。 */
+    fun unignore(id: String) {
+        val target = _uiState.value.ignoredItems.firstOrNull { it.id == id } ?: return
         viewModelScope.launch {
-            repo.restoreStarIgnores()
-            _uiState.update { it.copy(message = getString(Res.string.import_restored_toast)) }
-            // 忽略清单清空后重新载入一次，被找回的仓库才会回到候选里；
-            // notice 会替代「没有可导入的仓库」这类结果提示，不会被清掉
-            load(notice = Res.string.import_restored_toast)
+            repo.unignoreStar(target.fullName)
+            val restored = target.copy(ignored = false, selected = false)
+            _uiState.update { state ->
+                state.copy(
+                    items = if (state.items.any { it.id == id }) state.items else state.items + restored,
+                    ignoredItems = state.ignoredItems.filterNot { it.id == id },
+                    message = getString(Res.string.import_restored_toast),
+                )
+            }
         }
     }
 
@@ -450,6 +521,7 @@ class GithubImportViewModel(
             return
         }
         viewModelScope.launch {
+            try {
             _uiState.update { it.copy(loading = true, verifyDone = 0, verifyTotal = selected.size) }
             // 以前是一项一项串行探测：每个仓库都要拉一遍 Release 里的 APK 才能读包名，
             // 选 10 个就是 10 次下载排队，页面看起来像卡死在「验证」上。
@@ -509,6 +581,10 @@ class GithubImportViewModel(
                 )
             }
             _uiState.update { it.copy(loading = false, verifyTotal = 0, verifyDone = 0, message = msg) }
+            } finally {
+                // 中途抛异常也不能让页面停在「导入中」，否则下一次点导入毫无反应
+                _uiState.update { it.copy(loading = false, verifyTotal = 0, verifyDone = 0) }
+            }
         }
     }
 

@@ -481,7 +481,15 @@ internal class GithubUpdateRepositoryImpl(
 
     override suspend fun starredRepos(): Result<List<GithubRepoSummary>> = runCatching {
         if (_token.value.isBlank()) error("需要先在设置里填写 GitHub 令牌")
-        fetchAllStarred("user/starred", requireToken = true)
+        // fork 不算星标里的「我的项目」：它们有自己的来源，混进来会和上游重复
+        fetchAllStarred("user/starred", requireToken = true).filterNot { it.fork }
+    }
+
+    override suspend fun forkedRepos(): Result<List<GithubRepoSummary>> = runCatching {
+        if (_token.value.isBlank()) error("需要先在设置里填写 GitHub 令牌")
+        // affiliation=owner 拿到自己名下全部仓库（含 fork），再按 fork 标记筛
+        fetchAllStarred("user/repos?affiliation=owner&type=owner", requireToken = true)
+            .filter { it.fork }
     }
 
     /**
@@ -537,8 +545,10 @@ internal class GithubUpdateRepositoryImpl(
         requireToken: Boolean,
         page: Int,
     ): List<kotlinx.serialization.json.JsonElement> {
+        // path 可能自带查询（user/repos?affiliation=owner），此时要接 & 而不是再开一个 ?
+        val sep = if (path.contains('?')) '&' else '?'
         val response = client.get(
-            "https://api.github.com/$path?per_page=$STAR_PAGE_SIZE&sort=updated&page=$page",
+            "https://api.github.com/$path${sep}per_page=$STAR_PAGE_SIZE&sort=updated&page=$page",
         ) {
             header(HttpHeaders.Accept, "application/vnd.github+json")
             header(HttpHeaders.UserAgent, "AppMarket")
@@ -641,6 +651,16 @@ internal class GithubUpdateRepositoryImpl(
     override suspend fun ignoreStar(fullName: String) {
         if (fullName.isBlank()) return
         val next = starIgnored.value + fullName
+        preferences.put(
+            GithubPreferenceKeys.StarIgnored,
+            buildJsonArray { next.forEach { add(JsonPrimitive(it)) } }.toString(),
+        )
+    }
+
+    override suspend fun unignoreStar(fullName: String) {
+        if (fullName.isBlank()) return
+        val next = starIgnored.value - fullName
+        if (next.size == starIgnored.value.size) return
         preferences.put(
             GithubPreferenceKeys.StarIgnored,
             buildJsonArray { next.forEach { add(JsonPrimitive(it)) } }.toString(),

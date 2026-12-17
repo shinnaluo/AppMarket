@@ -255,6 +255,23 @@ class GithubUpdatesViewModel(
                 _uiState.value = GithubUiState(items = cached.sortedForDisplay(), checked = true)
             }
         }
+        // 刚导入的仓库还没检测过，缓存里当然没有它；以前页面就只显示缓存，
+        // 用户导入完回到「软件更新」一片空白，只会认为导入失败。这里把跟踪列表里
+        // 缺结果的补成一行「待检测」，点一次检测就会被真实结果替换。
+        viewModelScope.launch {
+            tracked.collect { apps ->
+                _uiState.update { state ->
+                    val have = state.items.map { it.app.key }.toSet()
+                    val missing = apps.filter { it.key !in have }
+                        .map { GithubUpdate(app = it, pending = true) }
+                    if (missing.isEmpty()) {
+                        state
+                    } else {
+                        state.copy(items = (state.items + missing).sortedForDisplay())
+                    }
+                }
+            }
+        }
     }
 
     fun check() {
@@ -441,6 +458,7 @@ class GithubUpdatesViewModel(
                 update.hasUpdate -> 0
                 update.upToDate -> 1
                 update.error != null -> 3
+                update.pending -> 2
                 else -> 2
             }
         }

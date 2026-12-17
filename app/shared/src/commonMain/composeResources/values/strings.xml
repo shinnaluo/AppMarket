@@ -580,7 +580,7 @@
     <string name="import_filter_all">All</string>
     <string name="import_filter_app">Suggested</string>
     <string name="import_filter_selected">Selected</string>
-    <string name="import_count">%1$d repos · %2$d suggested · %3$d selected</string>
+    <string name="import_count">%1$d repos · %2$d selected</string>
     <string name="import_quality_app">Android app</string>
     <string name="import_quality_maybe">Unsure</string>
     <string name="import_quality_other">Not an app</string>
@@ -608,7 +608,7 @@
     <string name="import_done_skipped_both">Imported %1$d, skipped %2$d (%3$d without a package name, %4$d failed to save)</string>
     <string name="import_already">Tracked</string>
     <string name="import_ignore">Ignore</string>
-    <string name="import_ignored_toast">Ignored %1$s, use "Restore ignored" to bring it back</string>
+    <string name="import_ignored_toast">Ignored %1$s — find it under Ignored</string>
     <string name="import_restored_toast">Ignored list restored</string>
     <string name="import_switched_list">Detected a star list link, switched to "Star list"</string>
     <string name="import_switched_user">Detected a profile link, switched to "Their stars"</string>
@@ -671,4 +671,12 @@
     <string name="error_detail_hide">Hide</string>
     <string name="search_other_sources">Other stores have it</string>
     <string name="search_other_sources_probing">Looking in other stores…</string>
+    <string name="import_tab_fork">My forks</string>
+    <string name="import_filter_ignored">Ignored</string>
+    <string name="import_restore">Restore</string>
+    <string name="import_group_app">Android apps</string>
+    <string name="import_group_module">Magisk modules</string>
+    <string name="import_group_home">HA integrations</string>
+    <string name="import_group_other">Others</string>
+    <string name="github_pending_check">Not checked yet — tap refresh</string>
 </resources>

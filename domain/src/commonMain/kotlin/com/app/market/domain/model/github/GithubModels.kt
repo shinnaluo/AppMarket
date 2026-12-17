@@ -54,6 +54,8 @@ data class GithubUpdate(
     /** Release 里 APK 的真实包名 / versionCode（按包名判断更新用，未解析时为空/0）。 */
     val remotePackage: String = "",
     val remoteVersionCode: Long = 0L,
+    /** 刚导入、还没检测过：列表里先占一行，避免用户以为「导入没成功」。 */
+    val pending: Boolean = false,
 ) {
     val hasRelease: Boolean get() = tag.isNotEmpty() && error == null
 

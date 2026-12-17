@@ -82,6 +82,15 @@ interface GithubUpdateRepository {
     suspend fun userStars(username: String): Result<List<GithubRepoSummary>>
 
     /**
+     * 当前账号自己 fork 的仓库。
+     *
+     * fork 出来的仓库和「本体」是两回事：同一个应用会以 owner/repo 出现两次，
+     * 导入列表里混着它们既认不出哪个是上游，也会让人误把自己的改动版点亮。
+     * 单独一个来源列出来，星标那边一律剔除。
+     */
+    suspend fun forkedRepos(): Result<List<GithubRepoSummary>>
+
+    /**
      * 别人的星标列表（`github.com/stars/owner/lists/slug`）。
      *
      * REST 没有「读别人的 star 列表」的接口（GraphQL 又要额外 scope），这里跟 G-Update 一样
@@ -96,6 +105,9 @@ interface GithubUpdateRepository {
     val starIgnored: StateFlow<Set<String>>
 
     suspend fun ignoreStar(fullName: String)
+
+    /** 单条恢复：只把这一个仓库从忽略清单里拿掉，别的照旧忽略。 */
+    suspend fun unignoreStar(fullName: String)
 
     suspend fun restoreStarIgnores()
 

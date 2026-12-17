@@ -19,6 +19,7 @@ import com.app.market.resources.github_empty_no_repos
 import com.app.market.resources.github_empty_not_checked
 import com.app.market.resources.github_latest_version
 import com.app.market.resources.github_local_version
+import com.app.market.resources.github_pending_check
 import com.app.market.resources.github_not_installed
 import com.app.market.resources.github_search_hint
 import com.app.market.resources.github_token
@@ -694,6 +695,11 @@ private fun GithubUpdateCard(
             // 第二行：版本对比 + 结论，只有一句，不再堆五行说明
             Spacer(Modifier.height(6.dp))
             when {
+                item.pending -> Text(
+                    text = stringResource(Res.string.github_pending_check),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
                 item.error != null -> Text(
                     text = checkFailureText(item.error.orEmpty()),
                     style = MiuixTheme.textStyles.footnote1,

@@ -36,6 +36,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.github.StarClassifier
+import com.app.market.domain.model.github.RepoKind
+import com.app.market.resources.import_tab_fork
+import com.app.market.resources.import_filter_ignored
+import com.app.market.resources.import_restore
+import com.app.market.resources.import_group_app
+import com.app.market.resources.import_group_module
+import com.app.market.resources.import_group_home
+import com.app.market.resources.import_group_other
 import com.app.market.resources.Res
 import com.app.market.resources.github_import
 import com.app.market.resources.import_action
@@ -69,8 +77,6 @@ import com.app.market.resources.import_reason_module
 import com.app.market.resources.import_reason_no_clue
 import com.app.market.resources.import_reason_verify
 import com.app.market.resources.import_reason_word
-import com.app.market.resources.import_restore_ignored
-import com.app.market.resources.import_select_recommended
 import com.app.market.resources.import_tab_list
 import com.app.market.resources.import_tab_mine
 import com.app.market.resources.import_tab_search
@@ -130,11 +136,6 @@ fun GithubImportScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AppQuietButton(
-                        text = stringResource(Res.string.import_select_recommended),
-                        onClick = viewModel::selectRecommended,
-                        enabled = state.suggestedCount > 0,
-                    )
-                    AppQuietButton(
                         text = stringResource(Res.string.import_verify_apk),
                         onClick = viewModel::verifySelected,
                         // 有一批在跑（验证或导入共用这组计数）时不能再点，否则计数会被重置
@@ -144,10 +145,6 @@ fun GithubImportScreen(
                         text = stringResource(Res.string.import_clear_selection),
                         onClick = viewModel::clearSelection,
                         enabled = state.selectedCount > 0,
-                    )
-                    AppQuietButton(
-                        text = stringResource(Res.string.import_restore_ignored),
-                        onClick = viewModel::restoreIgnored,
                     )
                 }
                 AppCompactButton(
@@ -202,7 +199,7 @@ fun GithubImportScreen(
                     }
                 }
             }
-            if (state.source != ImportSource.MINE) {
+            if (state.source != ImportSource.MINE && state.source != ImportSource.FORK) {
                 item(key = "input") {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(
@@ -267,7 +264,6 @@ fun GithubImportScreen(
                         text = stringResource(
                             Res.string.import_count,
                             state.items.size,
-                            state.suggestedCount,
                             state.selectedCount,
                         ),
                         style = MiuixTheme.textStyles.footnote1,
@@ -291,12 +287,26 @@ fun GithubImportScreen(
                     EmptyHint(text = stringResource(Res.string.import_empty), verticalPadding = 32)
                 }
             }
-            items(visible, key = { it.id }) { item ->
-                ImportCandidateCard(
-                    item = item,
-                    onToggle = { viewModel.toggle(item.id) },
-                    onIgnore = { viewModel.ignore(item.id) },
-                )
+            // 按项目形态分组：安卓应用 → 面具模块 → HA 集成 → 其他。
+            // 以前整页只有「推荐/待确认」这类质量档，看不出这仓库到底是 App、模块还是集成
+            state.grouped.forEach { (kind, rows) ->
+                item(key = "group-$kind") {
+                    Text(
+                        text = stringResource(groupLabelRes(kind)),
+                        style = MiuixTheme.textStyles.title4,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp),
+                    )
+                }
+                items(rows, key = { it.id }) { item ->
+                    ImportCandidateCard(
+                        item = item,
+                        onToggle = { viewModel.toggle(item.id) },
+                        onIgnore = { viewModel.ignore(item.id) },
+                        onRestore = { viewModel.unignore(item.id) },
+                    )
+                }
             }
         }
     }
@@ -307,6 +317,7 @@ private fun ImportCandidateCard(
     item: ImportCandidate,
     onToggle: () -> Unit,
     onIgnore: () -> Unit,
+    onRestore: () -> Unit,
 ) {
     // 整张卡片就是选择区：导入页里最常见的动作是「勾一下这个」，
     // 之前只有右上角那个显示质量档位的 chip 能点，看起来是标签、也没人知道它能选，
@@ -332,7 +343,7 @@ private fun ImportCandidateCard(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                QualityTag(text = stringResource(item.quality.labelRes))
+                QualityTag(text = stringResource(groupLabelRes(item.kind)))
             }
             Text(
                 text = stringResource(item.reasonRes, item.reasonArg),
@@ -380,16 +391,28 @@ private fun ImportCandidateCard(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
-                Text(
-                    text = stringResource(Res.string.import_ignore),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier
-                        .padding(horizontal = 2.dp)
-                        .then(
-                            if (item.tracked) Modifier else Modifier.clickable(onClick = onIgnore),
-                        ),
-                )
+                if (item.ignored) {
+                    // 「已忽略」页里这一行不再是「忽略」而是「恢复」，只找回这一条
+                    Text(
+                        text = stringResource(Res.string.import_restore),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(horizontal = 2.dp)
+                            .clickable(onClick = onRestore),
+                    )
+                } else {
+                    Text(
+                        text = stringResource(Res.string.import_ignore),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier
+                            .padding(horizontal = 2.dp)
+                            .then(
+                                if (item.tracked) Modifier else Modifier.clickable(onClick = onIgnore),
+                            ),
+                    )
+                }
             }
             if (item.error.isNotBlank()) {
                 ErrorLine(text = item.error)
@@ -463,6 +486,7 @@ private fun QualityTag(text: String) {
 private val ImportSource.labelRes: StringResource
     get() = when (this) {
         ImportSource.MINE -> Res.string.import_tab_mine
+        ImportSource.FORK -> Res.string.import_tab_fork
         ImportSource.USER -> Res.string.import_tab_user
         ImportSource.LIST -> Res.string.import_tab_list
         ImportSource.SEARCH -> Res.string.import_tab_search
@@ -470,6 +494,7 @@ private val ImportSource.labelRes: StringResource
 
 private val ImportSource.inputHintRes: StringResource
     get() = when (this) {
+        ImportSource.FORK -> Res.string.import_input_search
         ImportSource.USER -> Res.string.import_input_user
         ImportSource.LIST -> Res.string.import_input_list
         else -> Res.string.import_input_search
@@ -478,9 +503,17 @@ private val ImportSource.inputHintRes: StringResource
 private val ImportFilter.labelRes: StringResource
     get() = when (this) {
         ImportFilter.ALL -> Res.string.import_filter_all
-        ImportFilter.APP -> Res.string.import_filter_app
         ImportFilter.SELECTED -> Res.string.import_filter_selected
+        ImportFilter.IGNORED -> Res.string.import_filter_ignored
     }
+
+/** 类型分组标题与行内标签共用一套文案，避免「标题写模块、标签写 APK」。 */
+private fun groupLabelRes(kind: String): StringResource = when (kind) {
+    RepoKind.APP -> Res.string.import_group_app
+    RepoKind.MODULE -> Res.string.import_group_module
+    RepoKind.HOME -> Res.string.import_group_home
+    else -> Res.string.import_group_other
+}
 
 private val StarClassifier.StarQuality.labelRes: StringResource
     get() = when (this) {

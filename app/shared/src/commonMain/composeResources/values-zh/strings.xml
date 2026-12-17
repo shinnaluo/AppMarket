@@ -580,7 +580,7 @@
     <string name="import_filter_all">全部</string>
     <string name="import_filter_app">推荐</string>
     <string name="import_filter_selected">已选</string>
-    <string name="import_count">共 %1$d 个仓库 · 推荐 %2$d · 已选 %3$d</string>
+    <string name="import_count">共 %1$d 个仓库 · 已选 %2$d</string>
     <string name="import_quality_app">Android App</string>
     <string name="import_quality_maybe">待确认</string>
     <string name="import_quality_other">非 App</string>
@@ -608,7 +608,7 @@
     <string name="import_done_skipped_both">已导入 %1$d 项，跳过 %2$d 项（%3$d 项读不出包名、%4$d 项写入失败）</string>
     <string name="import_already">已跟踪</string>
     <string name="import_ignore">忽略</string>
-    <string name="import_ignored_toast">已忽略 %1$s，可用「恢复忽略」找回</string>
+    <string name="import_ignored_toast">已忽略 %1$s，可在「已忽略」里找回</string>
     <string name="import_restored_toast">已恢复忽略</string>
     <string name="import_switched_list">识别到星标列表链接，已切到「项目列表」</string>
     <string name="import_switched_user">识别到用户主页，已切到「他人星标」</string>
@@ -671,4 +671,12 @@
     <string name="error_detail_hide">收起</string>
     <string name="search_other_sources">其他来源有结果</string>
     <string name="search_other_sources_probing">正在其他来源里找…</string>
+    <string name="import_tab_fork">我的 Fork</string>
+    <string name="import_filter_ignored">已忽略</string>
+    <string name="import_restore">恢复</string>
+    <string name="import_group_app">安卓应用</string>
+    <string name="import_group_module">面具模块</string>
+    <string name="import_group_home">HA 集成</string>
+    <string name="import_group_other">其他</string>
+    <string name="github_pending_check">尚未检测，点右上角刷新</string>
 </resources>
