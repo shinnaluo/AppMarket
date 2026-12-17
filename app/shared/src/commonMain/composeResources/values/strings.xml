@@ -659,4 +659,5 @@
     <string name="install_failed_integrity">Package verification failed. The download may be incomplete; download it again.</string>
     <string name="install_failed_session">The system install session failed. Retrying usually helps.</string>
     <string name="install_failed_cancelled">Installation was cancelled.</string>
+    <string name="pref_download_route_title">Download routes</string>
 </resources>

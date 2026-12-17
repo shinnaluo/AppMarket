@@ -30,6 +30,7 @@ import com.app.market.resources.pref_bg_guard_action
 import com.app.market.resources.pref_bg_guard_summary
 import com.app.market.resources.pref_bg_guard_title
 import com.app.market.resources.pref_download_accel_moved
+import com.app.market.resources.pref_download_route_title
 import com.app.market.resources.pref_language_title
 import com.app.market.resources.pref_language_summary
 import com.app.market.resources.pref_language_system
@@ -360,7 +361,11 @@ fun SettingsTab(
             item {
                 // 检查 / 下载 / 刷新 / 令牌：同属 GitHub，放进同一块
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    GithubCheckSettingsContent(githubUpdatesViewModel, updatesViewModel)
+                    GithubCheckSettingsContent(
+                        viewModel = githubUpdatesViewModel,
+                        updatesViewModel = updatesViewModel,
+                        onNavigateInstaller = onNavigateInstaller,
+                    )
                     GithubTokenPreference(forkViewModel)
                 }
             }
@@ -632,6 +637,7 @@ private fun CrashLogPreference() {
 private fun GithubCheckSettingsContent(
     viewModel: com.app.market.viewmodel.GithubUpdatesViewModel,
     updatesViewModel: com.app.market.viewmodel.UpdatesViewModel,
+    onNavigateInstaller: () -> Unit,
 ) {
     val autoRefresh by viewModel.autoRefreshOnOpen.collectAsStateWithLifecycle()
     val notifyProgress by updatesViewModel.notifyCheckProgress.collectAsStateWithLifecycle()
@@ -672,11 +678,12 @@ private fun GithubCheckSettingsContent(
             onCheckedChange = viewModel::setWifiOnly,
         )
         // 老的「下载加速前缀」只有三条写死线路，且会把地址改成非 github.com 导致换线失效；
-        // 现在统一由「安装设置 → 下载线路」管理，这里只留一句指路，不再放一个改了不生效的开关。
-        Text(
-            text = stringResource(Res.string.pref_download_accel_moved),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        // 现在统一由「安装设置 → 下载线路」管理。原来这里只是一句死文字，用户读完还得自己找入口，
+        // 改成可点的一行，直接落到下载线路那一段。
+        ArrowPreference(
+            title = stringResource(Res.string.pref_download_route_title),
+            summary = stringResource(Res.string.pref_download_accel_moved),
+            onClick = onNavigateInstaller,
         )
         // 前台服务只能保证不被当 cached 冻结；系统还要求应用被允许「后台运行」，
         // 没放开时检测仍可能停在中途，这里直接给状态和入口。

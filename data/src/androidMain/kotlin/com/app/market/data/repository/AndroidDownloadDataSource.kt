@@ -120,7 +120,12 @@ internal class AndroidDownloadDataSource(
             val pending = tasks.all().filter { it.resumeOnStart && it.phase == DownloadPhase.PAUSED }
             pending.forEach { record ->
                 val resumed = tasks.update(record.id) {
-                    it.copy(phase = DownloadPhase.QUEUED, errorMessage = "", resumeOnStart = false)
+                    it.copy(
+                        phase = DownloadPhase.QUEUED,
+                        errorMessage = "",
+                        failureCode = null,
+                        resumeOnStart = false,
+                    )
                 } ?: return@forEach
                 publishState(resumed)
                 launchTask(resumed)
@@ -280,7 +285,9 @@ internal class AndroidDownloadDataSource(
             // 「全部更新」会一次拉起几十个任务，不限并发会切碎带宽并塞满暂存区
             val needsSlot = record.request.artifacts.any { it.source !is InstallSource.Local }
             if (needsSlot) {
-                updateRecord(taskId) { it.copy(phase = DownloadPhase.QUEUED, errorMessage = "") }
+                updateRecord(taskId) {
+                    it.copy(phase = DownloadPhase.QUEUED, errorMessage = "", failureCode = null)
+                }
                 downloadSlots.acquire()
             }
             try {
@@ -288,6 +295,7 @@ internal class AndroidDownloadDataSource(
                     it.copy(
                         phase = DownloadPhase.DOWNLOADING,
                         errorMessage = "",
+                        failureCode = null,
                     )
                 }
                 // 下载与安装都跑在 InstallForegroundService 里：同一个前台服务、同一条常驻通知，
@@ -483,7 +491,10 @@ internal class AndroidDownloadDataSource(
 
     private suspend fun handleEvent(taskId: String, original: InstallTaskRecord, event: InstallEvent) {
         when (event) {
-            InstallEvent.Preparing -> updateRecord(taskId) { it.copy(phase = DownloadPhase.QUEUED) }
+            InstallEvent.Preparing -> updateRecord(taskId) {
+                // 新一轮下载开始：上一轮的错误码不能留着，否则界面会拿旧归类解释新失败
+                it.copy(phase = DownloadPhase.QUEUED, failureCode = null)
+            }
             is InstallEvent.Progress -> {
                 val percent = if (event.total > 0L) {
                     ((event.completed * 100L) / event.total).coerceIn(0L, 100L).toInt()
@@ -665,6 +676,7 @@ internal class AndroidDownloadDataSource(
                     phase = DownloadPhase.DOWNLOADED,
                     externalInstallerPackage = null,
                     errorMessage = "",
+                    failureCode = null,
                 )
             } else {
                 record.copy(phase = DownloadPhase.PAUSED)

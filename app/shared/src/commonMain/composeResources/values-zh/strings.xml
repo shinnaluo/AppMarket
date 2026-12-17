@@ -659,4 +659,5 @@
     <string name="install_failed_integrity">安装包校验没通过，建议重新下载一次</string>
     <string name="install_failed_session">系统安装会话失败，重试一次通常就好</string>
     <string name="install_failed_cancelled">安装已取消</string>
+    <string name="pref_download_route_title">下载线路</string>
 </resources>
