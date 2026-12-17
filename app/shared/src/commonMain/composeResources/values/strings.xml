@@ -693,6 +693,10 @@
     <string name="import_group_duplicate">A group named “%1$s” already exists</string>
     <string name="import_group_search">Search in this group</string>
     <string name="import_group_untracked">Not tracked</string>
+    <string name="import_group_move_up">Move up</string>
+    <string name="import_group_move_down">Move down</string>
+    <string name="import_group_move_to">Move to another group</string>
+    <string name="import_group_no_other">No other group yet</string>
     <string name="import_group_remove">Remove</string>
     <string name="import_group_put">Add</string>
     <string name="import_group_lsp">LSP modules</string>

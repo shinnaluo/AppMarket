@@ -134,7 +134,19 @@ internal class GithubUpdateRepositoryImpl(
     }
 
     override suspend fun remove(key: String) {
-        persist(_tracked.value.filterNot { it.key == key })
+        val repoKey = key.substringBefore('#').lowercase()
+        val remaining = _tracked.value.filterNot { it.key == key }
+        persist(remaining)
+        // 同一个仓库还可能以别的包名跟踪着（一个仓库多个 APK），只有彻底不跟踪了才动分组，
+        // 否则只是换个包名，分组里的成员不该跟着消失
+        val stillTracked = remaining.any { it.key.substringBefore('#').lowercase() == repoKey }
+        if (!stillTracked && repoKey.contains('/')) {
+            mutateGroups { list ->
+                list.map { group ->
+                    if (repoKey in group.keys) group.copy(keys = group.keys.filterNot { it == repoKey }) else group
+                }
+            }
+        }
     }
 
     override suspend fun setPreferPrerelease(key: String, value: Boolean) {
@@ -698,6 +710,29 @@ internal class GithubUpdateRepositoryImpl(
 
     override suspend fun replaceGroups(list: List<GithubGroup>) {
         mutateGroups { list }
+    }
+
+    override suspend fun reorderGroup(id: String, keys: List<String>) {
+        val cleaned = keys
+            .map { it.trim().lowercase() }
+            .filter { it.isNotBlank() && it.contains('/') }
+            .distinct()
+        mutateGroups { list -> list.map { if (it.id == id) it.copy(keys = cleaned) else it } }
+    }
+
+    override suspend fun moveGroupMember(fromId: String, toId: String, fullName: String) {
+        val key = fullName.trim().lowercase()
+        if (key.isBlank() || !key.contains('/') || fromId == toId) return
+        mutateGroups { list ->
+            if (list.none { it.id == toId }) return@mutateGroups list
+            list.map { group ->
+                when (group.id) {
+                    fromId -> group.copy(keys = group.keys.filterNot { it == key })
+                    toId -> if (key in group.keys) group else group.copy(keys = group.keys + key)
+                    else -> group
+                }
+            }
+        }
     }
 
     /** 串行地读最新值 → 改 → 落盘，避免并发写入互相覆盖。 */

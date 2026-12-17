@@ -466,6 +466,27 @@ class GithubImportViewModel(
         }
     }
 
+    /** 组内上移 / 下移：到边界就不动，交给列表自己顶住。 */
+    fun moveGroupMember(groupId: String, fullName: String, delta: Int) {
+        val group = _uiState.value.groups.firstOrNull { it.id == groupId } ?: return
+        val keys = group.keys
+        val index = keys.indexOf(fullName)
+        if (index < 0) return
+        val target = index + delta
+        if (target !in keys.indices) return
+        val next = keys.toMutableList().also {
+            it.removeAt(index)
+            it.add(target, fullName)
+        }
+        viewModelScope.launch { repo.reorderGroup(groupId, next) }
+    }
+
+    /** 把成员挪到另一个分组。 */
+    fun moveGroupMemberTo(fromGroupId: String, toGroupId: String, fullName: String) {
+        if (fromGroupId == toGroupId) return
+        viewModelScope.launch { repo.moveGroupMember(fromGroupId, toGroupId, fullName) }
+    }
+
     fun toggle(id: String) {
         _uiState.update { state ->
             state.copy(

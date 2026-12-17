@@ -62,6 +62,10 @@ import com.app.market.resources.import_group_delete
 import com.app.market.resources.import_group_delete_body
 import com.app.market.resources.import_group_delete_title
 import com.app.market.resources.import_group_empty
+import com.app.market.resources.import_group_move_down
+import com.app.market.resources.import_group_move_to
+import com.app.market.resources.import_group_move_up
+import com.app.market.resources.import_group_no_other
 import com.app.market.resources.import_group_search
 import com.app.market.resources.import_group_untracked
 import com.app.market.resources.import_group_remove
@@ -156,6 +160,8 @@ fun GithubImportScreen(
     var deletingGroup by remember { mutableStateOf<GithubGroup?>(null) }
     // 组内搜索：一个组攒到二三十个仓库时，逐个翻太慢
     var memberFilter by remember { mutableStateOf("") }
+    // 点组内某个仓库后弹出的操作面板（排序 / 换组 / 移出）
+    var memberMenu by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(activeGroup?.id) { memberFilter = "" }
 
@@ -412,6 +418,7 @@ fun GithubImportScreen(
                         // 否则只会觉得「这行怎么没图标没版本」
                         untracked = tracked == null,
                         onRemove = { viewModel.toggleGroupMember(activeGroup.id, key) },
+                        onOpenMenu = { memberMenu = key },
                     )
                 }
             } else {
@@ -549,6 +556,81 @@ fun GithubImportScreen(
             }
         }
 
+        // 组内成员的位置与归属：靠上移 / 下移调顺序，或整条挪到别的分组
+        WindowDialog(
+            show = memberMenu != null,
+            title = memberMenu.orEmpty(),
+            onDismissRequest = { memberMenu = null },
+        ) {
+            val member = memberMenu
+            val group = activeGroup
+            if (member != null && group != null) {
+                val index = group.keys.indexOf(member)
+                val others = state.groups.filter { it.id != group.id }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        AppTextButton(
+                            modifier = Modifier.weight(1f),
+                            text = stringResource(Res.string.import_group_move_up),
+                            enabled = index > 0,
+                            onClick = {
+                                viewModel.moveGroupMember(group.id, member, -1)
+                                memberMenu = null
+                            },
+                        )
+                        AppTextButton(
+                            modifier = Modifier.weight(1f),
+                            text = stringResource(Res.string.import_group_move_down),
+                            enabled = index >= 0 && index < group.keys.lastIndex,
+                            onClick = {
+                                viewModel.moveGroupMember(group.id, member, 1)
+                                memberMenu = null
+                            },
+                        )
+                    }
+                    Text(
+                        text = stringResource(Res.string.import_group_move_to),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    if (others.isEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.import_group_no_other),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    } else {
+                        others.forEach { other ->
+                            Text(
+                                text = other.name,
+                                style = MiuixTheme.textStyles.body1,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        viewModel.moveGroupMemberTo(group.id, other.id, member)
+                                        memberMenu = null
+                                    }
+                                    .padding(vertical = 8.dp),
+                            )
+                        }
+                    }
+                    AppTextButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        text = stringResource(Res.string.import_group_remove),
+                        onClick = {
+                            viewModel.toggleGroupMember(group.id, member)
+                            memberMenu = null
+                        },
+                    )
+                    AppTextButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        text = stringResource(Res.string.cancel),
+                        onClick = { memberMenu = null },
+                    )
+                }
+            }
+        }
+
         // 往分组里加项目：当前来源的候选先列，再把已跟踪但不在候选里的仓库补在后面，
         // 这样「分组管理」不会被来源页的加载范围卡住；条目多了用上面的框搜
         WindowDialog(
@@ -639,8 +721,9 @@ private fun GroupMemberRow(
     description: String,
     untracked: Boolean,
     onRemove: () -> Unit,
+    onOpenMenu: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenMenu)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,

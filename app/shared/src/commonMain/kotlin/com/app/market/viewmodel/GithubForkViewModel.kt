@@ -1,5 +1,7 @@
 package com.app.market.viewmodel
 
+import com.app.market.domain.model.github.GithubGroup
+import com.app.market.domain.repository.GithubUpdateRepository
 import com.app.market.resources.check_done_short
 import com.app.market.resources.Res
 import com.app.market.resources.pack_state_failed
@@ -101,6 +103,7 @@ class GithubForkViewModel(
     private val downloads: DownloadRepository,
     private val uiPlatform: UiPlatform,
     private val installerPrefs: InstallerPreferencesRepository,
+    private val updateRepo: GithubUpdateRepository,
 ) : ViewModel() {
 
     val token: StateFlow<String> = repo.token
@@ -132,6 +135,13 @@ class GithubForkViewModel(
     init {
         // 只铺上次的 fork 对比结果：切到这一页不自动联网对比，
         // 要刷新由用户下拉或点右上角按钮；设置里开了「进入页面自动刷新」才自动跑。
+        // 分组在别的页面被删掉时，这里的筛选要跟着退回「全部」，不然列表会一直空
+        viewModelScope.launch {
+            updateRepo.groups.collect { list ->
+                val selected = _groupFilter.value ?: return@collect
+                if (list.none { it.id == selected }) _groupFilter.value = null
+            }
+        }
         viewModelScope.launch {
             val cached = runCatching { repo.cachedForks() }.getOrDefault(emptyList())
             val checkedAt = runCatching { repo.lastCheckedAt() }.getOrDefault(0L)
@@ -189,6 +199,16 @@ class GithubForkViewModel(
 
     fun setKindFilter(index: Int) {
         _kindFilter.value = index
+    }
+
+    /** 自定义分组：null 表示不按分组筛，选了就只看这个组里的上游仓库。 */
+    val groups: StateFlow<List<GithubGroup>> = updateRepo.groups
+
+    private val _groupFilter = MutableStateFlow<String?>(null)
+    val groupFilter: StateFlow<String?> = _groupFilter.asStateFlow()
+
+    fun setGroupFilter(id: String?) {
+        _groupFilter.value = id
     }
 
     /** 已忽略跟进的项目（owner/repo）。忽略只停这个 App 的跟进，不动 GitHub 仓库。 */

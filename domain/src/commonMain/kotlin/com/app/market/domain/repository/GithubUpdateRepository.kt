@@ -129,6 +129,12 @@ interface GithubUpdateRepository {
     /** 整批覆盖分组（配置备份导入用）：传进来的就是最终结果。 */
     suspend fun replaceGroups(list: List<com.app.market.domain.model.github.GithubGroup>)
 
+    /** 组内手动排序：整组按给定顺序覆盖，调用方传完整列表。 */
+    suspend fun reorderGroup(id: String, keys: List<String>) {}
+
+    /** 把一个仓库从 [fromId] 组移到 [toId] 组。 */
+    suspend fun moveGroupMember(fromId: String, toId: String, fullName: String) {}
+
     /** 只查一个仓库（应用自更新用）。 */
     suspend fun checkOne(app: GithubTrackedApp): GithubUpdate
 

@@ -42,6 +42,7 @@ import com.app.market.resources.tab_fork_follow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -124,6 +125,8 @@ internal fun GithubForkPane(
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val kindFilter by viewModel.kindFilter.collectAsStateWithLifecycle()
     val keyword by viewModel.keyword.collectAsStateWithLifecycle()
+    val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val groupFilter by viewModel.groupFilter.collectAsStateWithLifecycle()
     val artifacts by viewModel.artifacts.collectAsStateWithLifecycle()
     val artifactLoading by viewModel.artifactLoading.collectAsStateWithLifecycle()
 
@@ -140,8 +143,20 @@ internal fun GithubForkPane(
         onDispose { viewModel.setVisible(false) }
     }
 
+    // 分组筛选：分组里存的是上游仓库（owner/repo），fork 的 parent 就是它；
+    // 顺手也认 fork 自己的 key，手工把 fork 塞进组里时同样能命中
+    val groupKeys = remember(groups, groupFilter) {
+        groups.firstOrNull { it.id == groupFilter }?.keys?.toSet()
+    }
+    val scoped = remember(state.forks, groupKeys) {
+        val keys = groupKeys ?: return@remember state.forks
+        state.forks.filter {
+            "${it.parentOwner}/${it.parentRepo}".lowercase() in keys ||
+                "${it.owner}/${it.repo}".lowercase() in keys
+        }
+    }
     // 已忽略的项目不参与任何统计与批量操作，只留「已忽略」那一档给人反悔
-    val active = state.forks.filter { "${it.owner}/${it.repo}" !in ignored }
+    val active = scoped.filter { "${it.owner}/${it.repo}" !in ignored }
     val fastForwardable = active.count { it.canFastForward }
     val identical = active.count { it.error == null && !it.canFastForward && it.behindBy == 0 && it.aheadBy == 0 }
     val failed = active.count { it.error != null }
@@ -150,7 +165,7 @@ internal fun GithubForkPane(
         stringResource(Res.string.fork_filter_ff) to fastForwardable,
         stringResource(Res.string.fork_filter_identical) to identical,
         stringResource(Res.string.filter_failed) to failed,
-        stringResource(Res.string.fork_filter_ignored) to (state.forks.size - active.size),
+        stringResource(Res.string.fork_filter_ignored) to (scoped.size - active.size),
     )
     val appCount = active.count { it.kind == RepoKind.APP }
     val kindFilters = listOf(
@@ -160,10 +175,19 @@ internal fun GithubForkPane(
         stringResource(Res.string.repo_kind_module) to active.count { it.kind == RepoKind.MODULE },
         stringResource(Res.string.repo_kind_home) to active.count { it.kind == RepoKind.HOME },
     )
+    val groupChips = remember(groups, scoped) {
+        groups.map { group ->
+            val keys = group.keys
+            group.id to (group.name to scoped.count {
+                "${it.parentOwner}/${it.parentRepo}".lowercase() in keys ||
+                    "${it.owner}/${it.repo}".lowercase() in keys
+            })
+        }
+    }
     // 与 GithubScreen 的 visible 同样处理：过滤结果只在列表或条件变化时重算
-    val visible = remember(state.forks, filter, kindFilter, keyword, ignored) {
+    val visible = remember(scoped, filter, kindFilter, keyword, ignored) {
         val key = keyword.trim()
-        state.forks.filter { fork ->
+        scoped.filter { fork ->
             val isIgnored = "${fork.owner}/${fork.repo}" in ignored
             val byFilter = when (filter) {
                 1 -> fork.canFastForward && !isIgnored
@@ -252,6 +276,28 @@ internal fun GithubForkPane(
                                     active = kindFilter == index,
                                     onClick = { viewModel.setKindFilter(index) },
                                 )
+                            }
+                        }
+                        // 第三排：自定义分组，和上面两排叠加；没有分组就不占位
+                        if (groups.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                SelectChip(
+                                    text = stringResource(Res.string.filter_all),
+                                    active = groupFilter == null,
+                                    onClick = { viewModel.setGroupFilter(null) },
+                                )
+                                groupChips.forEach { (id, pair) ->
+                                    val (name, count) = pair
+                                    SelectChip(
+                                        text = if (count > 0) "$name $count" else name,
+                                        active = groupFilter == id,
+                                        onClick = { viewModel.setGroupFilter(id) },
+                                        modifier = Modifier.widthIn(max = 160.dp),
+                                    )
+                                }
                             }
                         }
                         TextField(
