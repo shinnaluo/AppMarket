@@ -693,6 +693,7 @@
     <string name="import_group_duplicate">已经有叫「%1$s」的分组了</string>
     <string name="import_group_search">搜索组内项目</string>
     <string name="import_group_untracked">未跟踪</string>
+    <string name="import_group_position">第 %1$d / %2$d 项</string>
     <string name="import_group_move_up">上移</string>
     <string name="import_group_move_down">下移</string>
     <string name="import_group_move_to">移到其他分组</string>

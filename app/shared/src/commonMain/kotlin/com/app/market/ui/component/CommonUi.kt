@@ -2,9 +2,13 @@ package com.app.market.ui.component
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -110,6 +114,25 @@ object AppColors {
 
     /** 破坏性操作（滑动删除底条） */
     val Danger = Color(0xFFE5484D)
+}
+
+/**
+ * 一行横向滚动的芯片条。
+ *
+ * 分组芯片以前用 FlowRow 自动折行：攒到七八个分组就折出三四排，把导入页顶部撑得老高，
+ * 往下看列表要先滚过一整屏芯片。改成固定一行、超出的横向滑。
+ */
+@Composable
+fun ChipStrip(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }
 
 /**

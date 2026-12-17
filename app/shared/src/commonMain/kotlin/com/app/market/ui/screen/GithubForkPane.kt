@@ -103,6 +103,7 @@ import com.app.market.resources.repo_kind_lsp
 import com.app.market.resources.repo_kind_home
 import com.app.market.resources.repo_kind_other
 import org.jetbrains.compose.resources.stringResource
+import com.app.market.ui.component.ChipStrip
 import com.app.market.ui.component.SelectChip
 import com.app.market.ui.component.EmptyHint
 import com.app.market.ui.component.ErrorLine
@@ -287,10 +288,7 @@ internal fun GithubForkPane(
                         }
                         // 第三排：自定义分组，和上面两排叠加；没有分组就不占位
                         if (groups.isNotEmpty()) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
+                            ChipStrip {
                                 SelectChip(
                                     text = stringResource(Res.string.filter_all),
                                     active = groupFilter == null,

@@ -98,6 +98,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.ui.component.AppSpacing
 import com.app.market.ui.component.MarkdownText
+import com.app.market.ui.component.ChipStrip
 import com.app.market.ui.component.SelectChip
 import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.model.market.MarketAppInfo
@@ -428,12 +429,7 @@ private fun GithubUpdatesPane(
         if (groups.isNotEmpty()) {
             // 自定义分组：导入页建的组在这里也能用来筛，省得靠搜索一个个找
             item(key = "groups") {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    // 分组多到折行时，两排芯片之间要有距离
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                ChipStrip(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
                     SelectChip(
                         text = stringResource(Res.string.filter_all),
                         active = groupFilter == null,

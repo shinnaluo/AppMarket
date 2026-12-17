@@ -64,6 +64,7 @@ import com.app.market.resources.import_group_delete_title
 import com.app.market.resources.import_group_empty
 import com.app.market.resources.import_group_move_down
 import com.app.market.resources.import_group_move_to
+import com.app.market.resources.import_group_position
 import com.app.market.resources.import_group_move_up
 import com.app.market.resources.import_group_no_other
 import com.app.market.resources.import_group_search
@@ -123,6 +124,7 @@ import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.component.ErrorLine
 import com.app.market.ui.component.MarketScaffold
 import com.app.market.ui.component.MessageAutoDismiss
+import com.app.market.ui.component.ChipStrip
 import com.app.market.ui.component.SelectChip
 import com.app.market.viewmodel.GithubImportViewModel
 import com.app.market.viewmodel.ImportCandidate
@@ -305,11 +307,8 @@ fun GithubImportScreen(
                 }
             }
             item(key = "groups") {
-                // 分组多了会折成两行，行间距必须给，否则上下两排芯片会贴在一起
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                // 分组攒多了以前折成好几排把顶部撑高，改成单行横向滑
+                ChipStrip {
                     SelectChip(
                         text = stringResource(Res.string.import_group_auto),
                         active = state.activeGroupId == null,
@@ -568,6 +567,18 @@ fun GithubImportScreen(
                 val index = group.keys.indexOf(member)
                 val others = state.groups.filter { it.id != group.id }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // 调顺序得看得见自己排第几，否则点了上移也说不清动没动
+                    if (index >= 0) {
+                        Text(
+                            text = stringResource(
+                                Res.string.import_group_position,
+                                index + 1,
+                                group.keys.size,
+                            ),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
                     Row(modifier = Modifier.fillMaxWidth()) {
                         AppTextButton(
                             modifier = Modifier.weight(1f),
@@ -600,18 +611,21 @@ fun GithubImportScreen(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     } else {
-                        others.forEach { other ->
-                            Text(
-                                text = other.name,
-                                style = MiuixTheme.textStyles.body1,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        viewModel.moveGroupMemberTo(group.id, other.id, member)
-                                        memberMenu = null
-                                    }
-                                    .padding(vertical = 8.dp),
-                            )
+                        // 目标分组多了就是一长串，限制高度自己滚
+                        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+                            items(others, key = { "move-${it.id}" }) { other ->
+                                Text(
+                                    text = other.name,
+                                    style = MiuixTheme.textStyles.body1,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            viewModel.moveGroupMemberTo(group.id, other.id, member)
+                                            memberMenu = null
+                                        }
+                                        .padding(vertical = 8.dp),
+                                )
+                            }
                         }
                     }
                     AppTextButton(
