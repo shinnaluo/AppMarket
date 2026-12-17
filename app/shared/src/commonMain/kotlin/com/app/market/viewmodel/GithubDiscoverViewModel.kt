@@ -157,6 +157,25 @@ class GithubDiscoverViewModel(
         _uiState.update { it.copy(query = value) }
     }
 
+    /**
+     * 搜索页的「取消」。
+     *
+     * 商店源的 clearSearch 会清词 + 清结果，这里对齐同一口径：关键词和结果一起收掉，
+     * 列表回到「输入关键词搜仓库」的引导态。星标数据（mode=0 的来源）不动。
+     */
+    fun clearSearch() {
+        _uiState.update {
+            it.copy(
+                query = "",
+                items = emptyList(),
+                message = null,
+                loading = false,
+                page = 1,
+                hasMore = false,
+            )
+        }
+    }
+
     fun loadStarred() {
         if (_uiState.value.loading) return
         viewModelScope.launch {

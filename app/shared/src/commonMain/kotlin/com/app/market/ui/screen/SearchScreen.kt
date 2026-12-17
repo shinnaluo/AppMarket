@@ -204,13 +204,16 @@ fun SearchTab(
     // via a history chip, which does not focus the field). Using the real focus state (not the
     // sticky `searchExpanded`, which only flips true on focus gain) keeps the cancel button and the
     // Back gating from sticking after focus is lost.
-    val searchActive = isFocused || state.keyword.isNotEmpty()
+    // 只有一个输入框，但两个来源各有各的搜索词。以前输入框死绑商店的 keyword，
+    // 切到 GitHub 源时它显示的还是上一个商店词，和下面的 GitHub 结果对不上
+    val queryText = if (githubMode) githubState.query else state.keyword
+    val searchActive = isFocused || queryText.isNotEmpty()
     val dismissSearchInput: () -> Unit = {
         focusManager.clearFocus()
         keyboardController?.hide()
     }
     val cancelSearch: () -> Unit = {
-        viewModel.clearSearch()
+        if (githubMode) githubViewModel.clearSearch() else viewModel.clearSearch()
         searchExpanded = false
         dismissSearchInput()
     }
@@ -245,11 +248,19 @@ fun SearchTab(
                             val currentSource = state.source
                             // 来源与取消都收进输入框右端：自带清空图标被 trailingIcon 顶替，不会再叠在一起
                             InputField(
-                                query = state.keyword,
-                                onQueryChange = viewModel::setKeyword,
+                                query = queryText,
+                                // 输入进哪个源，就写哪个源的词：GitHub 源以前只在按搜索时抄一次，
+                                // 打字过程中界面上「查询中」的判定读的是另一份状态
+                                onQueryChange = { value ->
+                                    if (githubMode) {
+                                        githubViewModel.setQuery(value)
+                                    } else {
+                                        viewModel.setKeyword(value)
+                                    }
+                                },
                                 onSearch = {
                                     if (githubMode) {
-                                        githubViewModel.searchQuery(state.keyword)
+                                        githubViewModel.searchQuery(queryText)
                                     } else {
                                         viewModel.runSearch()
                                     }
@@ -305,10 +316,10 @@ fun SearchTab(
                                     onDismissRequest = { sourceMenuOpen = false },
                                     properties = PopupProperties(focusable = true),
                                 ) {
-                                    val cardEnd = if (searchActive) 36.dp else 12.dp
+                                    // 菜单贴右边缘固定 12dp：以前跟着「取消点」在 36/12 之间切，打开瞬间会横跳一格
                                     Column(
                                         modifier = Modifier
-                                            .padding(top = 46.dp, end = cardEnd)
+                                            .padding(top = 46.dp, end = 12.dp)
                                             .width(128.dp)
                                             .shadow(8.dp, AppShapes.Card)
                                             .clip(AppShapes.Card)
