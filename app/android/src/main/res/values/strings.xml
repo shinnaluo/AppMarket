@@ -19,4 +19,12 @@
     <string name="notif_install_failed">Installation failed</string>
     <string name="notif_action_open">Open</string>
     <string name="notif_action_cancel">Cancel</string>
+    <string name="notif_fail_unknown_sources">No permission to install unknown apps</string>
+    <string name="notif_fail_shizuku_missing">Shizuku is not running</string>
+    <string name="notif_fail_shizuku_denied">Shizuku permission denied</string>
+    <string name="notif_fail_root">Root access unavailable</string>
+    <string name="notif_fail_third_party">System installer unavailable</string>
+    <string name="notif_fail_integrity">Package verification failed</string>
+    <string name="notif_fail_session">Install session failed</string>
+    <string name="notif_fail_cancelled">Installation cancelled</string>
 </resources>

@@ -313,7 +313,7 @@ private fun statusText(state: DownloadState): String = when (state.phase) {
         stringResource(Res.string.download_finished)
     }
 
-    DownloadPhase.FAILED -> downloadFailureText(state.errorMessage)
+    DownloadPhase.FAILED -> downloadFailureText(state.errorMessage, state.failureCode)
 }
 
 /**

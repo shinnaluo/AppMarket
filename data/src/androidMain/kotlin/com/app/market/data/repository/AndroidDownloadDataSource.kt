@@ -181,6 +181,7 @@ internal class AndroidDownloadDataSource(
                             phase = DownloadPhase.FAILED,
                             savedPackageId = null,
                             errorMessage = message,
+                            failureCode = InstallFailureCode.STORAGE,
                         ))
                     }
                     runCatching {
@@ -754,7 +755,8 @@ internal class AndroidDownloadDataSource(
         transform: (InstallTaskRecord) -> InstallTaskRecord,
     ) {
         publishFailureAction(code, message)
-        runCatching { updateRecord(taskId, transform) }
+        // 错误码统一在这里盖章：调用点只写 phase / errorMessage，不会漏
+        runCatching { updateRecord(taskId) { transform(it).copy(failureCode = code.name) } }
             .onFailure { error -> debugLog("InstallTask") { "Unable to persist failure for $taskId: $error" } }
     }
 
@@ -776,6 +778,7 @@ internal class AndroidDownloadDataSource(
         phase = phase,
         savedPackageId = savedPackageId,
         errorMessage = errorMessage,
+        failureCode = failureCode?.let { runCatching { InstallFailureCode.valueOf(it) }.getOrNull() },
         icon = request.icon,
         versionName = request.versionName,
         versionCode = request.versionCode,

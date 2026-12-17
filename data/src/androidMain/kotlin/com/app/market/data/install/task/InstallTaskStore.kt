@@ -26,6 +26,7 @@ internal data class InstallTaskRecord(
     val sessionId: Int? = null,
     val externalInstallerPackage: String? = null,
     val errorMessage: String = "",
+    val failureCode: String? = null,
     /** 系统中断（息屏冻结 / 后台起服务被拒）导致暂停；回到前台或冷启动时自动续传。 */
     val resumeOnStart: Boolean = false,
     val modifiedAt: Long = System.currentTimeMillis(),
@@ -107,6 +108,8 @@ internal class InstallTaskStore(
         sessionId?.let { put("sessionId", it) }
         externalInstallerPackage?.let { put("externalInstallerPackage", it) }
         if (resumeOnStart) put("resumeOnStart", true)
+        if (errorMessage.isNotBlank()) put("errorMessage", errorMessage)
+        failureCode?.let { put("failureCode", it) }
         put("modifiedAt", modifiedAt)
     }
 
@@ -124,6 +127,8 @@ internal class InstallTaskStore(
             sessionId = if (has("sessionId")) optInt("sessionId") else null,
             externalInstallerPackage = optString("externalInstallerPackage").takeIf { it.isNotBlank() },
             resumeOnStart = optBoolean("resumeOnStart", false),
+            errorMessage = optString("errorMessage"),
+            failureCode = optString("failureCode").takeIf { it.isNotBlank() },
             modifiedAt = optLong("modifiedAt"),
         )
     }

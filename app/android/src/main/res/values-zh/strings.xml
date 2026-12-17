@@ -19,4 +19,12 @@
     <string name="notif_install_failed">安装失败</string>
     <string name="notif_action_open">打开</string>
     <string name="notif_action_cancel">取消</string>
+    <string name="notif_fail_unknown_sources">缺少安装未知来源应用的权限</string>
+    <string name="notif_fail_shizuku_missing">Shizuku 没有运行</string>
+    <string name="notif_fail_shizuku_denied">Shizuku 权限被拒绝</string>
+    <string name="notif_fail_root">没有 Root 权限</string>
+    <string name="notif_fail_third_party">系统安装器不可用</string>
+    <string name="notif_fail_integrity">安装包校验没通过</string>
+    <string name="notif_fail_session">系统安装会话失败</string>
+    <string name="notif_fail_cancelled">安装已取消</string>
 </resources>

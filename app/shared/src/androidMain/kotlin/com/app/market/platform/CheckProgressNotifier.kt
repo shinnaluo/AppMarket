@@ -73,12 +73,24 @@ object CheckProgressNotifier {
     /** 进度通知的最小间隔：12 路并发检测会一秒内推好几次，系统侧每次都重绘超级岛。 */
     private var lastProgressAt = 0L
 
+    /**
+     * 渠道名不再写死中文：英文系统下通知设置里冒出一句中文很突兀。
+     *
+     * 这里每次调用都重新 create 一次（同一 id）：系统会更新渠道名称与说明，
+     * 但不会重置用户自己调过的开关，所以老用户改名后设置不丢。
+     */
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "GitHub 检测进度", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "检查已跟踪仓库 / fork 时的进度"
+            NotificationChannel(
+                CHANNEL_ID,
+                context.localized("GitHub 检测进度", "GitHub check progress"),
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = context.localized(
+                    "检查已跟踪仓库 / fork 时的进度",
+                    "Progress while checking tracked repositories and forks",
+                )
                 setShowBadge(false)
             },
         )
@@ -174,16 +186,26 @@ object CheckProgressNotifier {
 
     fun ensureBusyChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(BUSY_CHANNEL_ID) != null) return
         manager.createNotificationChannel(
-            NotificationChannel(BUSY_CHANNEL_ID, "检测中的前台服务", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "切后台继续检测所需的最低优先级通知"
+            NotificationChannel(
+                BUSY_CHANNEL_ID,
+                context.localized("检测中的前台服务", "Check running in background"),
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = context.localized(
+                    "切后台继续检测所需的最低优先级通知",
+                    "Low-priority notification that keeps checks running in the background",
+                )
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)
             },
         )
     }
+
+    /** 渠道名这类系统 UI 文案不走 compose 资源，按当前系统语言就地取一版。 */
+    private fun Context.localized(zh: String, en: String): String =
+        if (resources.configuration.locales[0].language.startsWith("zh")) zh else en
 
     /**
      * 前台服务必须挂一条通知，这里只做「合规产物」：低优先级、无声、无角标。

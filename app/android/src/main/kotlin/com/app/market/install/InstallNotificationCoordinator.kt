@@ -12,6 +12,7 @@ import com.app.market.R
 import com.app.market.data.install.HyperOsFocusCapability
 import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.download.DownloadState
+import com.app.market.domain.model.install.InstallFailureCode
 import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.InstallerPreferencesRepository
 import kotlinx.coroutines.CoroutineScope
@@ -219,11 +220,13 @@ internal class InstallNotificationCoordinator(
             return
         }
         val icon = icons.remoteIcon(state.icon)
+        val reason = state.failureCode.notificationText(context)
+            ?: state.errorMessage.ifBlank { context.getString(R.string.notif_install_failed) }
         postAlert(
             packageName = state.packageName,
-            notification = InstallNotifications.installFailed(context, state.displayName, state.errorMessage, icon),
+            notification = InstallNotifications.installFailed(context, state.displayName, reason, icon),
             islandTitle = state.displayName,
-            islandContent = state.errorMessage.ifBlank { context.getString(R.string.notif_install_failed) },
+            islandContent = reason,
             icon = icon,
         )
     }
@@ -333,4 +336,20 @@ internal class InstallNotificationCoordinator(
         val ActivePhases = setOf(DownloadPhase.QUEUED, DownloadPhase.DOWNLOADING, DownloadPhase.INSTALLING)
         val PendingResultPhases = setOf(DownloadPhase.INSTALLING, DownloadPhase.AWAITING_USER_ACTION)
     }
+}
+
+/**
+ * 通知栏只认「安装语义明确」的几类错误：这几类的原文往往是给日志看的英文句子，
+ * 换成一句人话更好读；网络/存储/未知保留原文，免得把 HTTP 状态码这类线索盖掉。
+ */
+private fun InstallFailureCode?.notificationText(context: Context): String? = when (this) {
+    InstallFailureCode.UNKNOWN_SOURCES_PERMISSION -> context.getString(R.string.notif_fail_unknown_sources)
+    InstallFailureCode.SHIZUKU_UNAVAILABLE -> context.getString(R.string.notif_fail_shizuku_missing)
+    InstallFailureCode.SHIZUKU_PERMISSION_DENIED -> context.getString(R.string.notif_fail_shizuku_denied)
+    InstallFailureCode.ROOT_UNAVAILABLE -> context.getString(R.string.notif_fail_root)
+    InstallFailureCode.THIRD_PARTY_UNAVAILABLE -> context.getString(R.string.notif_fail_third_party)
+    InstallFailureCode.INTEGRITY -> context.getString(R.string.notif_fail_integrity)
+    InstallFailureCode.SESSION -> context.getString(R.string.notif_fail_session)
+    InstallFailureCode.CANCELLED -> context.getString(R.string.notif_fail_cancelled)
+    InstallFailureCode.NETWORK, InstallFailureCode.STORAGE, InstallFailureCode.UNKNOWN, null -> null
 }

@@ -92,6 +92,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import com.app.market.domain.model.download.DownloadState
+import com.app.market.domain.model.install.InstallFailureCode
 import com.app.market.domain.model.market.AppComment
 import com.app.market.domain.model.market.AppDetail
 import com.app.market.domain.model.market.AppPromotion
@@ -406,7 +407,7 @@ fun AppDetailScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = detailErrorMessage(state.errorMessage),
+                                text = detailErrorMessage(state.errorMessage, null),
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 style = MiuixTheme.textStyles.main,
                                 textAlign = TextAlign.Center,
@@ -1027,8 +1028,12 @@ private fun AppDetailHeading(
 
 /** 详情加载失败时的提示：错误码走资源，其它（网络/解析报错原文）原样显示。 */
 @Composable
-private fun detailErrorMessage(raw: String): String =
-    if (raw == APP_NOT_LISTED_CODE) stringResource(Res.string.app_not_listed) else downloadFailureText(raw)
+private fun detailErrorMessage(raw: String, code: InstallFailureCode?): String =
+    if (raw == APP_NOT_LISTED_CODE) {
+        stringResource(Res.string.app_not_listed)
+    } else {
+        downloadFailureText(raw, code)
+    }
 
 /** 存图到相册并给出提示；四段文案只在组合期取一次。 */
 @Composable
