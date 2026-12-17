@@ -694,5 +694,6 @@
     <string name="import_group_home">HA 集成</string>
     <string name="import_group_other">其他</string>
     <string name="github_check_now">检测</string>
+    <string name="github_group_empty">这个分组里还没有仓库，去导入页把项目加进来。</string>
     <string name="github_pending_check">尚未检测</string>
 </resources>

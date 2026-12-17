@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.app.market.domain.model.download.DownloadMeta
 import com.app.market.domain.model.download.DownloadState
+import com.app.market.domain.model.github.GithubGroup
 import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.github.RepoLink
 import com.app.market.domain.model.github.RepoLinkKind
@@ -98,6 +99,17 @@ class GithubUpdatesViewModel(
     private val _keyword = MutableStateFlow("")
     val keyword: StateFlow<String> = _keyword.asStateFlow()
 
+    /** 自定义分组：导入页里建的那些组，这里也能拿来筛列表。 */
+    val groups: StateFlow<List<GithubGroup>> = repo.groups
+
+    /** 当前按哪个分组建的组筛；null 表示不筛。 */
+    private val _groupFilter = MutableStateFlow<String?>(null)
+    val groupFilter: StateFlow<String?> = _groupFilter.asStateFlow()
+
+    fun setGroupFilter(id: String?) {
+        _groupFilter.value = id
+    }
+
     fun setFilter(index: Int) {
         _filter.value = index
     }
@@ -110,6 +122,15 @@ class GithubUpdatesViewModel(
 
     /** 应用自更新：查本仓库（fork）的 Release，和自己已装版本比。 */
     val appVersionName: String = uiPlatform.appVersionName
+
+    init {
+        viewModelScope.launch {
+            // 分组被删掉后停在「不存在的组」上会是一片空白，跟着复位成不筛
+            repo.groups.collect { list ->
+                _groupFilter.value = _groupFilter.value?.takeIf { id -> list.any { it.id == id } }
+            }
+        }
+    }
 
     private val _selfUpdate = MutableStateFlow<GithubUpdate?>(null)
     /** 自更新检查失败的原因。以前失败被 getOrNull 吞掉，界面只会「转一下就没反应」。 */

@@ -10,6 +10,7 @@ import com.app.market.resources.clear
 import com.app.market.resources.collapse_add
 import com.app.market.resources.empty_filtered
 import com.app.market.resources.filter_all
+import com.app.market.resources.github_group_empty
 import com.app.market.resources.filter_failed
 import com.app.market.resources.filter_latest
 import com.app.market.resources.filter_updating
@@ -96,6 +97,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.ui.component.AppSpacing
 import com.app.market.ui.component.MarkdownText
+import com.app.market.ui.component.SelectChip
 import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.ui.component.MainTabScaffold
@@ -311,19 +313,33 @@ private fun GithubUpdatesPane(
     var labelInput by rememberSaveable { mutableStateOf("") }
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val keyword by viewModel.keyword.collectAsStateWithLifecycle()
+    val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val groupFilter by viewModel.groupFilter.collectAsStateWithLifecycle()
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
     var menuFor by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf<String?>(null) }
     /** 打开的是哪个仓库的详情页（存 key，数据变化后仍能取到最新一条） */
     var detailKey by remember { mutableStateOf<String?>(null) }
 
+    // 选了自定义分组时，统计和列表都只算组内：否则顶上写「共 30 个」，
+    // 列表里却只有 5 个，看着像丢数据
+    val activeGroupKeys = remember(groups, groupFilter) {
+        groups.firstOrNull { it.id == groupFilter }?.keys?.toSet()
+    }
+    val scoped = remember(state.items, activeGroupKeys) {
+        if (activeGroupKeys == null) {
+            state.items
+        } else {
+            state.items.filter { "${it.app.owner}/${it.app.repo}".lowercase() in activeGroupKeys }
+        }
+    }
     // 四个统计一次遍历算完并 remember：原来每次重组都要跑 4 遍 count，
     // 列表滚动 + 整轮检查边跑边刷新时这是纯浪费
-    val (total, updating, latest, failed) = remember(state.items) {
+    val (total, updating, latest, failed) = remember(scoped) {
         var up = 0
         var same = 0
         var bad = 0
-        state.items.forEach { item ->
+        scoped.forEach { item ->
             if (item.hasUpdate) up++
             // 被忽略的 tag 既不算「可更新」也不满足 upToDate，原来会从四段统计里凭空消失：
             // 点「已最新」也找不到它，只能切「全部」去翻。归进「已最新」这一段，
@@ -331,12 +347,12 @@ private fun GithubUpdatesPane(
             if (item.upToDate || item.ignored) same++
             if (item.error != null) bad++
         }
-        listOf(state.items.size, up, same, bad)
+        listOf(scoped.size, up, same, bad)
     }
     // 每次重组都重跑一遍过滤，滚动时（30+ 仓库、整轮检查中每秒都在刷新）会被重复触发
-    val visible = remember(state.items, filter, keyword) {
+    val visible = remember(scoped, filter, keyword) {
         val key = keyword.trim()
-        state.items.filter { item ->
+        scoped.filter { item ->
             val byFilter = when (filter) {
                 1 -> item.hasUpdate
                 2 -> item.upToDate || item.ignored
@@ -408,6 +424,29 @@ private fun GithubUpdatesPane(
             }
         }
 
+        if (groups.isNotEmpty()) {
+            // 自定义分组：导入页建的组在这里也能用来筛，省得靠搜索一个个找
+            item(key = "groups") {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SelectChip(
+                        text = stringResource(Res.string.filter_all),
+                        active = groupFilter == null,
+                        onClick = { viewModel.setGroupFilter(null) },
+                    )
+                    groups.forEach { group ->
+                        SelectChip(
+                            text = group.name,
+                            active = groupFilter == group.id,
+                            onClick = { viewModel.setGroupFilter(group.id) },
+                        )
+                    }
+                }
+            }
+        }
+
         // 低频操作收进两个文字入口，默认不占版面
         item(key = "manage") {
             val navigator = LocalNavigator.current
@@ -464,14 +503,15 @@ private fun GithubUpdatesPane(
             }
         }
 
-        if (total == 0 && state.checked) {
+        // 分组筛着的时候 total 只算组内，没成员不能误报「还没添加仓库」
+        if (total == 0 && state.checked && activeGroupKeys == null) {
             item {
                 EmptyHint(
                     text = stringResource(Res.string.github_empty_no_repos),
                     verticalPadding = 24,
                 )
             }
-        } else if (total == 0 && !state.checked && !state.loading) {
+        } else if (total == 0 && !state.checked && !state.loading && activeGroupKeys == null) {
             item {
                 EmptyHint(
                     text = stringResource(Res.string.github_empty_not_checked),
@@ -482,7 +522,9 @@ private fun GithubUpdatesPane(
             if (visible.isEmpty()) {
                 item {
                     Text(
-                        text = stringResource(Res.string.empty_filtered),
+                        text = stringResource(
+                            if (scoped.isEmpty()) Res.string.github_group_empty else Res.string.empty_filtered,
+                        ),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
