@@ -4,6 +4,7 @@ import android.content.pm.PackageInstaller
 import com.app.market.data.download.PlatformDownloadDataSource
 import com.app.market.data.install.BackgroundLaunchBlockedException
 import com.app.market.data.install.DeltaFallbackBus
+import com.app.market.data.install.DownloadRouteNotifier
 import com.app.market.data.install.RemotePackageDownloader
 import com.app.market.data.install.platform.InstallResultHandler
 import com.app.market.data.install.platform.InstallTaskLauncher
@@ -22,6 +23,7 @@ import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.download.DownloadTaskKey
 import com.app.market.domain.model.download.taskKey
 import com.app.market.domain.model.install.DeltaFallback
+import com.app.market.domain.model.install.RouteSwitch
 import com.app.market.domain.model.install.InstallArtifact
 import com.app.market.domain.model.install.InstallEvent
 import com.app.market.domain.model.install.InstallFailureCode
@@ -67,6 +69,7 @@ internal class AndroidDownloadDataSource(
     private val launcher: InstallTaskLauncher,
     private val packageChanges: PackageChangeHandler,
     private val deltaFallbackBus: DeltaFallbackBus,
+    private val routeNotifier: DownloadRouteNotifier,
     private val scope: CoroutineScope,
     private val context: android.content.Context,
 ) : PlatformDownloadDataSource, InstallTaskProcessor, InstallResultHandler, SavedPackageInstallLauncher {
@@ -78,6 +81,7 @@ internal class AndroidDownloadDataSource(
     private val mutableInstalledPackages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     override val installedPackages: SharedFlow<String> = mutableInstalledPackages.asSharedFlow()
     override val deltaFallbacks: SharedFlow<DeltaFallback> = deltaFallbackBus.events
+    override val routeSwitches: SharedFlow<RouteSwitch> = routeNotifier.events
 
     private val mutablePendingUserAction = MutableStateFlow<InstallUserAction?>(null)
     override val pendingUserAction: StateFlow<InstallUserAction?> = mutablePendingUserAction.asStateFlow()

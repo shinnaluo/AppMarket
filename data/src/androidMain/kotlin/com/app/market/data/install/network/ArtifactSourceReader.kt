@@ -1,6 +1,7 @@
 package com.app.market.data.install.network
 
 import com.app.market.data.install.DeltaFallbackBus
+import com.app.market.data.install.DownloadRouteNotifier
 import com.app.market.data.install.InstallPipelineException
 import com.app.market.data.install.patch.DeltaPatchEngine
 import com.app.market.data.install.storage.MediaStorePackageStore
@@ -8,6 +9,7 @@ import com.app.market.data.platform.debugLog
 import com.app.market.domain.model.install.InstallArtifact
 import com.app.market.domain.model.install.InstallFailureCode
 import com.app.market.domain.model.install.InstallSource
+import com.app.market.domain.model.install.RouteSwitch
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
@@ -34,6 +36,7 @@ internal class ArtifactSourceReader(
     private val packageStore: MediaStorePackageStore,
     private val deltaFallbacks: DeltaFallbackBus,
     private val routes: DownloadRoutePlanner,
+    private val routeNotifier: DownloadRouteNotifier,
 ) {
     /**
      * 确保 [artifact] 完整落在 [target]（增量补丁暂存在 [patchTarget]）；已有字节走 Range 续传。
@@ -97,7 +100,18 @@ internal class ArtifactSourceReader(
             routes.plan(source.url)
         }
         var lastError: InstallPipelineException? = null
-        for (route in plan) {
+        plan.forEachIndexed { index, route ->
+            // 第 2 条起才提示：第一条失败时用户看到的是「同一条线路重试」，说换线反而糊涂
+            if (index > 0) {
+                routeNotifier.emit(
+                    RouteSwitch(
+                        artifactName = target.name,
+                        index = index + 1,
+                        total = plan.size,
+                        label = route.label,
+                    ),
+                )
+            }
             try {
                 attemptWithStaleRetry(
                     url = route.url,

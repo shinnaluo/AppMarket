@@ -5,6 +5,7 @@ import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.download.DownloadTaskKey
 import com.app.market.domain.model.install.DeltaFallback
 import com.app.market.domain.model.install.InstallUserAction
+import com.app.market.domain.model.install.RouteSwitch
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -13,6 +14,9 @@ interface DownloadRepository {
     val taskStates: StateFlow<Map<DownloadTaskKey, DownloadState>>
     val installedPackages: SharedFlow<String>
     val deltaFallbacks: SharedFlow<DeltaFallback>
+
+    /** 一条线路失败、正在换下一条。界面用它说明「不是在卡着」。 */
+    val routeSwitches: SharedFlow<RouteSwitch>
     val pendingUserAction: StateFlow<InstallUserAction?>
     fun start(meta: DownloadMeta, installAfterDownload: Boolean = true)
     fun install(packageName: String)

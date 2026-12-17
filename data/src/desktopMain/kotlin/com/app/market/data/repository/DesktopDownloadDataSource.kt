@@ -7,6 +7,7 @@ import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.download.DownloadTaskKey
 import com.app.market.domain.model.download.taskKey
 import com.app.market.domain.model.install.DeltaFallback
+import com.app.market.domain.model.install.RouteSwitch
 import com.app.market.domain.model.install.InstallUserAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +42,7 @@ internal class DesktopDownloadDataSource(
     private val mutableInstalledPackages = MutableSharedFlow<String>()
     override val installedPackages: SharedFlow<String> = mutableInstalledPackages.asSharedFlow()
     override val deltaFallbacks: SharedFlow<DeltaFallback> = MutableSharedFlow<DeltaFallback>().asSharedFlow()
+    override val routeSwitches: SharedFlow<RouteSwitch> = MutableSharedFlow<RouteSwitch>().asSharedFlow()
 
     override val pendingUserAction: StateFlow<InstallUserAction?> = MutableStateFlow(null)
     private val activeJobs = ConcurrentHashMap<DownloadTaskKey, Job>()

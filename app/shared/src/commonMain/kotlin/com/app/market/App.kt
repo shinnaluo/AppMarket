@@ -42,6 +42,7 @@ import com.app.market.resources.install_failed_title
 import com.app.market.resources.install_permission_message
 import com.app.market.resources.install_permission_settings_unavailable
 import com.app.market.resources.install_permission_title
+import com.app.market.resources.download_route_switch
 import com.app.market.resources.installer_delta_fallback_toast
 import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.component.HintHost
@@ -99,6 +100,18 @@ fun App(
             if (!installerPrefs.deltaFallbackNoticeEnabled()) return@collect
             uiPlatform.showToast(
                 getString(Res.string.installer_delta_fallback_toast, fallback.artifactName, fallback.reason)
+            )
+        }
+    }
+    // 换线提示：连续换两条时只弹最后一次，免得三个 toast 叠在一起
+    val routeNoticeAt = remember { longArrayOf(0L) }
+    LaunchedEffect(Unit) {
+        downloads.routeSwitches.collect { switch ->
+            val now = System.currentTimeMillis()
+            if (now - routeNoticeAt[0] < 2_000L) return@collect
+            routeNoticeAt[0] = now
+            uiPlatform.showToast(
+                getString(Res.string.download_route_switch, switch.index, switch.total, switch.label)
             )
         }
     }

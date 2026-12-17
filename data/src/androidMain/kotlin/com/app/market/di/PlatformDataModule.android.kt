@@ -3,6 +3,7 @@ package com.app.market.di
 import com.app.market.data.download.PlatformDownloadDataSource
 import com.app.market.data.install.AndroidInstallRepositoryImpl
 import com.app.market.data.install.DeltaFallbackBus
+import com.app.market.data.install.DownloadRouteNotifier
 import com.app.market.data.install.PackageStagingDownloader
 import com.app.market.data.install.RemotePackageDownloader
 import com.app.market.data.install.ThirdPartyInstallEngine
@@ -73,6 +74,7 @@ internal actual val platformDataModule: Module = module {
     singleOf(::ArtifactStagingStore)
     singleOf(::InstallHttpClient)
     singleOf(::DeltaFallbackBus)
+    singleOf(::DownloadRouteNotifier)
     singleOf(::DownloadMirrorRepositoryImpl) { bind<com.app.market.domain.repository.DownloadMirrorRepository>() }
     singleOf(::DownloadRoutePlanner)
     singleOf(::ArtifactSourceReader)
