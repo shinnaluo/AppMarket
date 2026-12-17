@@ -3,14 +3,18 @@ package com.app.market.viewmodel
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.app.market.domain.model.installer.DownloadMirror
 import com.app.market.domain.model.installer.DownloadTarget
+import com.app.market.domain.model.installer.MirrorProbe
 import com.app.market.domain.model.installer.InstallerCandidate
 import com.app.market.domain.model.installer.InstallerMode
+import com.app.market.domain.repository.DownloadMirrorRepository
 import com.app.market.domain.repository.InstallerDiscoveryRepository
 import com.app.market.domain.repository.InstallerPreferencesRepository
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
 import com.app.market.resources.installer_candidates_failed
+import com.app.market.resources.mirror_probe_done
 import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,12 +43,25 @@ data class InstallerSettingsUiState(
     val installerCandidates: List<InstallerCandidate> = emptyList(),
     val thirdPartyInstallerPackage: String = "",
     val showInstallerPicker: Boolean = false,
+    val mirrorAutoSelect: Boolean = true,
+    val mirrors: List<MirrorRow> = emptyList(),
+    val mirrorBusy: Boolean = false,
+    val mirrorMessage: String? = null,
+)
+
+/** 设置页一行线路：配置 + 上一次体检结论。 */
+@Immutable
+data class MirrorRow(
+    val mirror: DownloadMirror,
+    val enabled: Boolean,
+    val probe: MirrorProbe = MirrorProbe(),
 )
 
 class InstallerSettingsViewModel(
     private val controller: InstallerPreferencesRepository,
     private val discovery: InstallerDiscoveryRepository,
     private val platform: UiPlatform,
+    private val mirrors: DownloadMirrorRepository,
 ) : ViewModel() {
 
     private val installationSupported = platform.packageInstallationSupported
@@ -59,6 +76,51 @@ class InstallerSettingsViewModel(
             // 偏好读取链路上任何一环抛错都不应让设置页崩溃：失败即保留默认值
             runCatchingCancellable { loadInitialState() }
         }
+        viewModelScope.launch { runCatchingCancellable { reloadMirrors() } }
+    }
+
+    /** 线路列表跟着开关状态走；探测结果只保存在本次页面生命周期里。 */
+    private suspend fun reloadMirrors(probes: Map<String, MirrorProbe> = emptyMap()) {
+        val enabled = mirrors.enabledIds()
+        val rows = mirrors.mirrors().map { mirror ->
+            MirrorRow(
+                mirror = mirror,
+                enabled = mirror.id in enabled,
+                probe = probes[mirror.id] ?: MirrorProbe(),
+            )
+        }
+        val auto = mirrors.autoSelectEnabled()
+        _uiState.update { it.copy(mirrors = rows, mirrorAutoSelect = auto) }
+    }
+
+    fun setMirrorAutoSelect(enabled: Boolean) {
+        _uiState.update { it.copy(mirrorAutoSelect = enabled) }
+        viewModelScope.launch { runCatchingCancellable { mirrors.setAutoSelectEnabled(enabled) } }
+    }
+
+    fun setMirrorEnabled(id: String, enabled: Boolean) {
+        _uiState.update { state ->
+            state.copy(mirrors = state.mirrors.map { if (it.mirror.id == id) it.copy(enabled = enabled) else it })
+        }
+        viewModelScope.launch { runCatchingCancellable { mirrors.setEnabled(id, enabled) } }
+    }
+
+    /** 体检全部线路。没有真实文件可测时只验连通性，结论会标成「仅连通」。 */
+    fun probeMirrors() {
+        if (_uiState.value.mirrorBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(mirrorBusy = true, mirrorMessage = null) }
+            val ids = _uiState.value.mirrors.map { it.mirror.id }
+            val probes = runCatchingCancellable { mirrors.probe(ids, null) }.getOrDefault(emptyMap())
+            reloadMirrors(probes)
+            val ok = probes.values.count { it.state != com.app.market.domain.model.installer.MirrorProbeState.DEAD }
+            val message = getString(Res.string.mirror_probe_done, ok.toString(), ids.size.toString())
+            _uiState.update { it.copy(mirrorBusy = false, mirrorMessage = message) }
+        }
+    }
+
+    fun clearMirrorMessage() {
+        _uiState.update { it.copy(mirrorMessage = null) }
     }
 
     private suspend fun loadInitialState() {

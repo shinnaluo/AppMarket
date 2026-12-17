@@ -33,6 +33,7 @@ internal class ArtifactSourceReader(
     private val http: InstallHttpClient,
     private val packageStore: MediaStorePackageStore,
     private val deltaFallbacks: DeltaFallbackBus,
+    private val routes: DownloadRoutePlanner,
 ) {
     /**
      * 确保 [artifact] 完整落在 [target]（增量补丁暂存在 [patchTarget]）；已有字节走 Range 续传。
@@ -74,6 +75,10 @@ internal class ArtifactSourceReader(
         }
     }
 
+    /**
+     * 依次尝试 [DownloadRoutePlanner] 给出的线路：一条失败就换下一条，全部失败才报错。
+     * 这是「请求超时」这类反馈的正解——换线比加超时/加重复次数有效得多。
+     */
     private suspend fun stageRemote(
         source: InstallSource.Remote,
         target: File,
@@ -84,27 +89,75 @@ internal class ArtifactSourceReader(
         if (!source.url.startsWith("https://", ignoreCase = true)) {
             throw InstallPipelineException(InstallFailureCode.NETWORK, "Only HTTPS package URLs are allowed")
         }
-        try {
-            stageRemoteAttempt(source, target, expectedSize, checksum, onBytes)
-        } catch (_: StaleStagingException) {
-            // 暂存与远端不一致：清空重下一次；仍不一致按完整性错误上抛
-            target.delete()
-            onBytes(0L)
+        // 带鉴权头的地址（私有仓库）只能直连：不能把 token 交给第三方镜像
+        val authenticated = source.headers.keys.any { it.equals("Authorization", ignoreCase = true) }
+        val plan = if (authenticated) {
+            listOf(DownloadRoute(DownloadRoutePlanner.DIRECT_ID, "直连", source.url, direct = true))
+        } else {
+            routes.plan(source.url)
+        }
+        var lastError: InstallPipelineException? = null
+        for (route in plan) {
             try {
-                stageRemoteAttempt(source, target, expectedSize, checksum, onBytes)
+                attemptWithStaleRetry(
+                    url = route.url,
+                    headers = if (route.direct) source.headers else emptyMap(),
+                    target = target,
+                    expectedSize = expectedSize,
+                    checksum = checksum,
+                    onBytes = onBytes,
+                )
+                routes.reportSuccess(route.id)
+                return
+            } catch (error: CancellationException) {
+                throw error
             } catch (_: StaleStagingException) {
+                // 同一条线路连试两次数据都对不上：内容不可信，清干净换下一条
                 target.delete()
-                throw InstallPipelineException(
+                onBytes(0L)
+                routes.reportFailure(route.id)
+                lastError = InstallPipelineException(
                     InstallFailureCode.INTEGRITY,
                     "Checksum mismatch for ${target.name}",
                 )
+            } catch (error: InstallPipelineException) {
+                routes.reportFailure(route.id)
+                lastError = error
+                if (error.code == InstallFailureCode.INTEGRITY) {
+                    // 坏数据必须清掉，否则下一条线路会接着续传
+                    target.delete()
+                    onBytes(0L)
+                }
             }
+        }
+        throw lastError ?: InstallPipelineException(
+            InstallFailureCode.NETWORK,
+            "Package download failed",
+        )
+    }
+
+    /** 单条线路：先试一次，暂存与远端不一致就清空重来一次。 */
+    private suspend fun attemptWithStaleRetry(
+        url: String,
+        headers: Map<String, String>,
+        target: File,
+        expectedSize: Long,
+        checksum: String,
+        onBytes: suspend (Long) -> Unit,
+    ) {
+        try {
+            stageRemoteAttempt(url, headers, target, expectedSize, checksum, onBytes)
+        } catch (_: StaleStagingException) {
+            target.delete()
+            onBytes(0L)
+            stageRemoteAttempt(url, headers, target, expectedSize, checksum, onBytes)
         }
     }
 
     /** 全新下载用滚动摘要；续传改为完成后整文件校验一次，避免恢复前先重放已下载的几百 MB。 */
     private suspend fun stageRemoteAttempt(
-        source: InstallSource.Remote,
+        url: String,
+        headers: Map<String, String>,
         target: File,
         expectedSize: Long,
         checksum: String,
@@ -117,7 +170,7 @@ internal class ArtifactSourceReader(
         var transferred = existing
         if (existing > 0L) onBytes(existing)
         if (expectedSize <= 0L || transferred < expectedSize) {
-            transferred = fetchRemote(source, target, transferred, expectedSize, rollingDigest, onBytes)
+            transferred = fetchRemote(url, headers, target, transferred, expectedSize, rollingDigest, onBytes)
         }
         if (expectedSize > 0L && transferred != expectedSize) {
             throw InstallPipelineException(
@@ -131,15 +184,16 @@ internal class ArtifactSourceReader(
     }
 
     private suspend fun fetchRemote(
-        source: InstallSource.Remote,
+        url: String,
+        headers: Map<String, String>,
         target: File,
         offset: Long,
         expectedSize: Long,
         digest: MessageDigest?,
         onBytes: suspend (Long) -> Unit,
     ): Long = try {
-        http.client.prepareGet(source.url) {
-            source.headers.forEach { (name, value) ->
+        http.client.prepareGet(url) {
+            headers.forEach { (name, value) ->
                 if (!name.equals(HttpHeaders.Host, ignoreCase = true) &&
                     !name.equals(HttpHeaders.ContentLength, ignoreCase = true) &&
                     !name.equals(HttpHeaders.Range, ignoreCase = true)

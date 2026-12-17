@@ -623,4 +623,14 @@
     <string name="github_link_is_user">That is a profile link, use "Import from stars" to pick repos</string>
     <string name="github_link_is_list">That is a star list, use "Import from stars" to pick repos</string>
     <string name="github_pkg_unreadable">Cannot read the APK package name, verify it on the import page first</string>
+    <string name="mirror_auto_select">Pick the fastest download route</string>
+    <string name="mirror_auto_select_summary">Test routes before downloading and switch to another one when it fails</string>
+    <string name="mirror_untested">Not tested yet</string>
+    <string name="mirror_ok">Reachable · %1$d ms</string>
+    <string name="mirror_dead">Unavailable</string>
+    <string name="mirror_dead_reason">Unavailable · %1$s</string>
+    <string name="mirror_probe_all">Test all</string>
+    <string name="mirror_probing">Testing…</string>
+    <string name="mirror_probe_done">%1$d of %2$d available</string>
+    <string name="mirror_hint">Routes apply to GitHub file downloads only; API calls still go direct.</string>
 </resources>

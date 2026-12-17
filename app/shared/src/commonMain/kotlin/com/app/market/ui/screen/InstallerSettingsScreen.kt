@@ -3,16 +3,20 @@ package com.app.market.ui.screen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -22,6 +26,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.installer.DownloadTarget
 import com.app.market.domain.model.installer.InstallerMode
+import com.app.market.domain.model.installer.MirrorProbe
+import com.app.market.domain.model.installer.MirrorProbeState
 import com.app.market.resources.Res
 import com.app.market.resources.cancel
 import com.app.market.resources.download_target
@@ -32,6 +38,16 @@ import com.app.market.resources.download_target_builtin_summary
 import com.app.market.resources.download_target_summary
 import com.app.market.resources.download_target_system
 import com.app.market.resources.download_target_system_summary
+import com.app.market.resources.mirror_auto_select
+import com.app.market.resources.mirror_auto_select_summary
+import com.app.market.resources.mirror_dead
+import com.app.market.resources.mirror_dead_reason
+import com.app.market.resources.mirror_hint
+import com.app.market.resources.mirror_ok
+import com.app.market.resources.mirror_probe_all
+import com.app.market.resources.mirror_probe_done
+import com.app.market.resources.mirror_probing
+import com.app.market.resources.mirror_untested
 import com.app.market.resources.installer_background_protection
 import com.app.market.resources.installer_background_protection_hint
 import com.app.market.resources.installer_background_protection_off
@@ -251,6 +267,51 @@ fun InstallerSettingsScreen(
                 }
             }
 
+            if (state.mirrors.isNotEmpty()) {
+                item(key = "mirror") {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        SwitchPreference(
+                            title = stringResource(Res.string.mirror_auto_select),
+                            summary = stringResource(Res.string.mirror_auto_select_summary),
+                            checked = state.mirrorAutoSelect,
+                            onCheckedChange = viewModel::setMirrorAutoSelect,
+                        )
+                        state.mirrors.forEach { row ->
+                            SwitchPreference(
+                                title = row.mirror.label,
+                                summary = mirrorProbeSummary(row.probe),
+                                checked = row.enabled,
+                                onCheckedChange = { enabled -> viewModel.setMirrorEnabled(row.mirror.id, enabled) },
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AppTextButton(
+                                text = stringResource(
+                                    if (state.mirrorBusy) Res.string.mirror_probing else Res.string.mirror_probe_all
+                                ),
+                                onClick = viewModel::probeMirrors,
+                                enabled = !state.mirrorBusy,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            state.mirrorMessage?.let { message ->
+                                Text(
+                                    text = message,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
+                        Text(
+                            text = stringResource(Res.string.mirror_hint),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
+
         }
     }
 
@@ -295,6 +356,18 @@ fun InstallerSettingsScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
             )
         }
+    }
+}
+
+/** 线路体检结论：说清「能不能用」和「为什么不能用」，不留「失败」两个字了事。 */
+@Composable
+private fun mirrorProbeSummary(probe: MirrorProbe): String = when (probe.state) {
+    MirrorProbeState.UNKNOWN -> stringResource(Res.string.mirror_untested)
+    MirrorProbeState.FAST, MirrorProbeState.SLOW -> stringResource(Res.string.mirror_ok, probe.latencyMs.toInt())
+    MirrorProbeState.DEAD -> if (probe.detail.isBlank()) {
+        stringResource(Res.string.mirror_dead)
+    } else {
+        stringResource(Res.string.mirror_dead_reason, probe.detail)
     }
 }
 

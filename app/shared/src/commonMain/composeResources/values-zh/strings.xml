@@ -623,4 +623,14 @@
     <string name="github_link_is_user">这是用户主页，用「从星标导入」批量挑仓库</string>
     <string name="github_link_is_list">这是星标列表，用「从星标导入」批量挑仓库</string>
     <string name="github_pkg_unreadable">读不出 APK 包名，先到「从星标导入」里验证一下</string>
+    <string name="mirror_auto_select">下载线路自动择优</string>
+    <string name="mirror_auto_select_summary">下载前实测各线路速度，一条失败自动换下一条</string>
+    <string name="mirror_untested">未检测</string>
+    <string name="mirror_ok">可用 · %1$d 毫秒</string>
+    <string name="mirror_dead">不可用</string>
+    <string name="mirror_dead_reason">不可用 · %1$s</string>
+    <string name="mirror_probe_all">检测全部</string>
+    <string name="mirror_probing">正在检测…</string>
+    <string name="mirror_probe_done">%2$d 条中 %1$d 条可用</string>
+    <string name="mirror_hint">线路只用于下载 GitHub 文件，接口请求仍直连。</string>
 </resources>

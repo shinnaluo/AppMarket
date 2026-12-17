@@ -13,6 +13,8 @@ import com.app.market.data.install.backend.ShizukuInstallerBackend
 import com.app.market.data.install.backend.StandardInstallerBackend
 import com.app.market.data.install.backend.root.RootBinderBridge
 import com.app.market.data.install.network.ArtifactSourceReader
+import com.app.market.data.install.network.DownloadMirrorRepositoryImpl
+import com.app.market.data.install.network.DownloadRoutePlanner
 import com.app.market.data.install.network.InstallHttpClient
 import com.app.market.data.install.platform.InstallResultHandler
 import com.app.market.data.install.platform.InstallTaskProcessor
@@ -71,6 +73,8 @@ internal actual val platformDataModule: Module = module {
     singleOf(::ArtifactStagingStore)
     singleOf(::InstallHttpClient)
     singleOf(::DeltaFallbackBus)
+    singleOf(::DownloadMirrorRepositoryImpl) { bind<com.app.market.domain.repository.DownloadMirrorRepository>() }
+    singleOf(::DownloadRoutePlanner)
     singleOf(::ArtifactSourceReader)
     singleOf(::PackageStagingDownloader)
     singleOf(::PrivilegedPackageInstallerFactory)
