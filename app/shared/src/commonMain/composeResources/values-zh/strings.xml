@@ -648,4 +648,5 @@
     <string name="download_bad_checksum">文件校验不一致，下载内容可能已损坏</string>
     <string name="download_redirect_insecure">下载被重定向到非加密地址，已中止</string>
     <string name="download_https_only">只允许从 HTTPS 地址下载</string>
+    <string name="download_route_switch">这条线路不通，正在换第 %1$d/%2$d 条：%3$s</string>
 </resources>
