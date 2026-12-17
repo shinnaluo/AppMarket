@@ -37,6 +37,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import com.app.market.resources.import_verify_none
 import com.app.market.resources.import_done_add_failed
@@ -112,6 +113,12 @@ class GithubImportViewModel(
     val uiState: StateFlow<GithubImportUiState> = _uiState.asStateFlow()
 
     private val probeSemaphore = Semaphore(3)
+
+    /** 单个仓库的包名探测上限：一次要拉 Release 里的 APK（Range 优先，失败整包），
+     *  国内网络下偶尔会挂死；没有上限时导入会永远停在「验证」那一步。 */
+    private val probeTimeoutMs = 90_000L
+
+    private data class ImportOutcome(val ok: Boolean, val hasPkg: Boolean)
 
     init {
         viewModelScope.launch {
@@ -375,7 +382,9 @@ class GithubImportViewModel(
                         _uiState.update { state ->
                             state.copy(items = state.items.map { if (it.id == target.id) it.copy(verifying = true) else it })
                         }
-                        val result = probeSemaphore.withPermit { probe.probe(target.owner, target.name) }
+                        val result = withTimeoutOrNull(probeTimeoutMs) {
+                            probeSemaphore.withPermit { probe.probe(target.owner, target.name) }
+                        } ?: Result.failure(IllegalStateException("probe timeout"))
                         val progress = counter.withLock { ++done }
                         _uiState.update { state ->
                             state.copy(
@@ -442,36 +451,49 @@ class GithubImportViewModel(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, verifyDone = 0, verifyTotal = selected.size) }
-            var imported = 0
+            // 以前是一项一项串行探测：每个仓库都要拉一遍 Release 里的 APK 才能读包名，
+            // 选 10 个就是 10 次下载排队，页面看起来像卡死在「验证」上。
+            // 现在 3 路并发（probeSemaphore 兜住），本地写入用锁串起来。
+            val counter = Mutex()
+            val writeLock = Mutex()
+            var done = 0
+            val outcomes = coroutineScope {
+                selected.map { item ->
+                    async(Dispatchers.Default) {
+                        val pkg = item.pkg.ifBlank {
+                            withTimeoutOrNull(probeTimeoutMs) {
+                                probeSemaphore.withPermit { probe.probe(item.owner, item.name) }
+                            }?.getOrDefault("").orEmpty()
+                        }
+                        val ok = pkg.isNotBlank() && writeLock.withLock {
+                            repo.add(item.owner, item.name, pkg, item.name)
+                        }
+                        val progress = counter.withLock { ++done }
+                        _uiState.update { state ->
+                            state.copy(
+                                verifyDone = progress,
+                                items = state.items.map { candidate ->
+                                    if (candidate.id == item.id) {
+                                        candidate.copy(
+                                            selected = !ok,
+                                            tracked = ok,
+                                            pkg = pkg.ifBlank { candidate.pkg },
+                                        )
+                                    } else {
+                                        candidate
+                                    }
+                                },
+                            )
+                        }
+                        ImportOutcome(ok = ok, hasPkg = pkg.isNotBlank())
+                    }
+                }.awaitAll()
+            }
+            val imported = outcomes.count { it.ok }
             // 跳过要分两种原因：读不出包名（网络/仓库里没 APK）和写入失败。
             // 以前两种都算「读不出包名」，明明是本地写入失败也会被这么告知。
-            var noPkg = 0
-            var addFailed = 0
-            var done = 0
-            selected.forEach { item ->
-                val pkg = item.pkg.ifBlank {
-                    probeSemaphore.withPermit { probe.probe(item.owner, item.name) }.getOrDefault("")
-                }
-                val ok = pkg.isNotBlank() && repo.add(item.owner, item.name, pkg, item.name)
-                if (ok) imported++ else if (pkg.isBlank()) noPkg++ else addFailed++
-                done++
-                _uiState.update { state ->
-                    state.copy(
-                        verifyDone = done,
-                        items = state.items.map { candidate ->
-                            if (candidate.id == item.id) {
-                                candidate.copy(
-                                    selected = !ok,
-                                    tracked = ok,
-                                    pkg = pkg.ifBlank { candidate.pkg },
-                                )
-                            } else {
-                                candidate
-                            }
-                        },
-                    )
-                }
-            }
+            val noPkg = outcomes.count { !it.ok && !it.hasPkg }
+            val addFailed = outcomes.count { !it.ok && it.hasPkg }
             val msg = when {
                 noPkg == 0 && addFailed == 0 -> getString(Res.string.import_done, imported.toString())
                 addFailed == 0 ->

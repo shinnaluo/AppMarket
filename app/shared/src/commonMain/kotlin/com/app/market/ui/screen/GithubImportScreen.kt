@@ -4,15 +4,25 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -42,6 +52,7 @@ import com.app.market.resources.import_input_list
 import com.app.market.resources.import_input_search
 import com.app.market.resources.import_input_user
 import com.app.market.resources.import_load
+import com.app.market.resources.import_loading_hint
 import com.app.market.resources.import_pkg
 import com.app.market.resources.import_pkg_none
 import com.app.market.resources.import_quality_app
@@ -172,6 +183,21 @@ fun GithubImportScreen(
                             text = stringResource(source.labelRes),
                             active = state.source == source,
                             onClick = { viewModel.setSource(source) },
+                        )
+                    }
+                }
+            }
+            if (state.loading) {
+                item(key = "loading") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // 「我的 Star」来源没有输入卡，原来加载时整页只有底部按钮变灰，
+                        // 看不出到底在转还是死了；这里给一条不限量的扫动条兜住所有来源
+                        LoadingSweepBar(modifier = Modifier.fillMaxWidth())
+                        Text(
+                            text = stringResource(Res.string.import_loading_hint),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(horizontal = 4.dp),
                         )
                     }
                 }
@@ -369,6 +395,32 @@ private fun ImportCandidateCard(
                 ErrorLine(text = item.error)
             }
         }
+    }
+}
+
+@Composable
+private fun LoadingSweepBar(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "import-loading")
+    val shift by transition.animateFloat(
+        initialValue = -0.4f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1100, easing = LinearEasing)),
+        label = "import-loading-shift",
+    )
+    BoxWithConstraints(
+        modifier = modifier
+            .height(3.dp)
+            .clip(AppShapes.Pill)
+            .background(MiuixTheme.colorScheme.surfaceContainer),
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = maxWidth * shift)
+                .width(maxWidth * 0.35f)
+                .fillMaxHeight()
+                .clip(AppShapes.Pill)
+                .background(MiuixTheme.colorScheme.primary),
+        )
     }
 }
 

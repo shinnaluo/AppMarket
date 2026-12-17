@@ -576,6 +576,7 @@
     <string name="import_input_list">Star list link (/stars/user/lists/name)</string>
     <string name="import_input_search">Repo name or keyword</string>
     <string name="import_load">Load</string>
+    <string name="import_loading_hint">Fetching repositories from GitHub… star lists over 100 items take a few extra seconds</string>
     <string name="import_filter_all">All</string>
     <string name="import_filter_app">Suggested</string>
     <string name="import_filter_selected">Selected</string>

@@ -576,6 +576,7 @@
     <string name="import_input_list">星标列表链接（/stars/用户/lists/分类）</string>
     <string name="import_input_search">仓库名或关键词</string>
     <string name="import_load">载入</string>
+    <string name="import_loading_hint">正在从 GitHub 拉取仓库列表，星标超过 100 个要多等几秒</string>
     <string name="import_filter_all">全部</string>
     <string name="import_filter_app">推荐</string>
     <string name="import_filter_selected">已选</string>

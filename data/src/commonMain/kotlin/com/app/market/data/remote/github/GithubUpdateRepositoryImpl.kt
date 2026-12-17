@@ -76,6 +76,9 @@ private const val STAR_PAGE_SIZE = 100
 /** 星标最多翻 10 页（1000 个仓库）：再多的量级也不适合每轮全量扫。 */
 private const val MAX_STAR_PAGES = 10
 
+/** 并发翻页时同时在飞的页数。串行翻 3 页在国内网络下约 5 秒，并发后约等于一趟往返。 */
+private const val STAR_FETCH_CONCURRENCY = 3
+
 @OptIn(ExperimentalTime::class)
 internal class GithubUpdateRepositoryImpl(
     private val client: HttpClient,
@@ -495,35 +498,59 @@ internal class GithubUpdateRepositoryImpl(
      * 第一页就失败则原样抛出，那说明确实是网络或令牌的问题。
      */
     private suspend fun fetchAllStarred(path: String, requireToken: Boolean): List<GithubRepoSummary> {
-        val all = mutableListOf<GithubRepoSummary>()
-        var page = 1
+        // 第 1 页单独拉：star 不满 100 是最常见的情况，不必多打请求
+        val firstItems = fetchStarPage(path, requireToken, 1)
+        if (firstItems.size < STAR_PAGE_SIZE) return readRepos(JsonArray(firstItems))
+        val all = readRepos(JsonArray(firstItems)).toMutableList()
+        var page = 2
         while (page <= MAX_STAR_PAGES) {
-            val pageResult = runCatching {
-                val response = client.get(
-                    "https://api.github.com/$path?per_page=$STAR_PAGE_SIZE&sort=updated&page=$page",
-                ) {
-                    header(HttpHeaders.Accept, "application/vnd.github+json")
-                    header(HttpHeaders.UserAgent, "AppMarket")
-                    if (_token.value.isNotBlank()) {
-                        header(HttpHeaders.Authorization, "Bearer ${_token.value}")
-                    } else if (requireToken) {
-                        error("需要先在设置里填写 GitHub 令牌")
-                    }
-                    header("X-GitHub-Api-Version", "2022-11-28")
+            val last = minOf(page + STAR_FETCH_CONCURRENCY - 1, MAX_STAR_PAGES)
+            val pages = (page..last).toList()
+            // 并发取一批：原来一页一页串行翻，300 个 star 要等三次往返，
+            // 加上国内直连 api.github.com 的抖动，导入页经常十几秒没有任何反馈
+            val results = coroutineScope {
+                pages.map { p -> async { runCatching { fetchStarPage(path, requireToken, p) } } }.awaitAll()
+            }
+            var reachedEnd = false
+            for (result in results) {
+                val items = result.getOrNull()
+                // 中途某页超时/限流不整体作废：已经拿到的页照样返回（同旧逻辑）
+                if (items == null) {
+                    reachedEnd = true
+                    break
                 }
-                if (response.status.value !in 200..299) error(describeHttpError(response.status.value))
-                json.parseToJsonElement(response.bodyAsText()).jsonArray
+                all += readRepos(JsonArray(items))
+                // 用「原始条目数」判断有没有下一页：readRepos 会丢掉字段不全的条目
+                if (items.size < STAR_PAGE_SIZE) {
+                    reachedEnd = true
+                    break
+                }
             }
-            val items = pageResult.getOrElse { cause ->
-                if (all.isEmpty()) throw cause
-                return all
-            }
-            all += readRepos(items)
-            // 用「原始条目数」判断有没有下一页：readRepos 会丢掉字段不全的条目
-            if (items.size < STAR_PAGE_SIZE) break
-            page++
+            if (reachedEnd) break
+            page = last + 1
         }
         return all
+    }
+
+    private suspend fun fetchStarPage(
+        path: String,
+        requireToken: Boolean,
+        page: Int,
+    ): List<kotlinx.serialization.json.JsonElement> {
+        val response = client.get(
+            "https://api.github.com/$path?per_page=$STAR_PAGE_SIZE&sort=updated&page=$page",
+        ) {
+            header(HttpHeaders.Accept, "application/vnd.github+json")
+            header(HttpHeaders.UserAgent, "AppMarket")
+            if (_token.value.isNotBlank()) {
+                header(HttpHeaders.Authorization, "Bearer ${_token.value}")
+            } else if (requireToken) {
+                error("需要先在设置里填写 GitHub 令牌")
+            }
+            header("X-GitHub-Api-Version", "2022-11-28")
+        }
+        if (response.status.value !in 200..299) error(describeHttpError(response.status.value))
+        return json.parseToJsonElement(response.bodyAsText()).jsonArray.toList()
     }
 
     /**
