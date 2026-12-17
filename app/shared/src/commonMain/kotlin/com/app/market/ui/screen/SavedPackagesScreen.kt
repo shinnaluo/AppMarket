@@ -73,6 +73,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import com.app.market.resources.saved_packages_manage
 import com.app.market.resources.saved_packages_select_all
+import com.app.market.resources.saved_packages_unselect_all
 import com.app.market.resources.saved_packages_selected_count
 import com.app.market.resources.saved_packages_delete_selected
 import com.app.market.resources.saved_packages_delete_selected_confirm
@@ -115,6 +116,11 @@ fun SavedPackagesScreen(
                     pkg.fileName.contains(q, ignoreCase = true)
             }
         }
+    }
+    // 「压缩包不能直接安装」原来是每行各写一遍：一屏三个压缩包就重复三句。
+    // 同一条解释属于整页，说一次就够
+    val hasArchive = remember(visible) {
+        visible.any { !it.fileName.endsWith(".apk", ignoreCase = true) }
     }
     LaunchedEffect(state.installingPackage?.displayName) {
         state.installingPackage?.displayName?.let { retainedInstallingName = it }
@@ -200,10 +206,18 @@ fun SavedPackagesScreen(
                             )
                         }
                         if (selecting) {
+                            // 全选之后这个按钮就是「取消全选」，文字跟着状态走，别让人以为点了没反应
+                            val allVisibleSelected = visible.isNotEmpty() && visible.all { it.id in selected }
                             Text(
-                                text = stringResource(Res.string.saved_packages_select_all),
+                                text = stringResource(
+                                    if (allVisibleSelected) {
+                                        Res.string.saved_packages_unselect_all
+                                    } else {
+                                        Res.string.saved_packages_select_all
+                                    },
+                                ),
                                 modifier = Modifier.clickable {
-                                    selected = if (visible.all { it.id in selected }) {
+                                    selected = if (allVisibleSelected) {
                                         emptySet()
                                     } else {
                                         visible.mapTo(mutableSetOf()) { it.id }
@@ -247,6 +261,18 @@ fun SavedPackagesScreen(
                     EmptyHint(
                         text = stringResource(Res.string.empty_filtered),
                         verticalPadding = 96,
+                    )
+                }
+            }
+            if (hasArchive) {
+                item(key = "archive-hint") {
+                    Text(
+                        text = stringResource(Res.string.saved_package_archive_hint),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
             }
@@ -495,15 +521,6 @@ private fun SavedPackageRow(
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
-                if (!isApk) {
-                    Text(
-                        stringResource(Res.string.saved_package_archive_hint),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
             }
         }
         if (!selecting) Row(

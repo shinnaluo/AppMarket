@@ -243,6 +243,7 @@
     <string name="saved_packages_search_hint">Search by name, package or version</string>
     <string name="saved_packages_manage">Manage</string>
     <string name="saved_packages_select_all">Select all</string>
+    <string name="saved_packages_unselect_all">Clear selection</string>
     <string name="saved_packages_selected_count">%1$s selected</string>
     <string name="saved_packages_delete_selected">Delete selected</string>
     <string name="saved_packages_delete_selected_confirm">%1$s packages will be deleted, including the local files. This cannot be undone.</string>

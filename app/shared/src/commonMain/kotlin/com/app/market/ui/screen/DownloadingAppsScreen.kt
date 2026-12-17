@@ -272,9 +272,10 @@ private fun DownloadingAppRow(
                 maxLines = if (state.phase == DownloadPhase.FAILED) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MiuixTheme.textStyles.body2,
-                // 失败的副标题用警示色，别和「下载中 42%」一个灰
+                // 失败的副标题用警示色，别和「下载中 42%」一个灰。
+                // 用主题 error 而不是硬编码的红：深色模式下同一个色值糊在近黑卡面上会亮得发飘
                 color = if (state.phase == DownloadPhase.FAILED) {
-                    AppColors.Danger
+                    MiuixTheme.colorScheme.error
                 } else {
                     MiuixTheme.colorScheme.onSurfaceVariantSummary
                 },
