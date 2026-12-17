@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,6 +62,8 @@ import com.app.market.resources.import_group_delete
 import com.app.market.resources.import_group_delete_body
 import com.app.market.resources.import_group_delete_title
 import com.app.market.resources.import_group_empty
+import com.app.market.resources.import_group_search
+import com.app.market.resources.import_group_untracked
 import com.app.market.resources.import_group_remove
 import com.app.market.resources.import_group_put
 import com.app.market.resources.import_group_no_match
@@ -151,6 +154,10 @@ fun GithubImportScreen(
     var addingMember by remember { mutableStateOf(false) }
     var memberQuery by remember { mutableStateOf("") }
     var deletingGroup by remember { mutableStateOf<GithubGroup?>(null) }
+    // 组内搜索：一个组攒到二三十个仓库时，逐个翻太慢
+    var memberFilter by remember { mutableStateOf("") }
+
+    LaunchedEffect(activeGroup?.id) { memberFilter = "" }
 
     // 提示条是「刚才这次操作的结果」，不是常驻状态：几秒后自动收掉，
     // 否则「已导入 12 条」会一直挂在列表顶上，被误读成当前状态。
@@ -366,7 +373,32 @@ fun GithubImportScreen(
                         EmptyHint(text = stringResource(Res.string.import_group_empty), verticalPadding = 32)
                     }
                 }
-                items(activeGroup.keys, key = { "member-$it" }) { key ->
+                if (activeGroup.keys.size > 5) {
+                    item(key = "group-search") {
+                        TextField(
+                            value = memberFilter,
+                            onValueChange = { memberFilter = it },
+                            label = stringResource(Res.string.import_group_search),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        )
+                    }
+                }
+                val query = memberFilter.trim().lowercase()
+                val members = if (query.isEmpty()) {
+                    activeGroup.keys
+                } else {
+                    activeGroup.keys.filter { it.contains(query) }
+                }
+                if (members.isEmpty()) {
+                    item(key = "group-no-match") {
+                        EmptyHint(
+                            text = stringResource(Res.string.import_group_no_match),
+                            verticalPadding = 24,
+                        )
+                    }
+                }
+                items(members, key = { "member-$it" }) { key ->
                     val known = state.items.firstOrNull { it.id == key }
                         ?: state.ignoredItems.firstOrNull { it.id == key }
                     val tracked = state.trackedRepos.firstOrNull {
@@ -376,6 +408,9 @@ fun GithubImportScreen(
                         fullName = key,
                         description = known?.description?.ifBlank { tracked?.label.orEmpty() }
                             ?: tracked?.label.orEmpty(),
+                        // 组里留着一个已经不在跟踪列表的仓库时，得让人一眼看出来，
+                        // 否则只会觉得「这行怎么没图标没版本」
+                        untracked = tracked == null,
                         onRemove = { viewModel.toggleGroupMember(activeGroup.id, key) },
                     )
                 }
@@ -602,6 +637,7 @@ fun GithubImportScreen(
 private fun GroupMemberRow(
     fullName: String,
     description: String,
+    untracked: Boolean,
     onRemove: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -620,6 +656,14 @@ private fun GroupMemberRow(
                 if (description.isNotBlank()) {
                     Text(
                         text = description,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1,
+                    )
+                }
+                if (untracked) {
+                    Text(
+                        text = stringResource(Res.string.import_group_untracked),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,

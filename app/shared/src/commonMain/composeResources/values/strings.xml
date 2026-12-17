@@ -691,6 +691,8 @@
     <string name="import_group_delete_body">The %2$d repos in “%1$s” are only removed from the group; tracking stays as is.</string>
     <string name="import_group_empty">No repos in this group yet</string>
     <string name="import_group_duplicate">A group named “%1$s” already exists</string>
+    <string name="import_group_search">Search in this group</string>
+    <string name="import_group_untracked">Not tracked</string>
     <string name="import_group_remove">Remove</string>
     <string name="import_group_put">Add</string>
     <string name="import_group_lsp">LSP modules</string>
