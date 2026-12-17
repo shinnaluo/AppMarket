@@ -71,6 +71,23 @@ class InstallerSettingsViewModel(
     )
     val uiState: StateFlow<InstallerSettingsUiState> = _uiState.asStateFlow()
 
+    /**
+     * 进页面后要直接滚到的区块。
+     *
+     * 设置页里「下载线路」这一行是给旧下载加速做迁移提示用的，点进去本来只落在页面顶部，
+     * 还得自己在安装设置里往下翻。带上区块标记，进页面滚过去一次就清掉。
+     */
+    private val _pendingSection = MutableStateFlow<String?>(null)
+    val pendingSection: StateFlow<String?> = _pendingSection.asStateFlow()
+
+    fun requestSection(key: String) {
+        _pendingSection.value = key
+    }
+
+    fun consumeSection() {
+        _pendingSection.value = null
+    }
+
     init {
         viewModelScope.launch {
             // 偏好读取链路上任何一环抛错都不应让设置页崩溃：失败即保留默认值
@@ -307,5 +324,10 @@ class InstallerSettingsViewModel(
     fun setXiaomiIslandOptimizationEnabled(enabled: Boolean) {
         _uiState.update { it.copy(xiaomiIslandOptimizationEnabled = enabled) }
         viewModelScope.launch { controller.setXiaomiIslandOptimizationEnabled(enabled) }
+    }
+
+    companion object {
+        /** 下载线路那一段的区块标记，见 [pendingSection]。 */
+        const val SECTION_MIRRORS = "mirror"
     }
 }

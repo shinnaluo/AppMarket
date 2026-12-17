@@ -1,7 +1,10 @@
 package com.app.market.ui.screen
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,12 +12,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,6 +69,7 @@ import com.app.market.resources.import_verify_progress
 import com.app.market.resources.loading
 import com.app.market.ui.component.AppCompactButton
 import com.app.market.ui.component.AppQuietButton
+import com.app.market.ui.component.AppShapes
 import com.app.market.ui.component.EmptyHint
 import com.app.market.ui.component.ErrorLine
 import com.app.market.ui.component.MarketScaffold
@@ -74,8 +82,11 @@ import com.app.market.viewmodel.ImportSource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -271,7 +282,14 @@ private fun ImportCandidateCard(
     onToggle: () -> Unit,
     onIgnore: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    // 整张卡片就是选择区：导入页里最常见的动作是「勾一下这个」，
+    // 之前只有右上角那个显示质量档位的 chip 能点，看起来是标签、也没人知道它能选，
+    // 于是整页「只能看不能选」。这里把点击范围放到整卡，质量档位退回纯标签。
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = item.selectable, onClick = onToggle),
+    ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -281,17 +299,14 @@ private fun ImportCandidateCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                SelectionMark(selected = item.selected, enabled = item.selectable)
                 Text(
                     text = item.fullName,
                     style = MiuixTheme.textStyles.body1,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                SelectChip(
-                    text = stringResource(item.quality.labelRes),
-                    active = item.selected,
-                    onClick = onToggle,
-                )
+                QualityTag(text = stringResource(item.quality.labelRes))
             }
             Text(
                 text = stringResource(item.reasonRes, item.reasonArg),
@@ -355,6 +370,42 @@ private fun ImportCandidateCard(
             }
         }
     }
+}
+
+@Composable
+private fun SelectionMark(selected: Boolean, enabled: Boolean) {
+    val accent = if (enabled) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary
+    Box(
+        modifier = Modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(if (selected) accent else Color.Transparent)
+            .border(width = 1.5.dp, color = accent, shape = CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Icon(
+                imageVector = MiuixIcons.Ok,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+    }
+}
+
+/** 质量档位只是说明，不参与交互（选中态由左侧 SelectionMark 表达）。 */
+@Composable
+private fun QualityTag(text: String) {
+    Text(
+        text = text,
+        style = MiuixTheme.textStyles.footnote1,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        maxLines = 1,
+        modifier = Modifier
+            .background(MiuixTheme.colorScheme.surfaceContainer, AppShapes.Pill)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    )
 }
 
 private val ImportSource.labelRes: StringResource

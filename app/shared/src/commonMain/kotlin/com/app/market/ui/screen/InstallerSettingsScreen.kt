@@ -14,8 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -93,6 +98,17 @@ fun InstallerSettingsScreen(
     onBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // 从设置页「下载线路」进来时，直接滚到线路那一段，不用在页面里自己往下翻
+    val pendingSection by viewModel.pendingSection.collectAsStateWithLifecycle()
+    val mirrorRequester = remember { BringIntoViewRequester() }
+    LaunchedEffect(pendingSection) {
+        if (pendingSection != InstallerSettingsViewModel.SECTION_MIRRORS) return@LaunchedEffect
+        // 等列表把这一项量出来再滚：组合当帧 layout 还没完成，直接滚会滑不到位置
+        withFrameNanos { }
+        withFrameNanos { }
+        runCatching { mirrorRequester.bringIntoView() }
+        viewModel.consumeSection()
+    }
 
     // 用户从系统白名单/省电策略页面返回时状态会变，回前台重读一次
     LifecycleResumeEffect(Unit) {
@@ -269,7 +285,7 @@ fun InstallerSettingsScreen(
 
             if (state.mirrors.isNotEmpty()) {
                 item(key = "mirror") {
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    Card(modifier = Modifier.fillMaxWidth().bringIntoViewRequester(mirrorRequester)) {
                         SwitchPreference(
                             title = stringResource(Res.string.mirror_auto_select),
                             summary = stringResource(Res.string.mirror_auto_select_summary),

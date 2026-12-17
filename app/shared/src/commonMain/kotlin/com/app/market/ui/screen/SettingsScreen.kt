@@ -364,7 +364,11 @@ fun SettingsTab(
                     GithubCheckSettingsContent(
                         viewModel = githubUpdatesViewModel,
                         updatesViewModel = updatesViewModel,
-                        onNavigateInstaller = onNavigateInstaller,
+                        // 这一块里的安装设置入口只有「下载线路」一行，进去直接定位到线路那段
+                        onNavigateInstaller = {
+                            installerSettingsViewModel.requestSection(InstallerSettingsViewModel.SECTION_MIRRORS)
+                            onNavigateInstaller()
+                        },
                     )
                     GithubTokenPreference(forkViewModel)
                 }
