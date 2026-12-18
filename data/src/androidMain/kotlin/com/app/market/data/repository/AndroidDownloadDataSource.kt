@@ -672,15 +672,19 @@ internal class AndroidDownloadDataSource(
         activeJobs[taskId]?.cancel()
         installer.cancel(taskId)
         updateRecord(taskId) { record ->
+            // 这里是用户主动暂停/取消（下载列表、通知栏「暂停」按钮、取消全部）的唯一落点，
+            // 必须把 resumeOnStart 一起清掉：系统拦截后台启动、进程被冻结时该标记会被置位，
+            // 只靠 resumeInterrupted 清除的话，用户暂停过的任务下次冷启动仍会被自动拉起。
             if (record.phase == DownloadPhase.AWAITING_USER_ACTION && record.savedPackageId != null) {
                 record.copy(
                     phase = DownloadPhase.DOWNLOADED,
                     externalInstallerPackage = null,
                     errorMessage = "",
                     failureCode = null,
+                    resumeOnStart = false,
                 )
             } else {
-                record.copy(phase = DownloadPhase.PAUSED)
+                record.copy(phase = DownloadPhase.PAUSED, resumeOnStart = false)
             }
         }
     }
