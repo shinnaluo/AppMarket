@@ -9,6 +9,7 @@ import com.app.market.domain.model.github.GithubGroup
 import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.github.RepoLink
 import com.app.market.domain.model.github.RepoLinkKind
+import com.app.market.domain.model.github.GithubRowTier
 import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.model.github.bestInstallableApk
 import com.app.market.domain.model.github.bestInstallableArtifact
@@ -488,14 +489,12 @@ class GithubUpdatesViewModel(
      */
     private fun List<GithubUpdate>.sortedForDisplay(): List<GithubUpdate> = sortedWith(
         compareBy<GithubUpdate> { update ->
-            when {
-                update.hasUpdate -> 0
-                // 版本未知（还没装 / 没权限读）与「已最新」同段：它既没有可更新的包，
-                // 也不属于「无 Release」，排到「无 Release」里会和筛选口径对不上。
-                update.upToDate || update.versionUnknown -> 1
-                update.error != null -> 3
-                update.pending -> 2
-                else -> 2
+            // 分段口径读 `tier`，和统计、筛选同源；这里只负责把四段排成 0..3
+            when (update.tier) {
+                GithubRowTier.UPDATABLE -> 0
+                GithubRowTier.UP_TO_DATE -> 1
+                GithubRowTier.NO_RELEASE -> 2
+                GithubRowTier.FAILED -> 3
             }
         }
             .thenByDescending { it.publishedAt }

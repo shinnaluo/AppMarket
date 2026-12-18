@@ -100,6 +100,7 @@ import com.app.market.ui.component.AppSpacing
 import com.app.market.ui.component.MarkdownText
 import com.app.market.ui.component.ChipStrip
 import com.app.market.ui.component.SelectChip
+import com.app.market.domain.model.github.GithubRowTier
 import com.app.market.domain.model.github.GithubUpdate
 import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.ui.component.MainTabScaffold
@@ -350,13 +351,14 @@ private fun GithubUpdatesPane(
         var same = 0
         var bad = 0
         scoped.forEach { item ->
-            if (item.hasUpdate) up++
-            // 被忽略的 tag 既不算「可更新」也不满足 upToDate，原来会从四段统计里凭空消失：
-            // 点「已最新」也找不到它，只能切「全部」去翻。归进「已最新」这一段，
-            // 列表项本身仍带「已忽略」标识和「取消忽略」入口，恢复路径不会被埋掉。
-            // 有 Release 但读不到本机版本（还没装 / 没权限）是同一类空档，一并归到这里。
-            if (item.upToDate || item.ignored || item.versionUnknown) same++
-            if (item.error != null) bad++
+            // 分段口径只在 `GithubUpdate.tier` 里定义一次，这里只做计数：
+            // 以前这里和筛选、排序各写一串条件，同一类空档补了三轮才补齐。
+            when (item.tier) {
+                GithubRowTier.UPDATABLE -> up++
+                GithubRowTier.UP_TO_DATE -> same++
+                GithubRowTier.FAILED -> bad++
+                GithubRowTier.NO_RELEASE -> Unit
+            }
         }
         listOf(scoped.size, up, same, bad)
     }
@@ -365,9 +367,9 @@ private fun GithubUpdatesPane(
         val key = keyword.trim()
         scoped.filter { item ->
             val byFilter = when (filter) {
-                1 -> item.hasUpdate
-                2 -> item.upToDate || item.ignored || item.versionUnknown
-                3 -> item.error != null
+                1 -> item.tier == GithubRowTier.UPDATABLE
+                2 -> item.tier == GithubRowTier.UP_TO_DATE
+                3 -> item.tier == GithubRowTier.FAILED
                 else -> true
             }
             byFilter && (key.isEmpty() || item.app.label.contains(key, true) ||

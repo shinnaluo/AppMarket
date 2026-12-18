@@ -115,7 +115,27 @@ data class GithubUpdate(
      * 行内仍写明「未安装 · 最新 x.y.z · 版本未知」。
      */
     val versionUnknown: Boolean get() = hasRelease && installedVersion.isBlank()
+
+    /**
+     * 这一行属于列表的哪一段。
+     *
+     * 这是**唯一**的分段口径：四项统计、分段筛选、列表排序全都读它。以前三处各写一串条件，
+     * 结果同一类空档分三次才补齐——先漏了「被忽略的 tag」，再漏了「读不到本机版本」，
+     * 这次才发现「刚导入还没检测」也整项从统计里消失（总数对不上、点「已最新」也翻不到）。
+     *
+     * 四段互斥且覆盖全部行，任何一行都必须落在且只落在一段里。
+     */
+    val tier: GithubRowTier
+        get() = when {
+            error != null -> GithubRowTier.FAILED
+            hasUpdate -> GithubRowTier.UPDATABLE
+            upToDate || ignored || versionUnknown || pending -> GithubRowTier.UP_TO_DATE
+            else -> GithubRowTier.NO_RELEASE
+        }
 }
+
+/** 更新列表的四段，见 [GithubUpdate.tier]。 */
+enum class GithubRowTier { UPDATABLE, UP_TO_DATE, NO_RELEASE, FAILED }
 
 /** 一个 fork 与其上游的对比结果。status: ahead(落后上游) / behind(领先上游) / identical / diverged。 */
 /** 仓库类型：决定打包时挑哪个工作流、产物是什么格式，以及列表右侧的标识。 */
