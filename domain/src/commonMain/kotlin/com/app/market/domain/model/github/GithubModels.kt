@@ -86,6 +86,15 @@ data class GithubUpdate(
 
     /** 已是最新：装的就是这个版本或更高（忽略某个版本后仍按版本号算最新）。 */
     val upToDate: Boolean get() = hasRelease && installedVersion.isNotBlank() && !newerThanInstalled
+
+    /**
+     * 有 Release，但读不到本机版本（仓库只是跟踪着还没装，或没权限读包信息）。
+     *
+     * 这类项 [hasUpdate] 与 [upToDate] 都是 false，以前既不计入四项统计的任何一段，
+     * 也不会出现在「已最新」筛选里，只能切「全部」去翻。界面统一把它们归到「已最新」那一段，
+     * 行内仍写明「未安装 · 最新 x.y.z · 版本未知」。
+     */
+    val versionUnknown: Boolean get() = hasRelease && installedVersion.isBlank()
 }
 
 /** 一个 fork 与其上游的对比结果。status: ahead(落后上游) / behind(领先上游) / identical / diverged。 */

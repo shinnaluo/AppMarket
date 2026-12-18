@@ -354,7 +354,8 @@ private fun GithubUpdatesPane(
             // 被忽略的 tag 既不算「可更新」也不满足 upToDate，原来会从四段统计里凭空消失：
             // 点「已最新」也找不到它，只能切「全部」去翻。归进「已最新」这一段，
             // 列表项本身仍带「已忽略」标识和「取消忽略」入口，恢复路径不会被埋掉。
-            if (item.upToDate || item.ignored) same++
+            // 有 Release 但读不到本机版本（还没装 / 没权限）是同一类空档，一并归到这里。
+            if (item.upToDate || item.ignored || item.versionUnknown) same++
             if (item.error != null) bad++
         }
         listOf(scoped.size, up, same, bad)
@@ -365,7 +366,7 @@ private fun GithubUpdatesPane(
         scoped.filter { item ->
             val byFilter = when (filter) {
                 1 -> item.hasUpdate
-                2 -> item.upToDate || item.ignored
+                2 -> item.upToDate || item.ignored || item.versionUnknown
                 3 -> item.error != null
                 else -> true
             }

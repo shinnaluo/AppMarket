@@ -490,7 +490,9 @@ class GithubUpdatesViewModel(
         compareBy<GithubUpdate> { update ->
             when {
                 update.hasUpdate -> 0
-                update.upToDate -> 1
+                // 版本未知（还没装 / 没权限读）与「已最新」同段：它既没有可更新的包，
+                // 也不属于「无 Release」，排到「无 Release」里会和筛选口径对不上。
+                update.upToDate || update.versionUnknown -> 1
                 update.error != null -> 3
                 update.pending -> 2
                 else -> 2
