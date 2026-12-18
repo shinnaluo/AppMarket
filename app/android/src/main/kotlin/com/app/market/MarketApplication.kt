@@ -26,6 +26,9 @@ import org.lsposed.hiddenapibypass.HiddenApiBypass
 
 class MarketApplication : Application(), KoinComponent {
     companion object {
+        /** 崩溃文本上限：够放下完整 Java 栈，又不会把文件写到几 MB。 */
+        private const val CRASH_TEXT_LIMIT = 12_000
+
         private fun setEnableOnBackInvokedCallback(appInfo: ApplicationInfo, enabled: Boolean) {
             runCatching {
                 val method = ApplicationInfo::class.java.getDeclaredMethod(
@@ -104,10 +107,18 @@ class MarketApplication : Application(), KoinComponent {
                 val text = buildString {
                     append("时间：")
                     append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date()))
+                    append("\n版本：")
+                    append(appVersionName())
+                    append(" (")
+                    append(Build.VERSION.SDK_INT)
+                    append(")")
+                    append("\n机型：")
+                    append("${Build.MANUFACTURER} ${Build.MODEL}")
                     append("\n线程：")
                     append(thread.name)
                     append("\n")
-                    append(throwable.stackTraceToString().take(3500))
+                    // 以前只留 3500 字，栈一长后面的帧就被切掉，反解到一半没法看；放到 12000
+                    append(throwable.stackTraceToString().take(CRASH_TEXT_LIMIT))
                 }
                 java.io.File(filesDir, "crash-last.txt").writeText(text)
             }
@@ -124,12 +135,25 @@ class MarketApplication : Application(), KoinComponent {
 
     /** 当前是不是主进程；`:crash` 之类的辅助进程不需要完整初始化。 */
     private fun isMainProcess(): Boolean = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            Application.getProcessName() == packageName
+        val current = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Application.getProcessName()
         } else {
-            true
+            // API 26/27 没有 Application.getProcessName()，以前这里直接 return true，
+            // 结果 `:crash` 进程也会跑 Koin、图片加载、通知协调器，报告页经常二次崩掉看不见
+            slashProcProcessName()
         }
+        current == null || current == packageName
     }.getOrDefault(true)
+
+    /** 读 /proc/self/cmdline 拿当前进程名，API 26/27 上替代 Application.getProcessName()。 */
+    private fun slashProcProcessName(): String? = runCatching {
+        java.io.File("/proc/self/cmdline").readText().trim('\u0000', '\n', ' ')
+            .takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
+    private fun appVersionName(): String = runCatching {
+        packageManager.getPackageInfo(packageName, 0).versionName
+    }.getOrNull() ?: "?"
 
     private fun registerPackageChangedReceiver() {
         val filter = IntentFilter().apply {

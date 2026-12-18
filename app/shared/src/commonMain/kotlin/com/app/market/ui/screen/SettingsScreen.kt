@@ -625,7 +625,7 @@ private fun CrashLogPreference() {
     ) {
         Text(text = stringResource(Res.string.last_crash), style = MiuixTheme.textStyles.body1)
         Text(
-            text = text.lineSequence().take(if (expanded) 40 else 3).joinToString("\n"),
+            text = text.lineSequence().take(if (expanded) Int.MAX_VALUE else 3).joinToString("\n"),
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
@@ -633,6 +633,10 @@ private fun CrashLogPreference() {
             AppCompactButton(
                 text = if (expanded) stringResource(Res.string.collapse) else stringResource(Res.string.expand),
                 onClick = { expanded = !expanded },
+            )
+            AppQuietButton(
+                text = stringResource(Res.string.copy),
+                onClick = { uiPlatform.copyToClipboard(text) },
             )
             AppQuietButton(
                 text = stringResource(Res.string.clear_record),

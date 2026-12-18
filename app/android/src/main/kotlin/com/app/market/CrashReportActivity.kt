@@ -29,6 +29,8 @@ class CrashReportActivity : Activity() {
         val body = TextView(this).apply {
             this.text = text
             textSize = 11f
+            // 等宽字体：帧号对齐，截图或复制出来更好读
+            typeface = android.graphics.Typeface.MONOSPACE
             setTextIsSelectable(true)
             setPadding(40, 40, 40, 40)
         }
@@ -36,10 +38,16 @@ class CrashReportActivity : Activity() {
         val copy = Button(this).apply {
             this.text = "复制"
             setOnClickListener {
-                runCatching {
+                val ok = runCatching {
                     val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     cm.setPrimaryClip(ClipData.newPlainText("crash", text))
-                }
+                }.isSuccess
+                // 复制完给个反馈，不然点下去没有任何反应，看着像没生效
+                android.widget.Toast.makeText(
+                    this@CrashReportActivity,
+                    if (ok) "已复制到剪贴板" else "复制失败，可长按文本手动选择",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
             }
         }
         val close = Button(this).apply {

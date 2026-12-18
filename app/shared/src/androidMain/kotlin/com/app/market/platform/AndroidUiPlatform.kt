@@ -124,7 +124,8 @@ class AndroidUiPlatform(
     override suspend fun readLastCrash(): String? = withContext(Dispatchers.IO) {
         runCatching {
             val file = java.io.File(context.filesDir, "crash-last.txt")
-            if (!file.exists()) null else file.readText().take(4000)
+            // 文件本身在写入时就限了 12k，这里不再二次截断，否则设置页看到的栈比实际短一截
+            if (!file.exists()) null else file.readText()
         }.getOrNull()
     }
 
