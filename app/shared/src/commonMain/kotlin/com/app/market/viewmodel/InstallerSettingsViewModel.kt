@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.app.market.domain.model.installer.DownloadMirror
 import com.app.market.domain.model.installer.DownloadTarget
 import com.app.market.domain.model.installer.MirrorProbe
+import com.app.market.domain.model.installer.MirrorProbeState
 import com.app.market.domain.model.installer.InstallerCandidate
 import com.app.market.domain.model.installer.InstallerMode
 import com.app.market.domain.repository.DownloadMirrorRepository
@@ -130,7 +131,12 @@ class InstallerSettingsViewModel(
             val ids = _uiState.value.mirrors.map { it.mirror.id }
             val probes = runCatchingCancellable { mirrors.probe(ids, null) }.getOrDefault(emptyMap())
             reloadMirrors(probes)
-            val ok = probes.values.count { it.state != com.app.market.domain.model.installer.MirrorProbeState.DEAD }
+            // 只有真拿到首包字节（FAST / SLOW）才算可用。以前写成「state != DEAD」，
+            // 而 UNKNOWN 也是非 DEAD：一次请求都没发出去（或整体探测失败、map 为空）时会
+            // 报「N 条中 N 条可用」，把「没测」说成「可用」。
+            val ok = probes.values.count {
+                it.state == MirrorProbeState.FAST || it.state == MirrorProbeState.SLOW
+            }
             val message = getString(Res.string.mirror_probe_done, ok.toString(), ids.size.toString())
             _uiState.update { it.copy(mirrorBusy = false, mirrorMessage = message) }
         }

@@ -116,8 +116,18 @@ internal class DownloadMirrorRepositoryImpl(
     }
 
     private suspend fun probeOne(mirror: DownloadMirror, targetUrl: String?): MirrorProbe {
-        // 没有真实文件可测时，退化为「线路首页可达」——结论只标「仅连通」
-        val url = if (targetUrl.isNullOrBlank() || mirror.direct) targetUrl else mirror.prefix + targetUrl
+        // 没有真实文件可测时，退化为「线路首页可达」——结论只标「仅连通」。
+        // 以前这里写的是 `if (targetUrl.isNullOrBlank() || mirror.direct) targetUrl`：
+        // 设置页「检测全部」传的就是 null，于是 url 直接取到 null、下面只要 isNullOrBlank 就
+        // 返回默认的 UNKNOWN，一个请求都不发，界面上每条线路永远停在「未检测」，
+        // 而汇总又按「state != DEAD」算可用，于是一次都没测也能报「N 条中 N 条可用」。
+        val connectivityOnly = targetUrl.isNullOrBlank()
+        val url = when {
+            !connectivityOnly && mirror.direct -> targetUrl
+            !connectivityOnly -> mirror.prefix + targetUrl
+            mirror.direct -> DIRECT_PROBE_URL
+            else -> mirror.prefix
+        }
         if (url.isNullOrBlank()) return MirrorProbe()
         val started = System.currentTimeMillis()
         return try {
@@ -148,8 +158,9 @@ internal class DownloadMirrorRepositoryImpl(
                         }
                         when {
                             read <= 0 -> MirrorProbe(MirrorProbeState.DEAD, elapsed, "没有返回数据")
-                            // 镜像挂掉时最典型的回答：200 + 自家首页 HTML
-                            head[0] == '<'.code.toByte() ->
+                            // 镜像挂掉时最典型的回答：200 + 自家首页 HTML。
+                            // 但只测连通性时请求的就是首页，返回 HTML 才是正常结果，不能当死线路。
+                            !connectivityOnly && head[0] == '<'.code.toByte() ->
                                 MirrorProbe(MirrorProbeState.DEAD, elapsed, "返回的是网页")
 
                             else -> MirrorProbe(
@@ -159,7 +170,11 @@ internal class DownloadMirrorRepositoryImpl(
                                     else -> MirrorProbeState.DEAD
                                 },
                                 latencyMs = elapsed,
-                                detail = "$read B / ${elapsed}ms",
+                                detail = if (connectivityOnly) {
+                                    "homepage $read B / ${elapsed}ms"
+                                } else {
+                                    "$read B / ${elapsed}ms"
+                                },
                             )
                         }
                     }
@@ -206,6 +221,9 @@ internal class DownloadMirrorRepositoryImpl(
         const val SLOW_MS = 6_000L
         const val HEAD_PROBE_BYTES = 1_024
         const val USER_AGENT = "AppMarket/1.0 (+https://github.com/shinnaluo/AppMarket)"
+
+        /** 只测连通性时直连打哪儿：镜像首页各自不同，直连统一打 GitHub 首页。 */
+        const val DIRECT_PROBE_URL = "https://github.com/"
 
         /**
          * 内置线路，按 2026-12 实测首包耗时排序；前 4 条默认启用。
