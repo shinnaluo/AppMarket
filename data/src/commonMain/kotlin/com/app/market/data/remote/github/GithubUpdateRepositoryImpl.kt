@@ -169,7 +169,7 @@ internal class GithubUpdateRepositoryImpl(
         if (all.isEmpty()) return
         val kept = all.filterNot { it.app.key == key }
         if (kept.size == all.size) return
-        cache.remove(key)
+        dropCachedEntry(key)
         saveCachedUpdates(kept)
     }
 
@@ -208,8 +208,14 @@ internal class GithubUpdateRepositoryImpl(
             ?.takeIf { it.isNotBlank() }
             ?: app.ignoredTag
 
-    /** ETag 缓存：仓库没发新版时 GitHub 回 304，省流量也省额度。 */
-    private val cache = mutableMapOf<String, Pair<String, GithubUpdate>>()
+    /**
+     * ETag 缓存：仓库没发新版时 GitHub 回 304，省流量也省额度。
+     *
+     * 这张表会被 [CHECK_CONCURRENCY] 路并发协程同时读写（每个仓库回来就写一条），
+     * 裸的 `mutableMapOf` 在并发写下会丢条目甚至写坏桶链，所以访问全部收进
+     * [GithubEtagStore]（内部一把 Mutex）。
+     */
+    private val cache = GithubEtagStore()
 
     /** ETag 缓存是否已经从持久化里装回过；每轮检查只装一次。 */
     private var cacheLoaded = false
@@ -293,12 +299,22 @@ internal class GithubUpdateRepositoryImpl(
         runCatching {
             val etags = readEtags()
             if (etags.isEmpty()) return@runCatching
-            cachedUpdates().forEach { item ->
-                val tag = etags[item.app.key] ?: return@forEach
-                cache[item.app.key] = tag to item
+            val restored = cachedUpdates().mapNotNull { item ->
+                val tag = etags[item.app.key] ?: return@mapNotNull null
+                item.app.key to (tag to item)
             }
+            cache.putAll(restored.toMap())
         }
     }
+
+    /** 取一条 ETag 缓存；命中才带 If-None-Match。 */
+    private suspend fun cachedEntry(key: String): Pair<String, GithubUpdate>? = cache.get(key)
+
+    /** 记一条 ETag；并发协程各自写自己的 key，但表本身要串起来。 */
+    private suspend fun putCachedEntry(key: String, etag: String, item: GithubUpdate) =
+        cache.put(key, etag, item)
+
+    private suspend fun dropCachedEntry(key: String) = cache.remove(key)
 
     private suspend fun readEtags(): Map<String, String> = runCatching {
         val raw = preferences.read(GithubPreferenceKeys.EtagCache).orEmpty()
@@ -309,9 +325,10 @@ internal class GithubUpdateRepositoryImpl(
     }.getOrDefault(emptyMap())
 
     private suspend fun persistEtags() {
-        if (cache.isEmpty()) return
+        val snapshot = cache.etagSnapshot()
+        if (snapshot.isEmpty()) return
         runCatching {
-            val payload = buildJsonObject { cache.forEach { (key, entry) -> put(key, entry.first) } }
+            val payload = buildJsonObject { snapshot.forEach { (key, etag) -> put(key, etag) } }
             preferences.put(GithubPreferenceKeys.EtagCache, payload.toString())
         }
     }
@@ -864,7 +881,7 @@ internal class GithubUpdateRepositoryImpl(
     /** 单条最新稳定版；仓库没有任何正式发布时返回 null，由调用方回落到列表接口。 */
     private suspend fun fetchLatestStable(app: GithubTrackedApp): GithubUpdate? = coroutineScope {
         val url = "https://api.github.com/repos/${app.owner}/${app.repo}/releases/latest"
-        val cached = cache[app.key]
+        val cached = cachedEntry(app.key)
         val runDeferred = async { if (app.checkActions) fetchRun(app) else null }
         val response = client.get(url) {
             header(HttpHeaders.Accept, "application/vnd.github+json")
@@ -890,7 +907,7 @@ internal class GithubUpdateRepositoryImpl(
         val picked = json.parseToJsonElement(response.bodyAsText()).jsonObject
         if (picked.optBoolean("draft")) return@coroutineScope null
         val latest = decodeRelease(app, picked)
-        response.headers[HttpHeaders.ETag]?.let { cache[app.key] = it to latest }
+        response.headers[HttpHeaders.ETag]?.let { putCachedEntry(app.key, it, latest) }
         val resolved = if (app.checkActions) latest.withLatestRun(run) else latest
         resolved.copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
     }
@@ -898,7 +915,7 @@ internal class GithubUpdateRepositoryImpl(
     /** 列表接口：偏好预发布、或者仓库只有预发布时才走这条。 */
     private suspend fun fetchReleaseList(app: GithubTrackedApp): GithubUpdate = coroutineScope {
         val url = "https://api.github.com/repos/${app.owner}/${app.repo}/releases?per_page=10"
-        val cached = cache[app.key]
+        val cached = cachedEntry(app.key)
         // Actions 构建与 Release 互不依赖，一起发出去，别串着等
         val runDeferred = async { if (app.checkActions) fetchRun(app) else null }
         val response = client.get(url) {
@@ -934,7 +951,7 @@ internal class GithubUpdateRepositoryImpl(
         } ?: return@coroutineScope GithubUpdate(app)
 
         val latest = decodeRelease(app, picked)
-        response.headers[HttpHeaders.ETag]?.let { cache[app.key] = it to latest }
+        response.headers[HttpHeaders.ETag]?.let { putCachedEntry(app.key, it, latest) }
         val resolved = if (app.checkActions) latest.withLatestRun(run) else latest
         // 忽略记录可能来自别的入口（发现页 / 换过包名），以仓库维度记下的 tag 为准
         resolved.copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
