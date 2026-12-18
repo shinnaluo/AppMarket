@@ -155,24 +155,6 @@ internal class MediaStorePackageStore(
         if (request.artifacts.size == 1) "AppMarket"
         else "AppMarket/${sanitizeFileName("${request.packageName}-${request.versionCode}")}"
 
-    /**
-     * 同目录重名时加 `-1`/`-2` 后缀。按「最后一个点」拆主名与扩展名，
-     * 不能只认 `.apk`：发布时内容判定会把后缀改成 `.zip`，按 `.apk` 拆会得到 `foo.zip-1.apk`。
-     */
-    private fun uniqueFile(directory: File, requestedName: String): File {
-        var candidate = File(directory, requestedName)
-        if (!candidate.exists()) return candidate
-        val dot = requestedName.lastIndexOf('.')
-        val stem = if (dot > 0) requestedName.substring(0, dot) else requestedName
-        val extension = if (dot > 0) requestedName.substring(dot) else ""
-        var suffix = 1
-        while (candidate.exists()) {
-            candidate = File(directory, "$stem-$suffix$extension")
-            suffix += 1
-        }
-        return candidate
-    }
-
     private fun canRead(uri: Uri): Boolean = runCatching {
         when (uri.scheme) {
             "content" -> context.contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
@@ -309,6 +291,26 @@ internal class MediaStorePackageStore(
 }
 
 private val ARCHIVE_SUFFIXES = listOf(".apk", ".zip", ".apks", ".xapk")
+
+/**
+ * 同目录重名时加 `-1`/`-2` 后缀。按「最后一个点」拆主名与扩展名，
+ * 不能只认 `.apk`：发布时按内容判定会把后缀改成 `.zip`，按 `.apk` 拆会得到 `foo.zip-1.apk`。
+ *
+ * 放在文件级而不是类成员：`PendingSavedPackage` 是非 inner 嵌套类，用不了外层成员方法。
+ */
+private fun uniqueFile(directory: File, requestedName: String): File {
+    var candidate = File(directory, requestedName)
+    if (!candidate.exists()) return candidate
+    val dot = requestedName.lastIndexOf('.')
+    val stem = if (dot > 0) requestedName.substring(0, dot) else requestedName
+    val extension = if (dot > 0) requestedName.substring(dot) else ""
+    var suffix = 1
+    while (candidate.exists()) {
+        candidate = File(directory, "$stem-$suffix$extension")
+        suffix += 1
+    }
+    return candidate
+}
 
 private enum class SavedFileKind { APK, ARCHIVE, OTHER }
 
