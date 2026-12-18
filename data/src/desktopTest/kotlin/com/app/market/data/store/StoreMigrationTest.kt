@@ -258,6 +258,13 @@ private class ControlledPreferencesDataSource(
         emit(UpdatePreferenceKeys.ShowSameDeveloper, false)
         emit(UpdatePreferenceKeys.ShowPromotions, false)
         emit(UpdatePreferenceKeys.StripAppNameSubtitle, false)
+        // 仓库 init 里每个 observe 都要等到首值才算初始化完成；这几个 key 是后加的，以前漏发，
+        // 导致下面的 initialized 断言必然失败（测试写完之后没人跑过，直到 CI 真的执行 :data:desktopTest）。
+        emit(UpdatePreferenceKeys.GithubSearchMode, false)
+        emit(UpdatePreferenceKeys.NotifyCheckProgress, true)
+        emit(UpdatePreferenceKeys.NotifyCheckResult, true)
+        emit(UpdatePreferenceKeys.SearchSourceOrder, "")
+        emit(UpdatePreferenceKeys.AppLanguage, "")
         // 空串代表未配置过，回退默认源
         emit(UpdatePreferenceKeys.SearchSources, "")
         emit(UpdatePreferenceKeys.TodaySource, "")
