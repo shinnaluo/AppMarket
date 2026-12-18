@@ -74,7 +74,11 @@ internal class AndroidInstallRepositoryImpl(
             }
             send(InstallEvent.Preparing)
             // 第一阶段：远端 artifact 断点续传暂存；取消保留数据，恢复后继续传
-            val staged = stagingDownloader.stage(request) { completed, total ->
+            val staged = stagingDownloader.stage(
+                request = request,
+                // 与下面创建 pendingPackage 的条件一致：会多写一份到公共下载目录时，空间也要多算一份
+                extraCopies = if (request.saveToDownloads && request.sourceSavedPackageId == null) 1 else 0,
+            ) { completed, total ->
                 send(InstallEvent.Progress(completed, total))
             }
             // 第二阶段：本地数据写入安装会话；仅本地源（保存的安装包）在此阶段报进度

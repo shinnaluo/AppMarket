@@ -15,12 +15,17 @@ internal class PackageStagingDownloader(
 ) {
     private val preflight = ApkPreflightCheck(context)
 
+    /**
+     * [extraCopies] 是暂存之外、除安装会话那份以外还要同时占盘的完整副本数
+     * （标准安装开着「保存到下载目录」时为 1）。第三方安装器只有一份拷贝，传默认 0。
+     */
     suspend fun stage(
         request: InstallRequest,
+        extraCopies: Int = 0,
         onProgress: suspend (completed: Long, total: Long) -> Unit,
     ): List<File?> {
         val remoteBytes = request.artifacts.filter { it.source !is InstallSource.Local }.sumOf { it.size }
-        staging.ensureSpaceFor(request.id, remoteBytes)
+        staging.ensureSpaceFor(request.id, remoteBytes, copies = 2 + extraCopies)
         // 分母按 artifact 维护而非一次算死：增量降级为全量时对应项会从补丁大小切到整包大小
         val totals = LongArray(request.artifacts.size) { request.artifacts[it].transferSize }
         val transferred = LongArray(request.artifacts.size)

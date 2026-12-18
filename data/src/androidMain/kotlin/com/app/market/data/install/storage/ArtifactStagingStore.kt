@@ -9,11 +9,17 @@ import java.io.File
 internal class ArtifactStagingStore(private val context: Context) {
     private val root: File get() = File(context.filesDir, STAGING_DIRECTORY)
 
-    /** 空间不足要在下载前失败；峰值需暂存与安装会话各一份，故按两倍申请再留余量。 */
-    fun ensureSpaceFor(taskId: String, requiredBytes: Long) {
+    /**
+     * 空间不足要在下载前失败。
+     * [copies] 是峰值时同时存在的完整副本数：暂存一份，加上安装会话一份（[copies] = 2），
+     * 开着「保存到下载目录」时再算上公共下载目录里那份（[copies] = 3）。
+     * 已暂存的字节仍占着盘，所以它只抵扣「还要下载多少」，不能抵扣后面的副本。
+     */
+    fun ensureSpaceFor(taskId: String, requiredBytes: Long, copies: Int = 2) {
         if (requiredBytes <= 0L) return
         val alreadyStaged = File(root, sanitize(taskId)).walkTopDown().filter { it.isFile }.sumOf { it.length() }
-        val needed = (requiredBytes - alreadyStaged).coerceAtLeast(0L) * 2 + SPACE_HEADROOM_BYTES
+        val remaining = (requiredBytes - alreadyStaged).coerceAtLeast(0L)
+        val needed = remaining + requiredBytes * (copies - 1).coerceAtLeast(1) + SPACE_HEADROOM_BYTES
         val usable = runCatching { context.filesDir.usableSpace }.getOrDefault(Long.MAX_VALUE)
         if (usable < needed) {
             throw InstallPipelineException(
