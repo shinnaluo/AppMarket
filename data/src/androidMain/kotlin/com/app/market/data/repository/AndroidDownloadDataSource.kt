@@ -253,10 +253,13 @@ internal class AndroidDownloadDataSource(
                 tasks.remove(record.id)
                 staging.clear(record.id)
             }
+            // 从「已保存」发起的任务，其 savedPackageId 指向用户自己的已保存包（sourceSavedPackageId），
+            // 删下载记录不该顺手把用户的包从下载目录和「已保存」列表里抹掉。
+            val userOwned = records.mapNotNullTo(mutableSetOf()) { it.request.sourceSavedPackageId }
             val savedIds = buildSet {
                 mutableStates.value[packageName]?.savedPackageId?.let(::add)
                 records.mapNotNullTo(this) { it.savedPackageId }
-            }
+            } - userOwned
             savedIds.forEach { packageStore.delete(it) }
             mutableStates.update { it - packageName }
             mutableTaskStates.update { states -> states.filterKeys { it.packageName != packageName } }
@@ -425,7 +428,10 @@ internal class AndroidDownloadDataSource(
                     record.phase in setOf(DownloadPhase.INSTALLING, DownloadPhase.AWAITING_USER_ACTION)
         }
         completed.forEach { record ->
-            if (!record.request.saveToDownloads) {
+            // 只清理「本次下载顺手存下来的副本」。从「已保存」列表装的包（sourceSavedPackageId
+            // 非空）是用户自己的资产，装完必须留着 —— 标准/root/shizuku 模式下那条路径的
+            // saveToDownloads 恒为 false，只看它会把用户的包连同下载目录里的文件一起删掉。
+            if (record.request.sourceSavedPackageId == null && !record.request.saveToDownloads) {
                 record.savedPackageId?.let { savedId -> runCatching { packageStore.delete(savedId) } }
             }
             tasks.remove(record.id)
@@ -715,7 +721,10 @@ internal class AndroidDownloadDataSource(
                 original.request.versionCode > 0L &&
                 installedVersion != null && installedVersion >= original.request.versionCode
             ) {
-                if (original.externalInstallerPackage != null && !original.request.saveToDownloads) {
+                if (original.externalInstallerPackage != null &&
+                    original.request.sourceSavedPackageId == null &&
+                    !original.request.saveToDownloads
+                ) {
                     original.savedPackageId?.let { savedId -> runCatching { packageStore.delete(savedId) } }
                 }
                 tasks.remove(original.id)
