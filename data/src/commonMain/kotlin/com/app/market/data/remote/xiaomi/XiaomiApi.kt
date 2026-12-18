@@ -304,12 +304,10 @@ internal class XiaomiApi(
         }
         val hosts = json.arr("hosts")
         val apks = json.arr("apks") ?: JsonArray(emptyList())
+        val noBodyReason = noApkBodyReason(json)
         if (apks.len == 0) {
-            val reason = json.str("unfitnessDesc")
-                .ifBlank { json.str("errorDesc") }
-                .ifBlank { json.str("message") }
             throw MarketException(
-                if (reason.isBlank()) "下载失败: 无 APK 包体" else "下载失败: $reason"
+                if (noBodyReason.isBlank()) "下载失败: 无 APK 包体" else "下载失败: $noBodyReason"
             )
         }
         val host = hosts.strAt(0).ifBlank { json.str("host", "https://fgb0.market.xiaomi.com/download/") }
@@ -319,6 +317,10 @@ internal class XiaomiApi(
         val parts = canonicalizeXiaomiParts(
             downloadParts(apks, host, patchVersion, app.installedOldApkHash)
         )
+        // apks 非空不等于有包体：一条条 `url` 都空（脏记录 / 只有元信息）时 downloadParts 会把
+        // 它们全过滤掉，以前这里会拿一个空 url 的占位 part 继续走，下载器那边报的是
+        // 「URL 为空」这种没法理解的错。按三星那条路的写法，直接给业务错误。
+        requireUsableDownloadPart(parts, noBodyReason)
         val primary = primaryDownloadPart(parts)
         val fullDownloadSize = parts.sumOf { it.size }.takeIf { it > 0L }
             ?: json.long("apkSizeV2", json.long("apkSize", primary.size))
@@ -1261,6 +1263,23 @@ internal class XiaomiApi(
             "2023001,2311551,2398789,2398846,2346056,2075312,2362289,2378691,2403435,2263575,2404589,2333160,2286434,1411227,1978999,2368587,2362073,2059056"
 
     }
+}
+
+/** 服务端给的「没法下载」原因，几个字段按优先级取第一个非空的。 */
+internal fun noApkBodyReason(json: JsonObject): String =
+    json.str("unfitnessDesc")
+        .ifBlank { json.str("errorDesc") }
+        .ifBlank { json.str("message") }
+
+/**
+ * apks 非空、但没有一条带可用地址时，直接给业务错误。
+ *
+ * 不拦的话这里会产出一个 `url` 为空的占位 part，一路传到下载器才炸，
+ * 用户看到的是「URL 为空」之类的技术错误，而不是「无 APK 包体 / 服务端给的原因」。
+ */
+internal fun requireUsableDownloadPart(parts: List<DownloadPart>, reason: String) {
+    if (parts.any { it.url.isNotBlank() }) return
+    throw MarketException(if (reason.isBlank()) "下载失败: 无 APK 包体" else "下载失败: $reason")
 }
 
 internal fun canonicalizeXiaomiParts(parts: List<DownloadPart>): List<DownloadPart> {
