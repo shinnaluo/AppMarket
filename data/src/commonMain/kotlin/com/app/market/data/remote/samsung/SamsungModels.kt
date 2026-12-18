@@ -63,6 +63,15 @@ internal data class SamsungProduct(
     val ref: SamsungProductRef,
 )
 
+/**
+ * 搜索结果要连「这页是否还有下一页」一起给出：分页判断必须看服务端返回的原始条数，
+ * 不能用过滤（去广告/不可安装项、去重）之后的条数，否则一页被筛掉几条就会被误判成末页。
+ */
+internal data class SamsungSearchResult(
+    val products: List<SamsungProduct>,
+    val hasMore: Boolean,
+)
+
 internal data class SamsungProductDetail(
     val main: Map<String, String>,
     val overview: Map<String, String>,

@@ -30,7 +30,7 @@ internal class SamsungApi(
     private val regionMutex = Mutex()
     private val memoryRegions = mutableMapOf<SamsungStoreRegion, SamsungRegionContext>()
 
-    suspend fun search(keyword: String, page: Int, pageSize: Int = PAGE_SIZE): List<SamsungProduct> {
+    suspend fun search(keyword: String, page: Int, pageSize: Int = PAGE_SIZE): SamsungSearchResult {
         val (profile, region) = requestContext()
         return search(profile, region, keyword, page, pageSize)
     }
@@ -41,7 +41,7 @@ internal class SamsungApi(
         keyword: String,
         page: Int,
         pageSize: Int,
-    ): List<SamsungProduct> {
+    ): SamsungSearchResult {
         val start = page.coerceAtLeast(0) * pageSize + 1
         val params = linkedMapOf(
             "keyword" to keyword.trim(),
@@ -58,7 +58,9 @@ internal class SamsungApi(
             "qlInputMethod" to "",
         ).withIdentity(profile).apply { put("runestoneYn", "N") }
         val response = call(profile, region, "2040", "searchProductListEx2Notc", params)
-        return response.lists.mapNotNull { values ->
+        // 这页还有没有下一页，看服务端返回的原始条数；过滤和去重都在后面做，不能拿它们的结果判分页。
+        val hasMore = !response.endOfList && response.lists.size >= pageSize
+        val products = response.lists.mapNotNull { values ->
             if (values.value("playStoreProductYN").equals("Y", true)) return@mapNotNull null
             if (values.value("installable").equals("N", true) ||
                 values.value("installableYN").equals("N", true)
@@ -80,6 +82,7 @@ internal class SamsungApi(
                 ),
             )
         }.distinctBy { it.ref.guid.ifBlank { it.ref.productId }.lowercase() }
+        return SamsungSearchResult(products, hasMore)
     }
 
     suspend fun detail(ref: SamsungProductRef): SamsungProductDetail = detail(ref, allowOtherRegion = false)

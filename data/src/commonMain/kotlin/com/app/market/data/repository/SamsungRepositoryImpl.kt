@@ -31,11 +31,11 @@ internal class SamsungRepositoryImpl(
 
     override suspend fun search(keyword: String, page: Int): SearchPage {
         if (keyword.isBlank()) return SearchPage(emptyList(), false)
-        val products = api.search(keyword, page)
-        val apps = products.map { product ->
+        val result = api.search(keyword, page)
+        val apps = result.products.map { product ->
             toApp(product).also { remember(it, product.ref) }
         }
-        return SearchPage(apps, products.size >= PAGE_SIZE)
+        return SearchPage(apps, result.hasMore)
     }
 
     override suspend fun appDetail(
@@ -45,7 +45,7 @@ internal class SamsungRepositoryImpl(
     ): AppDetail {
         val parsed = externalQuery?.let(SamsungProductRef::parse)
         val ref = parsed ?: refsById[appId] ?: refsByPackage[packageName.lowercase()]
-        ?: api.search(packageName, 0).firstOrNull { product ->
+        ?: api.search(packageName, 0).products.firstOrNull { product ->
             product.ref.guid.equals(packageName, true) ||
                     product.ref.productId.toLongOrNull() == appId
         }?.ref
@@ -129,7 +129,7 @@ internal class SamsungRepositoryImpl(
         SamsungProductRef.parse(app.openLink)
             ?: refsById[app.appId]
             ?: refsByPackage[app.packageName.lowercase()]
-            ?: api.search(app.packageName, 0).firstOrNull { it.ref.guid.equals(app.packageName, true) }?.ref
+            ?: api.search(app.packageName, 0).products.firstOrNull { it.ref.guid.equals(app.packageName, true) }?.ref
             ?: throw MarketException("Samsung 商品引用已失效，请重新搜索")
 
     private fun toApp(product: SamsungProduct): MarketAppInfo = product.values.toApp(product.ref)
@@ -243,7 +243,6 @@ internal class SamsungRepositoryImpl(
     }
 
     private companion object {
-        const val PAGE_SIZE = 20
         const val UPDATE_BATCH_SIZE = 120
     }
 }
