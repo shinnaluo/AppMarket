@@ -251,7 +251,8 @@ internal fun parseOppoResources(bytes: ByteArray): List<OppoResource> {
 internal fun parseOppoBeautyFeed(bytes: ByteArray, pageSize: Int): TodayFeedPage {
     val response = parseOppoProto(bytes)
     val feedTitle = response.string(2)
-    val items = response.all(3).mapNotNull { cardField ->
+    val cards = response.all(3)
+    val items = cards.mapNotNull { cardField ->
         val card = response.child(cardField) ?: return@mapNotNull null
         val detailField = card.all(103).firstOrNull { field ->
             card.child(field)?.hasClass(BEAUTY_DETAIL_CLASS) == true
@@ -277,9 +278,11 @@ internal fun parseOppoBeautyFeed(bytes: ByteArray, pageSize: Int): TodayFeedPage
             awardName = ext["columnType"].orEmpty().ifBlank { feedTitle },
         )
     }.distinctBy(TodayFeaturedItem::rId)
+    // 分页偏移按「卡片」计（start = page * pageSize），所以末页判断也只能看服务端返回的原始卡片数；
+    // 拿解析成功后的条目数判断，会把「这页有几张非美图卡片被跳过」当成到底，后面整页都加载不出来。
     return TodayFeedPage(
         items = items,
-        hasMore = items.size >= pageSize,
+        hasMore = cards.size >= pageSize,
     )
 }
 
