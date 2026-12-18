@@ -91,3 +91,11 @@ val generateVersionInfo = tasks.register<GenerateVersionInfoTask>("generateVersi
 tasks.named("generateComposeResClass").configure {
     dependsOn(generateVersionInfo)
 }
+
+// CI 只跑 `:app:shared:desktopTest`，而 data 模块自己有一整套桌面单元测试（各商店解析器、签名、
+// 补丁引擎、存储迁移，40+ 文件），因为没人挂依赖，历史上一次都没在 CI 里被执行过——解析器改坏了
+// 也不会有人发现。这里把 data 的桌面测试挂进 shared 的 desktopTest，跑 shared 测试时一起跑。
+// 需要真网络的用例都在开头用环境变量开关提前 return，CI 环境下不会真发请求。
+tasks.named("desktopTest") {
+    dependsOn(":data:desktopTest")
+}
