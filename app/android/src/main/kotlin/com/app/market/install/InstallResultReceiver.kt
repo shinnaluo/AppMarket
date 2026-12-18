@@ -24,6 +24,8 @@ class InstallResultReceiver : BroadcastReceiver(), KoinComponent {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_INSTALL_STATUS) return
         val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
+        // 任务重试会复用 taskId，回执必须带上会话号，否则旧会话的迟到回执会打到新任务上
+        val sessionId = intent.getIntExtra(EXTRA_SESSION_ID, -1).takeIf { it >= 0 }
         val packageName = intent.getStringExtra(EXTRA_PACKAGE_NAME).orEmpty()
         val displayName = intent.getStringExtra(EXTRA_DISPLAY_NAME).orEmpty().ifBlank { packageName }
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
@@ -45,7 +47,7 @@ class InstallResultReceiver : BroadcastReceiver(), KoinComponent {
                         if (!launched && confirmIntent == null) {
                             val message = "System installer did not provide a confirmation intent"
                             runCatching {
-                                handler.onResult(taskId, PackageInstaller.STATUS_FAILURE_BLOCKED, message)
+                                handler.onResult(taskId, sessionId, PackageInstaller.STATUS_FAILURE_BLOCKED, message)
                             }
                         }
                     } else {
@@ -54,7 +56,7 @@ class InstallResultReceiver : BroadcastReceiver(), KoinComponent {
                             notifications.onUserAborted(packageName)
                         }
                         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-                        runCatching { handler.onResult(taskId, status, message) }
+                        runCatching { handler.onResult(taskId, sessionId, status, message) }
                     }
                 }
             } finally {

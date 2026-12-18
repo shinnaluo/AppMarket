@@ -26,6 +26,14 @@ interface InstallTaskProcessor {
 
 interface InstallResultHandler {
     suspend fun onPendingUserAction(taskId: String)
-    suspend fun onResult(taskId: String, status: Int, message: String?)
+
+    /**
+     * 安装会话的回执。
+     *
+     * [sessionId] 必须带上：任务重试会复用同一个 taskId，旧会话的迟到回执与新会话的回执
+     * 只能靠它区分，否则一次延迟送达就能把正在装的新任务判成失败。
+     * 意图里没有该字段（兼容路径）时传 null，按老行为处理。
+     */
+    suspend fun onResult(taskId: String, sessionId: Int?, status: Int, message: String?)
     suspend fun onPackageChanged(packageName: String)
 }

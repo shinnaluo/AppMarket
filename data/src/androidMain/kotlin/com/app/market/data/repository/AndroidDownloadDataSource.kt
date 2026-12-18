@@ -381,9 +381,19 @@ internal class AndroidDownloadDataSource(
         }
     }
 
-    override suspend fun onResult(taskId: String, status: Int, message: String?) {
+    override suspend fun onResult(taskId: String, sessionId: Int?, status: Int, message: String?) {
         restored.await()
         val record = tasks.get(taskId) ?: return
+        // 重试会复用同一个 taskId，旧会话的迟到回执只能靠 sessionId 认出来：
+        // 套用上去会把正在装的新任务判失败，而新任务真装成功时 onPackageChanged 又因
+        // 记录已不在等待态而收不了尾，卡片就永久停在「安装失败」。
+        if (sessionId != null && record.sessionId != null && record.sessionId != sessionId) {
+            debugLog("InstallTask") {
+                "Ignore result of ${record.request.packageName} from stale session $sessionId " +
+                        "(current ${record.sessionId})"
+            }
+            return
+        }
         if (status == PackageInstaller.STATUS_SUCCESS) {
             // Normally PACKAGE_ADDED/REPLACED wins. This is a safety net for ROMs that suppress
             // package broadcasts: preserve the same cache-first ordering before completing.
