@@ -274,6 +274,11 @@ internal class ArtifactSourceReader(
             }
             // 服务器忽略 Range 返回全量：丢弃暂存重下
             if (offset > 0L && response.status != HttpStatusCode.PartialContent) throw StaleStagingException()
+            // 回了 206 但起点不是我们要的位置（镜像把区间当摆设）：接着写就是错位数据
+            if (offset > 0L) {
+                val serverStart = contentRangeStart(response.headers[HttpHeaders.ContentRange])
+                if (serverStart != null && serverStart != offset) throw StaleStagingException()
+            }
             target.parentFile?.mkdirs()
             var transferred = offset
             FileOutputStream(target, offset > 0L).buffered(IO_BUFFER_SIZE).use { output ->
@@ -392,6 +397,11 @@ internal class ArtifactSourceReader(
                     header(HttpHeaders.Range, "bytes=$start-${range.last}")
                 }.execute { response ->
                     if (response.status != HttpStatusCode.PartialContent) throw SegmentUnsupportedException()
+                    // 分片路径没有摘要可校验（GitHub 附件本来就不给 checksum），整包写坏也发现不了：
+                    // 镜像要是不认起点、每段都从 0 开始回，文件长度照样等于整包、内容却是错位的。
+                    // 起点对不上就当这条线路不支持 Range，退回单连接（单连接按总长度兜得住）。
+                    val serverStart = contentRangeStart(response.headers[HttpHeaders.ContentRange])
+                    if (serverStart != null && serverStart != start) throw SegmentUnsupportedException()
                     if (response.request.url.protocol != URLProtocol.HTTPS) {
                         throw InstallPipelineException(
                             InstallFailureCode.NETWORK,
@@ -596,6 +606,17 @@ internal class ArtifactSourceReader(
 
     private fun digestMatches(digest: MessageDigest, checksum: String): Boolean =
         digest.digest().joinToString("") { byte -> "%02x".format(byte) } == checksum.trim().lowercase()
+
+    /**
+     * `Content-Range: bytes 1024-2047/8192` → `1024`。
+     * 缺失或格式不认识时返回 `null`：当作「服务端没说是哪一段」，不去误判成不匹配。
+     */
+    private fun contentRangeStart(header: String?): Long? {
+        val value = header?.trim().orEmpty()
+        if (!value.startsWith("bytes", ignoreCase = true)) return null
+        val spec = value.substringAfter(' ', "").substringBefore('/')
+        return spec.substringBefore('-').trim().toLongOrNull()
+    }
 
     private fun messageDigest(checksum: String): MessageDigest = MessageDigest.getInstance(
         when (checksum.trim().length) {

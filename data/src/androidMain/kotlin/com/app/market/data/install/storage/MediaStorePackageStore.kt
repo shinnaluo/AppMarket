@@ -155,12 +155,19 @@ internal class MediaStorePackageStore(
         if (request.artifacts.size == 1) "AppMarket"
         else "AppMarket/${sanitizeFileName("${request.packageName}-${request.versionCode}")}"
 
+    /**
+     * 同目录重名时加 `-1`/`-2` 后缀。按「最后一个点」拆主名与扩展名，
+     * 不能只认 `.apk`：发布时内容判定会把后缀改成 `.zip`，按 `.apk` 拆会得到 `foo.zip-1.apk`。
+     */
     private fun uniqueFile(directory: File, requestedName: String): File {
-        val base = requestedName.removeSuffix(".apk")
         var candidate = File(directory, requestedName)
+        if (!candidate.exists()) return candidate
+        val dot = requestedName.lastIndexOf('.')
+        val stem = if (dot > 0) requestedName.substring(0, dot) else requestedName
+        val extension = if (dot > 0) requestedName.substring(dot) else ""
         var suffix = 1
         while (candidate.exists()) {
-            candidate = File(directory, "$base-$suffix.apk")
+            candidate = File(directory, "$stem-$suffix$extension")
             suffix += 1
         }
         return candidate
@@ -217,7 +224,9 @@ internal class MediaStorePackageStore(
 
                     else -> {
                         val file = File(requireNotNull(target.uri.path))
-                        val renamed = File(file.parentFile, desired)
+                        // `renameTo` 在 Linux 上是静默覆盖：目标同名文件已存在时，旧包内容会被直接换掉，
+                        // 索引里那条 SavedPackage 还指着同一个 URI，用户点旧包装出来的却是新版本。
+                        val renamed = uniqueFile(requireNotNull(file.parentFile), desired)
                         if (runCatching { file.renameTo(renamed) }.getOrDefault(false)) {
                             PendingArtifactTarget(Uri.fromFile(renamed), desired)
                         } else {
