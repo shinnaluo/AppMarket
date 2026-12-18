@@ -123,6 +123,14 @@ class GithubUpdatesViewModel(
 
     private var checkJob: kotlinx.coroutines.Job? = null
 
+    /**
+     * 检测轮次。取消是异步的：`cancel()` 立刻返回，旧协程要等下一个挂起点才真正退出，
+     * 它的 `finally` 会去清 `loading` 和进度通知——取消后马上重开一轮时，这两件事会把
+     * 新一轮的状态覆盖掉（按钮又变回可点、通知栏进度被清成空白）。
+     * 每次开新一轮/取消都 +1，`finally` 里只有序数还是自己时才动状态。
+     */
+    private val checkGeneration = MutableStateFlow(0L)
+
     /** 应用自更新：查本仓库（fork）的 Release，和自己已装版本比。 */
     val appVersionName: String = uiPlatform.appVersionName
 
@@ -154,31 +162,36 @@ class GithubUpdatesViewModel(
         if (_selfChecking.value) return
         val packageName = uiPlatform.appPackageName
         if (packageName.isBlank()) return
+        // 占位必须在 launch 之前：协程真正开跑之前连点第二下会再发一次请求，
+        // 两个请求前后脚写 _selfUpdate，后到的那个把结果覆盖掉
+        _selfChecking.value = true
         viewModelScope.launch {
-            _selfChecking.value = true
-            val app = GithubTrackedApp(
-                owner = SELF_OWNER,
-                repo = SELF_REPO,
-                packageName = packageName,
-                label = "AppMarket",
-            )
-            val installedVersion = runCatching {
-                installed.installed().firstOrNull { it.packageName == packageName }?.versionName
-            }.getOrNull().orEmpty()
-            _selfError.value = null
-            runCatching { repo.checkOne(app) }
-                .onSuccess { item ->
-                    _selfUpdate.value = item.copy(installedVersion = installedVersion)
-                }
-                .onFailure { error ->
-                    // 失败就如实说，别把上一次的结果留在界面上当成本次结论
-                    _selfUpdate.value = null
-                    _selfError.value = getString(
-                        Res.string.check_failed,
-                        error.friendlyErrorMessage(getString(Res.string.check_updates_failed)),
-                    )
-                }
-            _selfChecking.value = false
+            try {
+                val app = GithubTrackedApp(
+                    owner = SELF_OWNER,
+                    repo = SELF_REPO,
+                    packageName = packageName,
+                    label = "AppMarket",
+                )
+                val installedVersion = runCatching {
+                    installed.installed().firstOrNull { it.packageName == packageName }?.versionName
+                }.getOrNull().orEmpty()
+                _selfError.value = null
+                runCatching { repo.checkOne(app) }
+                    .onSuccess { item ->
+                        _selfUpdate.value = item.copy(installedVersion = installedVersion)
+                    }
+                    .onFailure { error ->
+                        // 失败就如实说，别把上一次的结果留在界面上当成本次结论
+                        _selfUpdate.value = null
+                        _selfError.value = getString(
+                            Res.string.check_failed,
+                            error.friendlyErrorMessage(getString(Res.string.check_updates_failed)),
+                        )
+                    }
+            } finally {
+                _selfChecking.value = false
+            }
         }
     }
 
@@ -304,6 +317,7 @@ class GithubUpdatesViewModel(
     fun check() {
         if (_uiState.value.loading) return
         checkJob?.cancel()
+        val generation = checkGeneration.updateAndGet { it + 1 }
         checkJob = viewModelScope.launch {
             val previous = _uiState.value.items
             _uiState.update { it.copy(loading = true, message = null) }
@@ -477,8 +491,11 @@ class GithubUpdatesViewModel(
                     it.copy(loading = false, message = getString(Res.string.github_check_failed, reason))
                 }
             } finally {
-                _uiState.update { it.copy(loading = false) }
-                if (!reported) uiPlatform.clearCheckProgress(SESSION)
+                // 已被新一轮接管时什么都别做：旧协程的 finally 会清掉新一轮的 loading 与进度通知
+                if (checkGeneration.value == generation) {
+                    _uiState.update { it.copy(loading = false) }
+                    if (!reported) uiPlatform.clearCheckProgress(SESSION)
+                }
             }
         }
     }
@@ -503,6 +520,8 @@ class GithubUpdatesViewModel(
 
     /** 取消这一轮检测：进度通知立刻收掉，列表保留上一次结果。 */
     fun cancelCheck() {
+        // 先让旧协程的 finally 失效，再取消：否则它会在取消后把状态又改一遍
+        checkGeneration.updateAndGet { it + 1 }
         checkJob?.cancel()
         checkJob = null
         _uiState.update { it.copy(loading = false) }
