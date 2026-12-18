@@ -38,6 +38,9 @@ internal class InstallTaskStore(
     private val scope: CoroutineScope,
 ) {
     private val mutex = Mutex()
+
+    /** 只串行化「取快照 + 落盘」，不参与内存读写，所以读路径完全不受影响。 */
+    private val writeMutex = Mutex()
     private var records: MutableList<InstallTaskRecord>? = null
     private var flushScheduled = false
 
@@ -81,19 +84,30 @@ internal class InstallTaskStore(
         }.getOrDefault(mutableListOf())
     }
 
-    /** 合并同一批状态流转的写入；调用方已持有 [mutex]。标志在取快照时清零，否则落盘期间的变更会被吞掉。 */
+    /**
+     * 合并同一批状态流转的写入；调用方已持有 [mutex]。标志在取快照时清零，否则落盘期间的变更会被吞掉。
+     *
+     * 快照必须和写入一起放到 [writeMutex] 里：底层的 DataStore `edit` 是挂起调用，
+     * 两次落盘的完成顺序可以与发起顺序相反，一旦更旧的快照后落地就会覆盖新快照，
+     * 进程被杀后表现为「刚点的下载记录消失」「已删除的记录复活」。
+     * 代价是偶发少落一次中间状态，但最后落盘的必然是最新快照。
+     */
     private fun scheduleFlush() {
         if (flushScheduled) return
         flushScheduled = true
         scope.launch {
             delay(FLUSH_DELAY_MS)
-            val snapshot = mutex.withLock {
-                flushScheduled = false
-                records?.toList()
-            } ?: return@launch
-            val array = JSONArray()
-            snapshot.forEach { array.put(it.toJson()) }
-            runCatching { preferences.put(RecordsKey, array.toString()) }
+            writeMutex.withLock {
+                val snapshot = mutex.withLock {
+                    flushScheduled = false
+                    records?.toList()
+                }
+                if (snapshot != null) {
+                    val array = JSONArray()
+                    snapshot.forEach { array.put(it.toJson()) }
+                    runCatching { preferences.put(RecordsKey, array.toString()) }
+                }
+            }
         }
     }
 
