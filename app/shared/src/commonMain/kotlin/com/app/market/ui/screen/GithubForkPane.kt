@@ -174,8 +174,22 @@ internal fun GithubForkPane(
     // 「打包应用」实际把 APP 和 LSPosed 模块一起打（产物都是 apk），计数得跟着算，
     // 否则按钮上写 3、点下去打了 8 个
     val packableCount = active.count { it.kind == RepoKind.APP || it.kind == RepoKind.LSP }
-    // 批量动作的作用范围：当前页面这批（已去掉被忽略的），由 VM 再按各自条件收一遍
-    val scope = remember(active) { active.map { "${it.owner}/${it.repo}" }.toSet() }
+    // 批量动作的作用范围：当前页面这批（已去掉被忽略的），由 VM 再按各自条件收一遍。
+    // 依赖挂在原始数据上而不是 active 这个新列表上，否则每次重组（进度刷新、消息变化）
+    // 都要重扫一遍几百个仓库
+    val scope = remember(state.forks, ignored, groupKeys) {
+        state.forks.mapNotNull { fork ->
+            val id = "${fork.owner}/${fork.repo}"
+            if (id in ignored) return@mapNotNull null
+            if (groupKeys != null &&
+                "${fork.parentOwner}/${fork.parentRepo}".lowercase() !in groupKeys &&
+                id.lowercase() !in groupKeys
+            ) {
+                return@mapNotNull null
+            }
+            id
+        }.toSet()
+    }
     val kindFilters = listOf(
         stringResource(Res.string.filter_all) to active.size,
         stringResource(Res.string.repo_kind_app) to appCount,

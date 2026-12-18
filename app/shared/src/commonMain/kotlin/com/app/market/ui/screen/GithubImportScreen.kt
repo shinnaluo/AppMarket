@@ -175,6 +175,9 @@ fun GithubImportScreen(
         title = stringResource(Res.string.github_import),
         onBack = onBack,
         bottomContent = {
+            // 底部这条是「验证 / 导入当前勾选的候选」，只在按来源浏览时有意义：
+            // 分组视图里没有候选列表，留着会让人以为能直接往组里导
+            if (activeGroup == null) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -205,6 +208,7 @@ fun GithubImportScreen(
                     enabled = state.selectedCount > 0 && !state.loading && state.verifyTotal == 0,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
             }
         },
     ) { innerPadding, backdropModifier, _ ->
