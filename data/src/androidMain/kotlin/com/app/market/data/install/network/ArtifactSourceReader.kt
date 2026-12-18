@@ -213,9 +213,12 @@ internal class ArtifactSourceReader(
             transferred = fetchRemote(url, headers, target, transferred, expectedSize, rollingDigest, onBytes)
         }
         if (expectedSize > 0L && transferred != expectedSize) {
+            // 服务器「干净地」提前收尾（EOF 早于 Content-Length）属于链路截断，不是数据损坏。
+            // 判成 INTEGRITY 会让上一层把已下载的字节全删掉：带鉴权的地址只有直连一条线路，
+            // 一个几百 MB 的包在 90% 断流就等于白下，重试还得从 0 开始。
             throw InstallPipelineException(
-                InstallFailureCode.INTEGRITY,
-                "Incomplete artifact ${target.name}: $transferred/$expectedSize",
+                InstallFailureCode.NETWORK,
+                "Download interrupted ${target.name}: $transferred/$expectedSize",
             )
         }
         if (!verifiesChecksum) return
