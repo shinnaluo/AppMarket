@@ -36,12 +36,17 @@ internal class DownloadRoutePlanner(
         }
         val enabled = mirrors.enabledIds()
         if (enabled.isEmpty()) return listOf(DownloadRoute(DIRECT_ID, "直连", url, direct = true))
+        val auto = mirrors.autoSelectEnabled()
 
-        val cacheKey = url.substringAfter("github.com/", url)
+        // 缓存键必须带上「开关状态」：线路清单、启用集合、自动择优都是设置页随手能改的，
+        // 只按 URL 缓存的话，用户关掉一条坏线路后，接下来 10 分钟内的下载仍会拿着旧清单
+        // 先试那条线路（失败才换线），新加的自建线路也要等缓存过期才参与——看起来像设置没生效。
+        val cacheKey = url.substringAfter("github.com/", url) +
+            "|auto=" + auto +
+            "|on=" + enabled.sorted().joinToString(",")
         cached[cacheKey]?.takeIf { System.currentTimeMillis() - it.at < CACHE_TTL_MS }?.let { return it.routes }
 
         val byId = mirrors.mirrors().associateBy { it.id }
-        val auto = mirrors.autoSelectEnabled()
         val order = if (!auto) {
             listOf(DIRECT_ID) + enabled.toList()
         } else {
@@ -62,6 +67,8 @@ internal class DownloadRoutePlanner(
         }
         val safe = if (routes.any { it.direct }) routes else routes + DownloadRoute(DIRECT_ID, "直连", url, true)
         debugLog("Mirror") { "plan ${routes.size} routes for ${cacheKey.take(40)}: ${safe.joinToString { it.id }}" }
+        // 键里带了开关状态，用户来回改设置会留下多个键；超过上限整体清一次，别让它无线增长
+        if (cached.size > CACHE_MAX_ENTRIES) cached.clear()
         cached[cacheKey] = CachedPlan(System.currentTimeMillis(), safe)
         return safe
     }
@@ -91,5 +98,6 @@ internal class DownloadRoutePlanner(
     companion object {
         const val DIRECT_ID = "direct"
         private const val CACHE_TTL_MS = 10 * 60 * 1000L
+        private const val CACHE_MAX_ENTRIES = 32
     }
 }
