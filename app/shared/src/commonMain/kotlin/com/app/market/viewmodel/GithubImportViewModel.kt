@@ -19,6 +19,7 @@ import com.app.market.resources.import_done
 import com.app.market.resources.import_done_skipped
 import com.app.market.resources.import_empty
 import com.app.market.resources.import_group_duplicate
+import com.app.market.resources.import_group_prune
 import com.app.market.resources.import_probe_failed
 import com.app.market.resources.load_failed
 import com.app.market.resources.import_ignored_toast
@@ -445,6 +446,26 @@ class GithubImportViewModel(
             return
         }
         viewModelScope.launch { repo.renameGroup(id, clean) }
+    }
+
+    /**
+     * 一次性清掉组里已经不在跟踪列表的仓库。
+     *
+     * 备份还原或手动取消跟踪以后，组里会留下「有名字但没数据」的悬挂成员；逐条点移出太慢，
+     * 这里整组覆盖写一次。跟踪列表还没读到时（`trackedRepos` 为空）直接不动，避免把整组清空。
+     */
+    fun pruneUntrackedMembers(groupId: String) {
+        val state = _uiState.value
+        if (state.trackedRepos.isEmpty()) return
+        val group = state.groups.firstOrNull { it.id == groupId } ?: return
+        val tracked = state.trackedRepos.map { "${it.owner}/${it.repo}".lowercase() }.toSet()
+        val kept = group.keys.filter { it in tracked }
+        val removed = group.keys.size - kept.size
+        if (removed <= 0) return
+        viewModelScope.launch {
+            repo.replaceGroups(state.groups.map { if (it.id == groupId) it.copy(keys = kept) else it })
+            _uiState.update { it.copy(message = getString(Res.string.import_group_prune, removed)) }
+        }
     }
 
     fun deleteGroup(id: String) {

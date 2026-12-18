@@ -45,6 +45,9 @@ class MarketApplication : Application(), KoinComponent {
 
     override fun onCreate() {
         super.onCreate()
+        // `:crash` 进程只负责显示崩溃堆栈，把 Koin、下载图、通知这些全跳过去：
+        // 主进程已经崩了，这里再跑一遍初始化只会二次崩，报告页都来不及画
+        if (!isMainProcess()) return
         com.app.market.data.platform.RunLogFile.init(filesDir)
         DebugLogging.enabled = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
@@ -108,9 +111,25 @@ class MarketApplication : Application(), KoinComponent {
                 }
                 java.io.File(filesDir, "crash-last.txt").writeText(text)
             }
+            // 先把报告页拉起来再让进程死：报告页在 `:crash` 独立进程，主进程被回收也不影响它
+            runCatching {
+                startActivity(
+                    Intent(this, CrashReportActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                )
+            }
             previous?.uncaughtException(thread, throwable)
         }
     }
+
+    /** 当前是不是主进程；`:crash` 之类的辅助进程不需要完整初始化。 */
+    private fun isMainProcess(): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Application.getProcessName() == packageName
+        } else {
+            true
+        }
+    }.getOrDefault(true)
 
     private fun registerPackageChangedReceiver() {
         val filter = IntentFilter().apply {

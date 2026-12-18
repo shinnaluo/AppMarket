@@ -689,6 +689,9 @@
     <string name="import_group_delete">删除</string>
     <string name="import_group_delete_title">删除分组？</string>
     <string name="import_group_delete_body">「%1$s」里的 %2$d 个仓库只会移出分组，跟踪状态不变。</string>
+    <string name="import_group_prune">清理未跟踪 %1$d</string>
+    <string name="import_group_prune_title">清理未跟踪成员？</string>
+    <string name="import_group_prune_body">「%1$s」里有 %2$d 个仓库已不在跟踪列表，清理只把它们移出分组。</string>
     <string name="import_group_empty">这个分组还没有项目</string>
     <string name="import_group_duplicate">已经有叫「%1$s」的分组了</string>
     <string name="import_group_search">搜索组内项目</string>

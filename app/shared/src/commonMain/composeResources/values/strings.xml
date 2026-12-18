@@ -689,6 +689,9 @@
     <string name="import_group_delete">Delete</string>
     <string name="import_group_delete_title">Delete group?</string>
     <string name="import_group_delete_body">The %2$d repos in “%1$s” are only removed from the group; tracking stays as is.</string>
+    <string name="import_group_prune">Prune %1$d untracked</string>
+    <string name="import_group_prune_title">Remove untracked members?</string>
+    <string name="import_group_prune_body">%2$d repos in “%1$s” are no longer tracked. Pruning only removes them from this group.</string>
     <string name="import_group_empty">No repos in this group yet</string>
     <string name="import_group_duplicate">A group named “%1$s” already exists</string>
     <string name="import_group_search">Search in this group</string>

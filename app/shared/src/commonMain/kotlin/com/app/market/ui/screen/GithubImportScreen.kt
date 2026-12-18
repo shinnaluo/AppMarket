@@ -65,6 +65,9 @@ import com.app.market.resources.import_group_empty
 import com.app.market.resources.import_group_move_down
 import com.app.market.resources.import_group_move_to
 import com.app.market.resources.import_group_position
+import com.app.market.resources.import_group_prune
+import com.app.market.resources.import_group_prune_body
+import com.app.market.resources.import_group_prune_title
 import com.app.market.resources.import_group_move_up
 import com.app.market.resources.import_group_no_other
 import com.app.market.resources.import_group_search
@@ -154,12 +157,23 @@ fun GithubImportScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val activeGroup = state.activeGroup
+    // 组里可能留着已不在跟踪列表的仓库（备份还原、手动取消跟踪都会留下），给个一次性清理入口。
+    // 跟踪列表还没读到时不能算成「全都没跟踪」，否则会把整组算成待清理
+    val untrackedMembers = remember(activeGroup, state.trackedRepos) {
+        if (state.trackedRepos.isEmpty()) {
+            emptyList()
+        } else {
+            val tracked = state.trackedRepos.map { "${it.owner}/${it.repo}".lowercase() }.toSet()
+            activeGroup?.keys?.filterNot { it in tracked }.orEmpty()
+        }
+    }
     var creatingGroup by remember { mutableStateOf(false) }
     var renamingGroup by remember { mutableStateOf<GithubGroup?>(null) }
     var groupNameInput by remember { mutableStateOf("") }
     var addingMember by remember { mutableStateOf(false) }
     var memberQuery by remember { mutableStateOf("") }
     var deletingGroup by remember { mutableStateOf<GithubGroup?>(null) }
+    var pruningGroup by remember { mutableStateOf<GithubGroup?>(null) }
     // 组内搜索：一个组攒到二三十个仓库时，逐个翻太慢
     var memberFilter by remember { mutableStateOf("") }
     // 点组内某个仓库后弹出的操作面板（排序 / 换组 / 移出）
@@ -380,6 +394,19 @@ fun GithubImportScreen(
                         )
                     }
                 }
+                if (untrackedMembers.isNotEmpty()) {
+                    item(key = "group-prune") {
+                        Text(
+                            text = stringResource(Res.string.import_group_prune, untrackedMembers.size),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp)
+                                .clickable { pruningGroup = activeGroup },
+                        )
+                    }
+                }
                 if (activeGroup.keys.isEmpty()) {
                     item(key = "group-empty") {
                         EmptyHint(text = stringResource(Res.string.import_group_empty), verticalPadding = 32)
@@ -481,6 +508,40 @@ fun GithubImportScreen(
                     )
                 }
             }
+            }
+        }
+
+        // 清理未跟踪成员也走确认：虽然不影响跟踪状态，但会把成员从组里拿掉
+        WindowDialog(
+            show = pruningGroup != null,
+            title = stringResource(Res.string.import_group_prune_title),
+            onDismissRequest = { pruningGroup = null },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = stringResource(
+                        Res.string.import_group_prune_body,
+                        pruningGroup?.name.orEmpty(),
+                        untrackedMembers.size,
+                    ),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    AppTextButton(
+                        modifier = Modifier.weight(1f),
+                        text = stringResource(Res.string.cancel),
+                        onClick = { pruningGroup = null },
+                    )
+                    AppTextButton(
+                        modifier = Modifier.weight(1f),
+                        text = stringResource(Res.string.import_group_prune, untrackedMembers.size),
+                        onClick = {
+                            pruningGroup?.let { viewModel.pruneUntrackedMembers(it.id) }
+                            pruningGroup = null
+                        },
+                    )
+                }
             }
         }
 
