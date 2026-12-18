@@ -176,9 +176,15 @@ internal class DownloadMirrorRepositoryImpl(
         preferences.read(MirrorPreferenceKeys.Custom).orEmpty()
             .lineSequence()
             .mapNotNull { line ->
+                // 落盘格式是「prefix<US>label」（见 encodeCustom）。以前这里把 parts[0] 当 id、
+                // parts[1] 当 prefix，自建线路重启后 id 变成 URL、prefix 退化成域名（没有 https:// 和结尾斜杠），
+                // 拼出来的下载地址是 `mirror.examplehttps://…` 直接不可用；而且 id 与 addCustom 写进开关里的
+                // `custom:<prefix>` 对不上，重启后线路自动变成「关」也删不掉。id 一律由 prefix 派生即可。
                 val parts = line.split('\u0001')
-                if (parts.size != 2) return@mapNotNull null
-                DownloadMirror(id = parts[0], label = parts[1], prefix = parts[1], builtin = false)
+                if (parts.size < 2) return@mapNotNull null
+                val prefix = normalizePrefix(parts[0]) ?: return@mapNotNull null
+                val label = parts[1].ifBlank { prefix.removePrefix("https://").trimEnd('/') }
+                DownloadMirror(id = "custom:$prefix", label = label, prefix = prefix, builtin = false)
             }
             .toList()
 
