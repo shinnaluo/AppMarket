@@ -181,6 +181,18 @@ object StarClassifier {
         val androidTopic = lowerTopics.any { it in appTopics } ||
             text.contains("android") || text.contains("安卓")
 
+        lowerTopics.firstOrNull { it in lspTopics }?.let {
+            return StarVerdict(StarQuality.APP, StarReasonCode.EVIDENCE, "topic $it")
+        }
+        // LSPosed / Xposed 模块的产物是 apk，装完在 LSPosed 里启用；它们的描述里常常同时写着
+        // magisk module / 面具模块（很多模块两边都能用），先认 LSP 才不会被打进「不是应用」。
+        // 这里必须和 repoKind() 同序，否则详情页标 LSP、导入页却折进 OTHER，同一仓库两套结论。
+        if (text.contains("lsposed") || text.contains("xposed") ||
+            text.contains("edxposed") || text.contains("lspatch")
+        ) {
+            return StarVerdict(StarQuality.APP, StarReasonCode.EVIDENCE, "lsposed")
+        }
+
         lowerTopics.firstOrNull { it in homeTopics }?.let {
             return StarVerdict(StarQuality.OTHER, StarReasonCode.HOME_TOPIC, it)
         }
