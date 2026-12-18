@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -155,6 +156,21 @@ internal class GithubUpdateRepositoryImpl(
                 }
             }
         }
+        // 上次检测结果（UpdatesCache）里也要一起删掉。更新页进页面是先把缓存铺出来的，
+        // 只清跟踪列表的话，删掉的这一行会在下次进页面时原样回来——而且永远删不掉：
+        // 再点一次删除还是只清列表，缓存里那份没人碰。
+        purgeCachedUpdate(key)
+    }
+
+    /** 把某条跟踪项从「上次检测结果」里剔掉；没有这条就什么都不写。 */
+    private suspend fun purgeCachedUpdate(key: String) {
+        if (key.isBlank()) return
+        val all = cachedUpdates()
+        if (all.isEmpty()) return
+        val kept = all.filterNot { it.app.key == key }
+        if (kept.size == all.size) return
+        cache.remove(key)
+        saveCachedUpdates(kept)
     }
 
     override suspend fun setPreferPrerelease(key: String, value: Boolean) {
@@ -303,107 +319,11 @@ internal class GithubUpdateRepositoryImpl(
     override suspend fun cachedUpdates(): List<GithubUpdate> = runCatching {
         val raw = preferences.read(GithubPreferenceKeys.UpdatesCache)
         if (raw.isNullOrBlank()) return@runCatching emptyList<GithubUpdate>()
-        json.parseToJsonElement(raw).jsonArray.mapNotNull { decodeUpdate(it as? JsonObject ?: return@mapNotNull null) }
+        GithubUpdateCacheCodec.decode(json, raw)
     }.getOrDefault(emptyList())
 
     override suspend fun saveCachedUpdates(items: List<GithubUpdate>) {
-        // 只缓存展示要用的字段：正文(notes)可能很长，截断到 4KB 够详情页展示
-        val payload = buildJsonArray {
-            items.forEach { item ->
-                add(
-                    buildJsonObject {
-                        put("app", encodeApp(item.app))
-                        put("tag", item.tag)
-                        put("releaseUrl", item.releaseUrl)
-                        put("publishedAt", item.publishedAt)
-                        put("notes", item.notes.take(4000))
-                        put("prerelease", item.prerelease)
-                        put(
-                            "assets",
-                            buildJsonArray {
-                                item.assets.forEach { asset ->
-                                    add(
-                                        buildJsonObject {
-                                            put("name", asset.name)
-                                            put("url", asset.url)
-                                            put("size", asset.size)
-                                            put("id", asset.id)
-                                        },
-                                    )
-                                }
-                            },
-                        )
-                        item.error?.let { put("error", it) }
-                        put("runId", item.runId)
-                        put("runUrl", item.runUrl)
-                        put("runDate", item.runDate)
-                        put("runBranch", item.runBranch)
-                        put("installedVersion", item.installedVersion)
-                        put("installedVersionCode", item.installedVersionCode)
-                        put("remotePackage", item.remotePackage)
-                        put("remoteVersionCode", item.remoteVersionCode)
-                    },
-                )
-            }
-        }
-        preferences.put(GithubPreferenceKeys.UpdatesCache, payload.toString())
-    }
-
-    private fun encodeApp(app: GithubTrackedApp): JsonObject = buildJsonObject {
-        put("owner", app.owner)
-        put("repo", app.repo)
-        put("packageName", app.packageName)
-        put("label", app.label)
-        put("preferPrerelease", app.preferPrerelease)
-        put("ignoredTag", app.ignoredTag)
-        put("checkActions", app.checkActions)
-    }
-
-    private fun decodeUpdate(obj: JsonObject): GithubUpdate? {
-        val appObj = obj["app"] as? JsonObject ?: return null
-        val owner = appObj.optString("owner")
-        val repo = appObj.optString("repo")
-        val packageName = appObj.optString("packageName")
-        if (owner.isBlank() || repo.isBlank()) return null
-        val app = GithubTrackedApp(
-            owner = owner,
-            repo = repo,
-            packageName = packageName,
-            label = appObj.optString("label").ifBlank { repo },
-            preferPrerelease = appObj.optBoolean("preferPrerelease"),
-            ignoredTag = appObj.optString("ignoredTag"),
-            checkActions = appObj.optBoolean("checkActions"),
-        )
-        val assets = (obj["assets"] as? JsonArray)?.mapNotNull { element ->
-            val entry = element as? JsonObject ?: return@mapNotNull null
-            val name = entry.optString("name")
-            val url = entry.optString("url")
-            if (name.isBlank() || url.isBlank()) return@mapNotNull null
-            GithubAsset(
-                name = name,
-                url = url,
-                size = entry.optLong("size"),
-                id = entry.optLong("id"),
-            )
-        }.orEmpty()
-        return GithubUpdate(
-            app = app,
-            tag = obj.optString("tag"),
-            releaseUrl = obj.optString("releaseUrl"),
-            publishedAt = obj.optString("publishedAt"),
-            notes = obj.optString("notes"),
-            prerelease = obj.optBoolean("prerelease"),
-            assets = assets,
-            error = obj.optString("error").takeIf { it.isNotBlank() },
-            runId = obj.optLong("runId"),
-            runUrl = obj.optString("runUrl"),
-            runDate = obj.optString("runDate"),
-            runBranch = obj.optString("runBranch"),
-            installedVersion = obj.optString("installedVersion"),
-            installedVersionCode = obj.optLong("installedVersionCode"),
-            remotePackage = obj.optString("remotePackage"),
-            remoteVersionCode = obj.optLong("remoteVersionCode"),
-        )
+        preferences.put(GithubPreferenceKeys.UpdatesCache, GithubUpdateCacheCodec.encode(items))
     }
 
     override suspend fun cachedManifest(key: String): Pair<String, Long>? = runCatching {
@@ -1154,15 +1074,6 @@ internal class GithubUpdateRepositoryImpl(
         }
     }
 
-    private fun JsonObject.optString(name: String): String =
-        (this[name] as? JsonPrimitive)?.content.orEmpty()
-
-    private fun JsonObject.optBoolean(name: String): Boolean =
-        (this[name] as? JsonPrimitive)?.booleanOrNull ?: false
-
-    private fun JsonObject.optLong(name: String): Long =
-        (this[name] as? JsonPrimitive)?.longOrNull ?: 0L
-
     private companion object {
         val REPO_HREF = Regex("href=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
         val NEXT_PAGE = Regex("rel=[\"']next[\"']", RegexOption.IGNORE_CASE)
@@ -1177,5 +1088,141 @@ internal class GithubUpdateRepositoryImpl(
             "stars", "users", "orgs", "site", "security", "enterprise", "readme", "search",
             "team", "customer-stories", "solutions", "dashboard", "account", "codespaces",
         )
+    }
+}
+
+/**
+ * JSON 取值的三件套。
+ *
+ * 放在文件级（而不是仓库类的成员）是因为缓存编解码 [GithubUpdateCacheCodec] 也要用——
+ * 编解码独立成对象后，两边取字段的方式保持一致，少一类「一边读了、另一边没读」的偏差。
+ */
+private fun JsonObject.optString(name: String): String =
+    (this[name] as? JsonPrimitive)?.content.orEmpty()
+
+private fun JsonObject.optBoolean(name: String): Boolean =
+    (this[name] as? JsonPrimitive)?.booleanOrNull ?: false
+
+private fun JsonObject.optLong(name: String): Long =
+    (this[name] as? JsonPrimitive)?.longOrNull ?: 0L
+
+/**
+ * 「上次检测结果」的 JSON 编解码。
+ *
+ * 抽出来单放，是因为编码和解码是最容易只改一半的一对：以前 assets 只写 name/url/size/id，
+ * 解码也不读 digest，于是重启后从缓存行点「下载」拿到的 checksum 永远是空串——SHA-256 校验
+ * 静默失效，而且没人会察觉（下载照样能成功，只是不验）。两半放在一起 + 单测往返一趟，
+ * 以后加字段就不会再漏。
+ */
+internal object GithubUpdateCacheCodec {
+
+    /** 只缓存展示和下载要用的字段：正文(notes)可能很长，截断到 4KB 够详情页展示。 */
+    fun encode(items: List<GithubUpdate>): String = buildJsonArray {
+        items.forEach { item ->
+            add(
+                buildJsonObject {
+                    put("app", encodeApp(item.app))
+                    put("tag", item.tag)
+                    put("releaseUrl", item.releaseUrl)
+                    put("publishedAt", item.publishedAt)
+                    put("notes", item.notes.take(4000))
+                    put("prerelease", item.prerelease)
+                    put(
+                        "assets",
+                        buildJsonArray {
+                            item.assets.forEach { asset ->
+                                add(
+                                    buildJsonObject {
+                                        put("name", asset.name)
+                                        put("url", asset.url)
+                                        put("size", asset.size)
+                                        put("id", asset.id)
+                                        // 校验和：下载时当 checksum 用，漏了就等于不校验
+                                        put("digest", asset.digest)
+                                    },
+                                )
+                            }
+                        },
+                    )
+                    item.error?.let { put("error", it) }
+                    put("runId", item.runId)
+                    put("runUrl", item.runUrl)
+                    put("runDate", item.runDate)
+                    put("runBranch", item.runBranch)
+                    put("installedVersion", item.installedVersion)
+                    put("installedVersionCode", item.installedVersionCode)
+                    put("remotePackage", item.remotePackage)
+                    put("remoteVersionCode", item.remoteVersionCode)
+                },
+            )
+        }
+    }.toString()
+
+    fun decode(json: Json, raw: String): List<GithubUpdate> =
+        json.parseToJsonElement(raw).jsonArray.mapNotNull { decodeOne(it) }
+
+    fun decodeOne(element: JsonElement): GithubUpdate? {
+        val obj = element as? JsonObject ?: return null
+        val appObj = obj["app"] as? JsonObject ?: return null
+        val owner = appObj.optString("owner")
+        val repo = appObj.optString("repo")
+        if (owner.isBlank() || repo.isBlank()) return null
+        val packageName = appObj.optString("packageName")
+        val app = GithubTrackedApp(
+            owner = owner,
+            repo = repo,
+            packageName = packageName,
+            label = appObj.optString("label").ifBlank { repo },
+            preferPrerelease = appObj.optBoolean("preferPrerelease"),
+            ignoredTag = appObj.optString("ignoredTag"),
+            checkActions = appObj.optBoolean("checkActions"),
+        )
+        val assets = (obj["assets"] as? JsonArray)?.mapNotNull { assetElement ->
+            val entry = assetElement as? JsonObject ?: return@mapNotNull null
+            val name = entry.optString("name")
+            val url = entry.optString("url")
+            if (name.isBlank() || url.isBlank()) return@mapNotNull null
+            GithubAsset(
+                name = name,
+                url = url,
+                size = entry.optLong("size"),
+                id = entry.optLong("id"),
+                digest = sha256Hex(entry.optString("digest")),
+            )
+        }.orEmpty()
+        return GithubUpdate(
+            app = app,
+            tag = obj.optString("tag"),
+            releaseUrl = obj.optString("releaseUrl"),
+            publishedAt = obj.optString("publishedAt"),
+            notes = obj.optString("notes"),
+            prerelease = obj.optBoolean("prerelease"),
+            assets = assets,
+            error = obj.optString("error").takeIf { it.isNotBlank() },
+            runId = obj.optLong("runId"),
+            runUrl = obj.optString("runUrl"),
+            runDate = obj.optString("runDate"),
+            runBranch = obj.optString("runBranch"),
+            installedVersion = obj.optString("installedVersion"),
+            installedVersionCode = obj.optLong("installedVersionCode"),
+            remotePackage = obj.optString("remotePackage"),
+            remoteVersionCode = obj.optLong("remoteVersionCode"),
+        )
+    }
+
+    private fun encodeApp(app: GithubTrackedApp): JsonObject = buildJsonObject {
+        put("owner", app.owner)
+        put("repo", app.repo)
+        put("packageName", app.packageName)
+        put("label", app.label)
+        put("preferPrerelease", app.preferPrerelease)
+        put("ignoredTag", app.ignoredTag)
+        put("checkActions", app.checkActions)
+    }
+
+    /** 缓存里存的是裸 hex；只认 64 位 sha256，其它长度/字符一律当没有。 */
+    private fun sha256Hex(raw: String): String {
+        val value = raw.trim().lowercase()
+        return value.takeIf { it.length == 64 && it.all { ch -> ch in "0123456789abcdef" } }.orEmpty()
     }
 }
