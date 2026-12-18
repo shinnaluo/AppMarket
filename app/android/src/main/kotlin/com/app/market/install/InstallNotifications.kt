@@ -143,15 +143,20 @@ internal object InstallNotifications {
 
     fun awaitingConfirm(
         context: Context,
+        packageName: String,
         displayName: String,
         confirmIntent: Intent?,
         largeIcon: Bitmap? = null,
         fullScreen: Boolean = false,
     ): Notification {
         val contentIntent = if (confirmIntent != null) {
+            // requestCode 必须按包名区分：系统安装器的确认 Intent 除 extras 外彼此 filterEquals 相同，
+            // PendingIntent 的身份只看 requestCode + filter，用 displayName 取哈希会让两个同名不同包
+            // （跟踪的 fork 经常同名）共用同一个 PendingIntent，FLAG_UPDATE_CURRENT 会把 extras 换成
+            // 后一个会话 —— 点前一张卡，装的是另一个包的会话。
             PendingIntent.getActivity(
                 context,
-                displayName.hashCode(),
+                packageName.hashCode(),
                 Intent(confirmIntent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )

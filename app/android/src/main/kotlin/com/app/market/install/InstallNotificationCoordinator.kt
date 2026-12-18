@@ -122,6 +122,7 @@ internal class InstallNotificationCoordinator(
             InstallNotifications.alertId(packageName),
             InstallNotifications.awaitingConfirm(
                 context = context,
+                packageName = packageName,
                 displayName = displayName,
                 confirmIntent = confirmIntent,
                 largeIcon = icon,
