@@ -399,7 +399,19 @@ internal class ArtifactSourceReader(
                     header(HttpHeaders.AcceptEncoding, "identity")
                     header(HttpHeaders.Range, "bytes=$start-${range.last}")
                 }.execute { response ->
-                    if (response.status != HttpStatusCode.PartialContent) throw SegmentUnsupportedException()
+                    if (response.status != HttpStatusCode.PartialContent) {
+                        // 只有这两种说明「这条线路没法按区间取」：200 = 不认 Range（或忽略区间回全量），
+                        // 416 = 区间越界、远端内容已经变了。
+                        // 其余（429/5xx/401/403…）是服务端一次性的问题，必须当成可重试的失败：
+                        // 4 路并发比单连接撞上 5xx 的概率高得多，判成「不支持分片」会让整个进程此后
+                        // 都只能用单连接下载——一个 503 就让后面每个包都慢好几倍。
+                        if (response.status == HttpStatusCode.OK ||
+                            response.status == HttpStatusCode.RequestedRangeNotSatisfiable
+                        ) {
+                            throw SegmentUnsupportedException()
+                        }
+                        throw IOException("Segment $index failed: HTTP ${response.status.value}")
+                    }
                     // 分片路径没有摘要可校验（GitHub 附件本来就不给 checksum），整包写坏也发现不了：
                     // 镜像要是不认起点、每段都从 0 开始回，文件长度照样等于整包、内容却是错位的。
                     // 起点对不上就当这条线路不支持 Range，退回单连接（单连接按总长度兜得住）。
