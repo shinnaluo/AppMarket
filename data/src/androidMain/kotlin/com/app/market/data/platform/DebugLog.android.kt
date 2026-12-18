@@ -60,8 +60,13 @@ object RunLogFile {
     private fun trim(target: File) {
         val bytes = target.readBytes()
         if (bytes.size <= KEEP_BYTES) return
-        val tail = bytes.copyOfRange(bytes.size - KEEP_BYTES.toInt(), bytes.size)
-        target.writeBytes(tail)
+        val cut = bytes.size - KEEP_BYTES.toInt()
+        // 按字节数切很容易落在某行中间、甚至切在 UTF-8 多字节字符里，日志开头就成了半截乱码。
+        // 往后挪到下一个换行再写回；整段都没有换行时退回原位置。
+        var start = cut
+        while (start < bytes.size && bytes[start] != '\n'.code.toByte()) start++
+        if (start >= bytes.size) start = cut else start++
+        target.writeBytes(bytes.copyOfRange(start, bytes.size))
     }
 }
 

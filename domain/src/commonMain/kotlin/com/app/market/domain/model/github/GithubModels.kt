@@ -258,8 +258,11 @@ internal fun normalizeVersion(raw: String): String {
     var value = raw.trim().removePrefix("v").removePrefix("V")
     // 日期尾巴：至少 6 位数字
     Regex("[-_](\\d{6,})$").find(value)?.let { value = value.substring(0, it.range.first) }
-    // build 前缀：开头的数字 + 分隔符 + 以数字开头的版本
-    Regex("^\\d+[-_](?=\\d).*").find(value)?.let { value = value.substringAfter('-', value).substringAfter('_', value) }
+    // build 前缀：开头的数字 + 分隔符 + 以数字开头的版本。
+    // 这里必须直接把前缀切掉：以前写成 substringAfter('-') 之后再 substringAfter('_')，
+    // 后一次的 missingDelimiterValue 落在原始字符串上，于是 `16-2.6.0`（只有横线）切不掉前缀，
+    // 结果拿 16 和 2 比第一段，装 2.6.0 的仓库会一直显示「有新版本 16-2.6.0」。
+    value = value.replaceFirst(Regex("^\\d+[-_](?=\\d)"), "")
     return value
 }
 

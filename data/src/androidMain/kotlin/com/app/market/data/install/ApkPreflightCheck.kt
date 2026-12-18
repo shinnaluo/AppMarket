@@ -66,7 +66,11 @@ internal class ApkPreflightCheck(private val context: Context) {
         val current = signatureDigests(installed)
         // 取不到摘要（老系统 / 厂商裁剪）时不做判断，交给系统安装器兜底
         if (incoming.isEmpty() || current.isEmpty()) return
-        if (incoming != current) {
+        // 不能直接比集合相等：签名轮换（APK Signature Scheme v3）之后，已装版本的
+        // signingCertificateHistory 里留着新旧证书，新包又可能把整条 lineage 都带上，
+        // 两边的集合大小天然不一样——按相等判会把正常轮换当成「签名不同」，逼用户卸载重装。
+        // 这里只挡「完全不沾边」的情况（换了签名的重签包），只要有一张证书对得上就交给系统判。
+        if (incoming.intersect(current).isEmpty()) {
             throw InstallPipelineException(
                 InstallFailureCode.INTEGRITY,
                 "签名与已安装版本不同，需先卸载再安装",

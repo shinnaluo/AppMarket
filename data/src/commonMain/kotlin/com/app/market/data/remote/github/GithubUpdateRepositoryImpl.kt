@@ -927,7 +927,11 @@ internal class GithubUpdateRepositoryImpl(
         }
         val run = runDeferred.await()
         if (response.status.value == 304 && cached != null) {
-            return@coroutineScope cached.second.copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
+            // 304 只说明 Release 没变，Actions 的 run 可能刚变：这里要把它并进去，
+            // 否则重新打包过的仓库一直显示上一次的构建时间和链接。
+            val reused = cached.second
+            return@coroutineScope (if (app.checkActions) reused.withLatestRun(run) else reused)
+                .copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
         }
         when (response.status.value) {
             404 -> return@coroutineScope null
@@ -958,7 +962,10 @@ internal class GithubUpdateRepositoryImpl(
         }
         val run = runDeferred.await()
         if (response.status.value == 304 && cached != null) {
-            return@coroutineScope cached.second.copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
+            // 同上：Release 列表没变，也要把这次的 Actions run 合并进来
+            val reused = cached.second
+            return@coroutineScope (if (app.checkActions) reused.withLatestRun(run) else reused)
+                .copy(app = app.copy(ignoredTag = ignoredTagOf(app)))
         }
         when (response.status.value) {
             404 -> return@coroutineScope GithubUpdate(app, error = CheckFailure.format(CheckFailure.NOT_FOUND, ""))
