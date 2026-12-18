@@ -10,6 +10,8 @@ import com.app.market.domain.model.github.GithubTrackedApp
 import com.app.market.domain.model.github.RepoLink
 import com.app.market.domain.model.github.RepoLinkKind
 import com.app.market.domain.model.github.GithubUpdate
+import com.app.market.domain.model.github.bestInstallableApk
+import com.app.market.domain.model.github.bestInstallableArtifact
 import com.app.market.domain.model.github.compareVersion
 import com.app.market.domain.model.installer.DownloadTarget
 import com.app.market.domain.repository.DownloadRepository
@@ -183,7 +185,7 @@ class GithubUpdatesViewModel(
         val item = _selfUpdate.value ?: return
         // 设置页这张卡没有 message 区，downloadAsset 里的「没有 apk」「仅 Wi-Fi」只写 uiState.message，
         // 在设置页点了会毫无反应，所以这里先自检，把原因塞进 selfError 让卡片自己显示。
-        val picked = item.assets.firstOrNull { a -> a.name.endsWith(".apk", true) } ?: item.installableAsset()
+        val picked = item.assets.bestInstallableApk(uiPlatform.supportedAbis) ?: item.installableAsset()
         if (picked == null) {
             viewModelScope.launch { _selfError.value = getString(Res.string.github_release_no_apk) }
             return
@@ -207,7 +209,10 @@ class GithubUpdatesViewModel(
         asset: com.app.market.domain.model.github.GithubAsset,
     ): ApkManifestInfo? {
         val token = repo.token.value
-        val useApi = token.isNotBlank() && asset.id > 0
+        // 和下载链路保持一致：公开资产优先走浏览器直链。api.github.com 的资源端点会 302 到
+        // 带签名的对象存储地址，半路把 Authorization 带过去会被拒（这是「配了令牌反而查不出
+        // 版本号」的原因）。只有直链缺失（老接口 / 私有资产）时才退回带令牌的资源端点。
+        val useApi = asset.url.isBlank() && token.isNotBlank() && asset.id > 0
         val rawUrl = if (useApi) {
             "https://api.github.com/repos/${item.app.owner}/${item.app.repo}/releases/assets/${asset.id}"
         } else {
@@ -376,13 +381,15 @@ class GithubUpdatesViewModel(
                 // 按包名 + versionCode 判断更新：把 Release 里的 APK 下到本地读一遍清单。
                 // 为了不每次都重下：tag 和已装版本相同直接跳过；解析结果按
                 // owner/repo@tag#assetId 记在本地，下次命中就直接用。
-                val inspectTotal = items.count { it.hasRelease && it.assets.any { a -> a.name.endsWith(".apk", true) } }
+                val inspectTotal = items.count {
+                    it.hasRelease && it.assets.bestInstallableApk(uiPlatform.supportedAbis) != null
+                }
                 val inspectDone = kotlinx.coroutines.flow.MutableStateFlow(0)
                 val inspected = coroutineScope {
                     items.map { item ->
                         async(Dispatchers.Default) {
                             if (!item.hasRelease) return@async item
-                            val asset = item.assets.firstOrNull { it.name.endsWith(".apk", true) }
+                            val asset = item.assets.bestInstallableApk(uiPlatform.supportedAbis)
                                 ?: return@async item
                             if (asset.size > MAX_INSPECT_BYTES) return@async item
                             // 本机没装这个包 → 本来就不会判「可更新」，不用为它下包
@@ -583,12 +590,10 @@ class GithubUpdatesViewModel(
     /**
      * 这个 Release 能拿去装的资产：优先 .apk；
      * 只有 zip 时退一步取 zip——安装链路会先解包再校验，解不出 apk 才报原来的失败。
+     * 挑哪个包由 [bestInstallableArtifact] 决定：分 ABI、debug/release 同时挂时不会盲选。
      */
-    private fun GithubUpdate.installableAsset(): com.app.market.domain.model.github.GithubAsset? {
-        val apk = assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
-        if (apk != null) return apk
-        return assets.firstOrNull { it.name.endsWith(".zip", ignoreCase = true) }
-    }
+    private fun GithubUpdate.installableAsset(): com.app.market.domain.model.github.GithubAsset? =
+        assets.bestInstallableArtifact(uiPlatform.supportedAbis)
 
     /** 指定资产下载；[asset] 为空时取第一个可安装资产。 */
     fun downloadAsset(item: GithubUpdate, asset: com.app.market.domain.model.github.GithubAsset?) {

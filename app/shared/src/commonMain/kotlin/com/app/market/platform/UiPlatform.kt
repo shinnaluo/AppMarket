@@ -70,6 +70,12 @@ interface UiPlatform {
 
     /** 安排/取消后台定时检查；hours <= 0 表示取消 */
 
+    /**
+     * 本机支持的 ABI，按优先级从高到低（Android 就是 Build.SUPPORTED_ABIS）。
+     * Release 挂多个 APK 时据此挑出能装在本机的那个；桌面端返回空，表示「不知道架构，别按架构筛」。
+     */
+    val supportedAbis: List<String> get() = emptyList()
+
     /** 本应用自己的包名（应用自更新用） */
     val appPackageName: String get() = ""
 

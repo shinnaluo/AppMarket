@@ -31,6 +31,8 @@ class AndroidUiPlatform(
 ) : UiPlatform {
     override val packageInstallationSupported: Boolean = true
 
+    override val supportedAbis: List<String> get() = Build.SUPPORTED_ABIS?.toList().orEmpty()
+
 
     override val appPackageName: String get() = context.packageName
 
@@ -51,39 +53,84 @@ class AndroidUiPlatform(
         withContext(Dispatchers.IO) {
             runCatching {
                 val dir = File(context.cacheDir, "gh-apk-inspect").apply { mkdirs() }
-                val file = File(dir, url.hashCode().toUInt().toString() + ".apk")
-                if (!file.exists() || file.length() <= 0L) {
-                    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 15_000
-                        readTimeout = 60_000
-                        instanceFollowRedirects = true
-                        headers.forEach { (k, v) -> setRequestProperty(k, v) }
+                // 以前这里按 URL 缓存整包且从不删，两个后果：
+                // 1. 每检查一次就在 cache 里留一个完整 APK，只能等系统清缓存；
+                // 2. `releases/latest/download/xxx.apk` 这类地址跨版本不变，第二次直接读旧包，
+                //    读到的 versionCode 是上一版的，于是一直判「已是最新」。现在读完即删。
+                pruneInspectCache(dir)
+                val file = File(dir, "inspect-${System.nanoTime()}.apk")
+                try {
+                    if (!fetchToFile(url, headers, file)) return@runCatching null
+                    val info = context.packageManager.getPackageArchiveInfo(
+                        file.absolutePath,
+                        PackageManager.GET_ACTIVITIES,
+                    ) ?: return@runCatching null
+                    val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        info.longVersionCode
+                    } else {
+                        @Suppress("DEPRECATION")
+                        info.versionCode.toLong()
                     }
-                    try {
-                        if (conn.responseCode !in 200..299) return@runCatching null
-                        conn.inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
-                    } finally {
-                        conn.disconnect()
-                    }
+                    ApkManifestInfo(
+                        packageName = info.packageName.orEmpty(),
+                        versionCode = code,
+                        versionName = info.versionName.orEmpty(),
+                    )
+                } finally {
+                    runCatching { file.delete() }
                 }
-                if (file.length() <= 0L) return@runCatching null
-                val info = context.packageManager.getPackageArchiveInfo(
-                    file.absolutePath,
-                    PackageManager.GET_ACTIVITIES,
-                ) ?: return@runCatching null
-                val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    info.longVersionCode
-                } else {
-                    @Suppress("DEPRECATION")
-                    info.versionCode.toLong()
-                }
-                ApkManifestInfo(
-                    packageName = info.packageName.orEmpty(),
-                    versionCode = code,
-                    versionName = info.versionName.orEmpty(),
-                )
             }.getOrNull()
         }
+
+    /**
+     * 手动跟 302 把整包写进 [target]。
+     *
+     * GitHub 资产会跳到自带签名的对象存储地址，`instanceFollowRedirects = true` 会把
+     * Authorization 一起带到新域名上，S3 直接回 400/403——下载链路早就改成手动跟跳并丢鉴权头，
+     * 检查链路这里以前漏了，表现就是「配了令牌反而读不到版本号」。
+     */
+    private fun fetchToFile(url: String, headers: Map<String, String>, target: File): Boolean {
+        var current = URL(url)
+        var currentHeaders = headers
+        repeat(6) {
+            val connection = current.openConnection() as HttpURLConnection
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 60_000
+            currentHeaders.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+            try {
+                val code = connection.responseCode
+                if (code in 300..399) {
+                    val location = connection.getHeaderField("Location")
+                    if (location.isNullOrBlank()) return false
+                    val next = URL(current, location)
+                    if (next.host != current.host) {
+                        currentHeaders = currentHeaders.filterKeys {
+                            it.equals("Accept", true) || it.equals("X-GitHub-Api-Version", true)
+                        }
+                    }
+                    current = next
+                    return@repeat
+                }
+                if (code !in 200..299) return false
+                connection.inputStream.use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+                return target.length() > 0L
+            } finally {
+                connection.disconnect()
+            }
+        }
+        return false
+    }
+
+    /** 老版本按 URL 留在这个目录里的整包，升级后清一遍；顺带清掉超过一小时的残留。 */
+    private fun pruneInspectCache(dir: File) {
+        val cutoff = System.currentTimeMillis() - INSPECT_CACHE_TTL_MS
+        dir.listFiles()?.forEach { file ->
+            if (file.isFile && file.lastModified() < cutoff) runCatching { file.delete() }
+        }
+    }
 
 
     override fun showCheckProgress(title: String, text: String, done: Int, total: Int, session: String) {
@@ -499,4 +546,9 @@ class AndroidUiPlatform(
             @Suppress("DEPRECATION")
             context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
         }
+
+    private companion object {
+        /** 检查缓存目录里超过这个时间的残留整包直接删掉。 */
+        const val INSPECT_CACHE_TTL_MS = 60L * 60 * 1000
+    }
 }
