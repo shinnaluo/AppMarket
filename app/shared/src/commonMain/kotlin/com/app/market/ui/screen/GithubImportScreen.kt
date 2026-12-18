@@ -232,7 +232,9 @@ fun GithubImportScreen(
                     }
                 }
             }
-            if (state.loading) {
+            // 下面这几块都是「按来源拉一批候选」用的，进了自定义分组视图就没意义了，
+            // 留着只会把成员列表顶到屏幕外
+            if (state.loading && activeGroup == null) {
                 item(key = "loading") {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         // 「我的 Star」来源没有输入卡，原来加载时整页只有底部按钮变灰，
@@ -247,7 +249,7 @@ fun GithubImportScreen(
                     }
                 }
             }
-            if (state.source != ImportSource.MINE && state.source != ImportSource.FORK) {
+            if (activeGroup == null && state.source != ImportSource.MINE && state.source != ImportSource.FORK) {
                 item(key = "input") {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(
@@ -292,7 +294,7 @@ fun GithubImportScreen(
                     )
                 }
             }
-            if (state.verifyTotal > 0) {
+            if (activeGroup == null && state.verifyTotal > 0) {
                 item(key = "verify") {
                     Text(
                         text = stringResource(

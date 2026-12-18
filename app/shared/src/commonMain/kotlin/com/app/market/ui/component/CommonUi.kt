@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -162,7 +163,9 @@ fun SelectChip(
             style = MiuixTheme.textStyles.footnote1,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
             color = if (active) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
+            // 分组名可以随便起，芯片只占一行：超长就省略，别把芯片撑成两行高
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

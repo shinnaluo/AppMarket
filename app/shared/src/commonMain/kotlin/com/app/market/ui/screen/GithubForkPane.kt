@@ -312,7 +312,9 @@ internal fun GithubForkPane(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        // 「全部快进 N 个」「打包应用 N 个」在窄屏（或英文长文案）下会挤出去，
+                        // 换成能折行的容器
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             if (fastForwardable > 0) {
                                 Text(
                                     text = stringResource(Res.string.fork_fast_forward_all, fastForwardable),
