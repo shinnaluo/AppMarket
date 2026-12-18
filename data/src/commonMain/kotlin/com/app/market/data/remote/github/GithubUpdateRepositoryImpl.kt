@@ -122,15 +122,20 @@ internal class GithubUpdateRepositoryImpl(
     }
 
     override suspend fun add(owner: String, repo: String, packageName: String, label: String): Boolean {
+        val cleanOwner = owner.trim()
+        val cleanRepo = repo.trim()
         val pkg = packageName.trim()
-        val key = "$owner/$repo#$pkg"
-        if (owner.isBlank() || repo.isBlank()) return false
-        if (_tracked.value.any { it.key == key }) return false
+        if (cleanOwner.isBlank() || cleanRepo.isBlank()) return false
+        // 去重按「同一个仓库 + 同一个包名」判，owner/repo 忽略大小写：GitHub 的命名空间本来
+        // 就不区分大小写，手打 "Shinnaluo/AppMarket" 和星标导入的 "shinnaluo/AppMarket" 是同
+        // 一个仓库。以前直接比 key，大小写不同就各存一条——更新页出现两行同一个应用，一轮检测
+        // 还把同一个仓库请求两遍（额度也是双份）。
+        if (_tracked.value.any { it.sameTarget(cleanOwner, cleanRepo, pkg) }) return false
         val next = _tracked.value + GithubTrackedApp(
-            owner = owner,
-            repo = repo,
+            owner = cleanOwner,
+            repo = cleanRepo,
             packageName = pkg,
-            label = label.ifBlank { repo },
+            label = label.ifBlank { cleanRepo },
         )
         persist(next)
         return true

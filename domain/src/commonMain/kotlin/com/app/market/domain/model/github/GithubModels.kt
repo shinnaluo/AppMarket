@@ -14,6 +14,26 @@ data class GithubTrackedApp(
 ) {
     val key: String get() = "$owner/$repo#$packageName"
     val repoUrl: String get() = "https://github.com/$owner/$repo"
+
+    /**
+     * 是不是同一个仓库。
+     *
+     * GitHub 的 owner/repo 命名空间不区分大小写：`github.com/Shinnaluo/AppMarket` 和
+     * `github.com/shinnaluo/AppMarket` 是同一个仓库，API 也只认一条。但拿到的写法并不统一
+     * ——手打「添加仓库」时是用户敲的大小写，从星标导入时是 API 回的 full_name，同一个仓库
+     * 可能两种写法都出现过。所以凡是判「同一个仓库」都走这里，别再直接比字符串。
+     */
+    fun sameRepo(owner: String, repo: String): Boolean =
+        this.owner.equals(owner.trim(), ignoreCase = true) &&
+            this.repo.equals(repo.trim(), ignoreCase = true)
+
+    /**
+     * 是不是同一条跟踪项：同一个仓库 + 同一个包名。
+     *
+     * 包名照原样比（不同大小写确实是两个包），只去首尾空白。
+     */
+    fun sameTarget(owner: String, repo: String, packageName: String): Boolean =
+        sameRepo(owner, repo) && this.packageName == packageName.trim()
 }
 
 data class GithubAsset(

@@ -663,7 +663,7 @@ class GithubImportViewModel(
                             repo.add(item.owner, item.name, pkg, item.name)
                         }
                         val alreadyTracked = !added && repo.tracked.value.any {
-                            it.owner.equals(item.owner, true) && it.repo.equals(item.name, true)
+                            it.sameRepo(item.owner, item.name)
                         }
                         val ok = added || alreadyTracked
                         val progress = counter.withLock { ++done }
