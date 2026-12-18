@@ -264,7 +264,17 @@ data class GithubApkAsset(
  * 否则同一个版本会被判成「有新版本」。
  */
 internal fun normalizeVersion(raw: String): String {
-    var value = raw.trim().removePrefix("v").removePrefix("V")
+    var value = raw.trim()
+    // 纯文字前缀（`Release-1.2.3`、`AppMarket-v1.2.3`）不是版本号的一部分。
+    // 不剥掉的话第一段是 "release" 对 "1" 比字典序，"r" > "1"，装了同一版也会一直提示更新——
+    // 和下面那段注释里 `16-2.6.0` 的老问题是同一类。预发布标记（rc/beta/snapshot…）不算前缀，
+    // 它们出现在开头时语义是「比同号正式版小」，剥掉反而会丢信息。
+    labelPrefix.find(value)?.let { match ->
+        if (match.groupValues[1].lowercase() !in prereleaseMarkers) {
+            value = value.substring(match.range.last + 1)
+        }
+    }
+    value = value.removePrefix("v").removePrefix("V")
     // 日期尾巴：至少 6 位数字
     Regex("[-_](\\d{6,})$").find(value)?.let { value = value.substring(0, it.range.first) }
     // build 前缀：开头的数字 + 分隔符 + 以数字开头的版本。
@@ -274,6 +284,14 @@ internal fun normalizeVersion(raw: String): String {
     value = value.replaceFirst(Regex("^\\d+[-_](?=\\d)"), "")
     return value
 }
+
+/** `Release-` / `AppMarket-v` 这类文字前缀：字母段 + 分隔符 + 可选 v + 紧跟数字。 */
+private val labelPrefix = Regex("^([A-Za-z]+)[-_][vV]?(?=\\d)")
+
+/** 出现在开头时表示「同号预发布」，不能当前缀剥掉。 */
+private val prereleaseMarkers = setOf(
+    "rc", "alpha", "beta", "pre", "preview", "snapshot", "dev", "nightly", "canary", "ea",
+)
 
 /**
  * Actions 运行上传的一个产物。
