@@ -46,6 +46,16 @@ private fun Throwable.toDirectInstallFailure(): InstallPipelineException = when 
         this,
     )
 
+    /**
+     * binder 断开（系统安装服务或 Shizuku/root 代理被杀）。它的 message 通常是 null，
+     * 落到下面的 else 分支就会把 "DeadObjectException" 这个类名当文案显示给用户。
+     */
+    is android.os.RemoteException -> InstallPipelineException(
+        InstallFailureCode.UNKNOWN,
+        message ?: "与系统安装服务的连接已断开，请重试",
+        this,
+    )
+
     else -> InstallPipelineException(
         InstallFailureCode.UNKNOWN,
         message ?: this::class.simpleName.orEmpty(),

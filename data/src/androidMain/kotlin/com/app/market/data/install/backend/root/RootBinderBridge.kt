@@ -129,8 +129,10 @@ private class RootBinderProxy(
     private val target: IBinder,
 ) : Binder() {
     override fun getInterfaceDescriptor(): String? = runCatching { target.interfaceDescriptor }.getOrNull()
-    override fun pingBinder(): Boolean = target.pingBinder()
-    override fun isBinderAlive(): Boolean = target.isBinderAlive
+
+    // 根进程和系统服务任一死掉，这个代理都不能再用了
+    override fun pingBinder(): Boolean = target.pingBinder() && manager.pingBinder()
+    override fun isBinderAlive(): Boolean = target.isBinderAlive && manager.isBinderAlive
     override fun queryLocalInterface(descriptor: String): IInterface? = null
 
     @Throws(RemoteException::class)
@@ -143,6 +145,14 @@ private class RootBinderProxy(
             request.writeInt(flags)
             request.appendFrom(data, 0, data.dataSize())
             manager.transact(TRANSACTION_PROXY, request, reply, 0)
+        } catch (error: RemoteException) {
+            // 根进程被系统回收 / su 超时退出：不转成可读失败码的话，界面会把
+            // DeadObjectException 这个类名当成错误文案贴给用户
+            throw InstallPipelineException(
+                InstallFailureCode.ROOT_UNAVAILABLE,
+                "Root 服务已断开，请重新安装",
+                error,
+            )
         } finally {
             request.recycle()
         }
