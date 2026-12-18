@@ -256,6 +256,52 @@ class HonorModelsTest {
         assertFalse("bundleList" in payload)
     }
 
+    @Test
+    fun downloadCountIsIdenticalInListAndDetail() {
+        // 两个字段都在且不同：以前 toApp 取 downTm、toDetail 取 downNum，
+        // 同一个应用在列表卡片和详情页会显示两个不同的下载量。
+        val both = record(
+            """
+            {
+              "id": 9,
+              "pName": "com.example.both",
+              "verCode": 3,
+              "verName": "3.0",
+              "downTm": 75892248,
+              "downNum": 42042375
+            }
+            """.trimIndent(),
+        )
+        assertEquals(42042375L, both.toApp().downloadCount)
+        assertEquals(both.toApp().downloadCount, both.toDetail().app.downloadCount)
+
+        // 只有列表端字段：回落，不能变成 0
+        val onlyTm = record(
+            """{"id":10,"pName":"com.example.tm","verCode":1,"verName":"1.0","downTm":75892248}""",
+        )
+        assertEquals(75892248L, onlyTm.toApp().downloadCount)
+        assertEquals(75892248L, onlyTm.toDetail().app.downloadCount)
+
+        // 只有详情端字段
+        val onlyNum = record(
+            """{"id":11,"pName":"com.example.num","verCode":1,"verName":"1.0","downNum":42042375}""",
+        )
+        assertEquals(42042375L, onlyNum.toApp().downloadCount)
+        assertEquals(42042375L, onlyNum.toDetail().app.downloadCount)
+
+        // downNum 显式为 0（端点说「没有」）时不能盖掉 downTm，也不能是负数
+        val zeroNum = record(
+            """{"id":12,"pName":"com.example.zero","verCode":1,"verName":"1.0","downTm":640000,"downNum":0}""",
+        )
+        assertEquals(640000L, zeroNum.toApp().downloadCount)
+        assertEquals(640000L, zeroNum.toDetail().app.downloadCount)
+
+        // 两个都没有：0，不是崩
+        val none = record("""{"id":13,"pName":"com.example.none","verCode":1,"verName":"1.0"}""")
+        assertEquals(0L, none.toApp().downloadCount)
+        assertEquals(0L, none.toDetail().app.downloadCount)
+    }
+
     private fun record(value: String): HonorAppRecord = HonorAppRecord(
         LenientJson.parseToJsonElement(value) as JsonObject,
     )

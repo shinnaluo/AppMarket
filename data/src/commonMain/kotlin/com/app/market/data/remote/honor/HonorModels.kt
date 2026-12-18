@@ -54,7 +54,7 @@ internal data class HonorAppRecord(
         source = AppSource.HONOR,
         category = value.obj("thirdLevelCategory")?.str("classifyName")
             .orEmpty().ifBlank { value.str("secondCategoryName") },
-        downloadCount = value.long("downTm", value.long("downNum")),
+        downloadCount = value.honorDownloadCount(),
     )
 
     fun toDetail(installed: InstalledPackage? = null): AppDetail {
@@ -87,7 +87,7 @@ internal data class HonorAppRecord(
             ageClassification = value.str("ageLimit").ifBlank {
                 value.int("age_limit").takeIf { it > 0 }?.toString().orEmpty()
             },
-            downloadCount = value.long("downNum", value.long("downTm")),
+            downloadCount = value.honorDownloadCount(),
             registrationNum = value.str("registrationNumber"),
             updateTime = honorDateMillis(value.str("verUptTime")),
             privacyUrl = value.str("privacyAgreement").ifBlank { value.str("privacyUrl") },
@@ -100,6 +100,17 @@ internal data class HonorAppRecord(
 }
 
 internal fun HonorAppRecord.hasDownloadPayload(): Boolean = value.hasHonorDownloadPayload()
+
+/**
+ * 下载量只有一个口径。
+ *
+ * 两个端点的字段不一样：搜索/更新列表给 `downTm`，详情给 `downNum`。以前 `toApp` 先取
+ * `downTm`、`toDetail` 先取 `downNum`，两个字段都在且数值不同时，**同一个应用在列表卡片和
+ * 详情页会显示两个不同的下载量**（例如列表 7589 万、详情 4204 万）。
+ * 现在统一：优先 `downNum`（详情端点更权威），没有才回落到 `downTm`；0 视为「该端没说」。
+ */
+private fun JsonObject.honorDownloadCount(): Long =
+    long("downNum").takeIf { it > 0L } ?: long("downTm").coerceAtLeast(0L)
 
 private fun JsonObject.hasHonorDownloadPayload(): Boolean {
     if (hasHonorDownloadLocation()) return true
