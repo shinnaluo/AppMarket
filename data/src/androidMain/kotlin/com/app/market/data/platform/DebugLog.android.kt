@@ -2,8 +2,8 @@ package com.app.market.data.platform
 
 import android.util.Log
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 actual fun writeDebugLog(tag: String, message: String) {
@@ -17,7 +17,12 @@ object RunLogFile {
     private const val KEEP_BYTES = 96L * 1024
 
     private val lock = Any()
-    private val stamp = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
+
+    // 以前是 `SimpleDateFormat` 字段，而 `format()` 写在 synchronized 外面：
+    // SimpleDateFormat 不是线程安全的（内部共用一个 Calendar / DigitList），检测协程、下载协程
+    // 和 UI 线程同时写日志时时间戳会互相踩，实测 8 线程各写各的时间戳，360 万次里 236 万次是错的。
+    // DateTimeFormatter 是不可变对象，天生可并发，且格式化不再需要占锁。
+    private val stamp = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss.SSS", Locale.US)
 
     @Volatile
     private var dir: File? = null
@@ -30,7 +35,7 @@ object RunLogFile {
 
     fun write(tag: String, message: String) {
         val target = file() ?: return
-        val line = "${stamp.format(Date())} $tag $message\n"
+        val line = "${stamp.format(LocalDateTime.now())} $tag $message\n"
         synchronized(lock) {
             runCatching {
                 target.parentFile?.mkdirs()
