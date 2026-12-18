@@ -165,11 +165,14 @@ class UpdatesViewModel(
         }
         viewModelScope.launch {
             packages.changes.collect { change ->
-                val installedVersion = change.installedVersionCode ?: return@collect
+                val installedVersion = change.installedVersionCode
                 _raw.update {
                     it.copy(
                         all = it.all.filterNot { app ->
-                            app.packageName == change.packageName && installedVersion >= app.versionCode
+                            app.packageName == change.packageName &&
+                                // 卸载（本机版本码为空）：该包已不在本机，更新条目一并移除；
+                                // 升级到位：本机版本码不低于远程版本码时移除。
+                                (installedVersion == null || installedVersion >= app.versionCode)
                         }
                     )
                 }
