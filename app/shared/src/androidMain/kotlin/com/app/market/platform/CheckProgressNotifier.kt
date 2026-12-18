@@ -60,7 +60,15 @@ object CheckProgressNotifier {
         context.getSharedPreferences(TOGGLE_PREFS, Context.MODE_PRIVATE).getBoolean(key, true)
     }.getOrDefault(true)
 
-    /** 每开始/结束一轮就 +1：延迟收起时只撤自己那一轮，别把新一轮检测的通知撤掉。 */
+    /**
+     * 每开始/结束一轮就 +1：延迟收起时只撤自己那一轮，别把新一轮检测的通知撤掉。
+     *
+     * [@Volatile] 不是装饰：`progress()` / `result()` 由检测协程（多路并发跑在 IO 线程）调用，
+     * 而比对它的 lambda 在主线程 `mainHandler` 里跑。普通 Int 没有 happens-before，
+     * 主线程可能读到上一轮的值 —— 一轮刚结束、下一轮进度已贴出时，上一轮的定时器
+     * 会把这个新通知撤掉，用户那边表现为「进度条闪一下就没了」。
+     */
+    @Volatile
     private var generation = 0
 
     /** 上一条进度通知的指纹：同一进度重复上报时直接丢掉，少一次系统重绘。 */
