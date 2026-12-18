@@ -1028,15 +1028,15 @@ internal class GithubUpdateRepositoryImpl(
 
     private fun readAssets(array: JsonArray?): List<GithubAsset> {
         if (array == null) return emptyList()
-        val entries = array.mapNotNull { it as? JsonObject }
-        val hasArm64 = entries.any { it.optString("name").contains("arm64-v8a") }
-        return entries.mapNotNull { entry ->
+        return array.mapNotNull { it as? JsonObject }.mapNotNull { entry ->
             val name = entry.optString("name")
             val url = entry.optString("browser_download_url")
             if (name.isBlank() || url.isBlank()) return@mapNotNull null
-            val lower = name.lowercase()
-            val otherAbi = lower.contains("armeabi") || lower.contains("x86_64") || lower.contains("x86")
-            if (hasArm64 && otherAbi) return@mapNotNull null
+            // 这里以前有个「有 arm64 就把 armeabi / x86 全丢掉」的硬过滤，和图省事挑 arm64：
+            // 它先于调用方执行，等 [bestInstallableApk] 拿到列表时 32 位设备的包已经没了，
+            // 于是 armeabi-v7a / x86_64 设备只能下到 arm64 包，装的时候报
+            // INSTALL_FAILED_NO_MATCHING_ABIS。架构合不合由按设备 ABI 打分的选择器决定，
+            // 这里只做字段解析。
             GithubAsset(
                 name = name,
                 url = url,

@@ -381,21 +381,25 @@ class GithubUpdatesViewModel(
                 // 按包名 + versionCode 判断更新：把 Release 里的 APK 下到本地读一遍清单。
                 // 为了不每次都重下：tag 和已装版本相同直接跳过；解析结果按
                 // owner/repo@tag#assetId 记在本地，下次命中就直接用。
-                val inspectTotal = items.count {
-                    it.hasRelease && it.assets.bestInstallableApk(uiPlatform.supportedAbis) != null
+                // 先筛出真正要读包的条目，再拿它的数量当进度总数：以前总数取的是
+                // 「有可安装 APK 的条目数」，而没装、已是同版本、包太大的条目在任务里会直接跳过，
+                // 通知栏进度于是停在 3/12 这种地方，然后一下跳到结束。
+                val candidates = items.mapNotNull { item ->
+                    if (!item.hasRelease) return@mapNotNull null
+                    val asset = item.assets.bestInstallableApk(uiPlatform.supportedAbis)
+                        ?: return@mapNotNull null
+                    if (asset.size > MAX_INSPECT_BYTES) return@mapNotNull null
+                    // 本机没装这个包 → 本来就不会判「可更新」，不用为它下包
+                    if (item.installedVersion.isBlank()) return@mapNotNull null
+                    if (compareVersion(item.tag, item.installedVersion) == 0) return@mapNotNull null
+                    item.app.key to (item to asset)
                 }
+                val inspectTotal = candidates.size
                 val inspectDone = kotlinx.coroutines.flow.MutableStateFlow(0)
-                val inspected = coroutineScope {
-                    items.map { item ->
+                val inspectedByKey = coroutineScope {
+                    val results = candidates.map { (_, pair) ->
+                        val (item, asset) = pair
                         async(Dispatchers.Default) {
-                            if (!item.hasRelease) return@async item
-                            val asset = item.assets.bestInstallableApk(uiPlatform.supportedAbis)
-                                ?: return@async item
-                            if (asset.size > MAX_INSPECT_BYTES) return@async item
-                            // 本机没装这个包 → 本来就不会判「可更新」，不用为它下包
-                            if (item.installedVersion.isBlank()) return@async item
-                            val sameAsInstalled = compareVersion(item.tag, item.installedVersion) == 0
-                            if (sameAsInstalled) return@async item
                             val cacheKey = "${item.app.owner}/${item.app.repo}@${item.tag}#${asset.id}"
                             val cachedInfo = runCatching { repo.cachedManifest(cacheKey) }.getOrNull()
                             val info: ApkManifestInfo? = if (cachedInfo != null) {
@@ -440,7 +444,9 @@ class GithubUpdatesViewModel(
                             )
                         }
                     }.awaitAll()
+                    candidates.map { it.first }.zip(results).toMap()
                 }
+                val inspected = items.map { item -> inspectedByKey[item.app.key] ?: item }
                 val sorted = inspected.sortedForDisplay()
                 _uiState.value = GithubUiState(
                     loading = false,

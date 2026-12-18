@@ -174,6 +174,8 @@ data class GithubFork(
 
 /**
  * 粗粒度的版本比较：按 . - _ 切开，数字段按数值比，非数字段按字符串比。
+ * 段数不同时，多出来的若是预发布标记（rc/alpha/beta/snapshot…）则该侧更小，
+ * 是纯数字则按 0 补齐（1.2.3.0 == 1.2.3，1.2.3.1 > 1.2.3）。
  * 够用就好——G-Update 也是这套思路，不追求严格 semver。
  */
 fun compareVersion(left: String, right: String): Int {
@@ -185,8 +187,24 @@ fun compareVersion(left: String, right: String): Int {
     val a = parts(left)
     val b = parts(right)
     for (i in 0 until maxOf(a.size, b.size)) {
-        val x = a.getOrNull(i) ?: "0"
-        val y = b.getOrNull(i) ?: "0"
+        val x = a.getOrNull(i)
+        val y = b.getOrNull(i)
+        // 段数不同时不能一律补 "0"：`2.10.90-rc1` 与 `2.10.90` 的差别在于多出来的是预发布标记，
+        // 补 0 会让 "rc1" 和 "0" 比字典序 → rc 反而更大，装了正式版的人就一直被提示更新到 rc，
+        // 而装了 rc 的人永远收不到正式版。规则：多出来的段是数字就照旧补 0 继续比
+        // （1.2.3.0 == 1.2.3，1.2.3.1 > 1.2.3），是非数字就说明这一侧是预发布，更小。
+        if (x == null || y == null) {
+            val rest = if (x == null) b else a
+            val sign = if (x == null) -1 else 1
+            var verdict = 0
+            for (j in i until rest.size) {
+                val segment = rest[j]
+                val number = segment.toLongOrNull() ?: return -sign
+                if (number > 0L) { verdict = 1; break }
+            }
+            if (verdict != 0) return verdict * sign
+            continue
+        }
         val nx = x.toLongOrNull()
         val ny = y.toLongOrNull()
         val cmp = if (nx != null && ny != null) nx.compareTo(ny) else x.compareTo(y, ignoreCase = true)
