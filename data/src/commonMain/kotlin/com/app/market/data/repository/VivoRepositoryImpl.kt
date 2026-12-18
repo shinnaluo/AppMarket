@@ -625,7 +625,8 @@ internal fun vivoSelfPatch(
         targetVersion = entry.versionCode,
         baseVersion = local.versionCode,
         oldApkHash = oldApkHash,
-    )?.takeIf { it.plan == SFPATCH_VERSION } ?: return null
+        plan = SFPATCH_VERSION,
+    ) ?: return null
     if (entry.downloadUrl.isBlank()) return null
     val separator = if ('?' in entry.downloadUrl) '&' else '?'
     val patchUrl = entry.downloadUrl + separator +

@@ -467,9 +467,25 @@ internal fun parseVivoPatchDescriptors(raw: String): List<VivoPatchDescriptor> =
         VivoPatchDescriptor(plan, target, base, size, patchHash, oldHash)
     }
 
-internal fun selectVivoPatch(raw: String, targetVersion: Long, baseVersion: Long, oldApkHash: Long): VivoPatchDescriptor? =
+/**
+ * 从 `sfPatchs` 里挑一条可用差量。
+ *
+ * [plan] 必须一起参与筛选：同一 (目标版本, 基线版本, 本机旧包哈希) 可能在列表里出现多条不同 plan
+ * 的记录（比如 v2 排在 v3 前面），只按版本和哈希取第一条再回头判断 plan，会把排在前面的旧 plan
+ * 当成唯一候选而放弃差量，明明后面就有能用的 v3。
+ */
+internal fun selectVivoPatch(
+    raw: String,
+    targetVersion: Long,
+    baseVersion: Long,
+    oldApkHash: Long,
+    plan: Int? = null,
+): VivoPatchDescriptor? =
     parseVivoPatchDescriptors(raw).firstOrNull {
-        it.targetVersion == targetVersion && it.baseVersion == baseVersion && it.oldApkHash == oldApkHash
+        it.targetVersion == targetVersion &&
+            it.baseVersion == baseVersion &&
+            it.oldApkHash == oldApkHash &&
+            (plan == null || it.plan == plan)
     }
 
 internal fun secureVivoDownloadUrl(candidate: String): String? = runCatching {
