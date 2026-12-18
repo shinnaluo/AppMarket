@@ -197,10 +197,12 @@ internal fun GithubForkPane(
         stringResource(Res.string.repo_kind_module) to active.count { it.kind == RepoKind.MODULE },
         stringResource(Res.string.repo_kind_home) to active.count { it.kind == RepoKind.HOME },
     )
-    val groupChips = remember(groups, scoped) {
+    // 芯片上的数字必须按全量仓库算：挂在 scoped 上时，选中 A 组后其它组只剩「同时属于 A 的成员」，
+    // 通常直接变 0，看起来像空组，点进去其实一堆仓库
+    val groupChips = remember(groups, state.forks) {
         groups.map { group ->
             val keys = group.keys
-            group.id to (group.name to scoped.count {
+            group.id to (group.name to state.forks.count {
                 "${it.parentOwner}/${it.parentRepo}".lowercase() in keys ||
                     "${it.owner}/${it.repo}".lowercase() in keys
             })

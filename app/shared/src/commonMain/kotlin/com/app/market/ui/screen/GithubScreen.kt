@@ -335,6 +335,14 @@ private fun GithubUpdatesPane(
             state.items.filter { "${it.app.owner}/${it.app.repo}".lowercase() in activeGroupKeys }
         }
     }
+    // 分组芯片上的数字：按全量跟踪列表算，与 Fork 页的芯片口径一致（不受当前分组筛选影响）
+    val groupCounts = remember(groups, state.items) {
+        val ownerKeys = state.items.map { "${it.app.owner}/${it.app.repo}".lowercase() }
+        groups.associate { group ->
+            val keys = group.keys
+            group.id to ownerKeys.count { it in keys }
+        }
+    }
     // 四个统计一次遍历算完并 remember：原来每次重组都要跑 4 遍 count，
     // 列表滚动 + 整轮检查边跑边刷新时这是纯浪费
     val (total, updating, latest, failed) = remember(scoped) {
@@ -436,8 +444,9 @@ private fun GithubUpdatesPane(
                         onClick = { viewModel.setGroupFilter(null) },
                     )
                     groups.forEach { group ->
+                        val count = groupCounts[group.id] ?: 0
                         SelectChip(
-                            text = group.name,
+                            text = if (count > 0) "${group.name} $count" else group.name,
                             active = groupFilter == group.id,
                             onClick = { viewModel.setGroupFilter(group.id) },
                             modifier = Modifier.widthIn(max = 160.dp),

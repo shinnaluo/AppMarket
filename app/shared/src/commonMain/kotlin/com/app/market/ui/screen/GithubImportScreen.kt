@@ -321,8 +321,9 @@ fun GithubImportScreen(
                         onClick = { viewModel.setActiveGroup(null) },
                     )
                     state.groups.forEach { group ->
+                        // 芯片上带成员数：与 Fork 页、跟踪页三处口径统一，组多了也能一眼看出哪个是空的
                         SelectChip(
-                            text = group.name,
+                            text = if (group.keys.isNotEmpty()) "${group.name} ${group.keys.size}" else group.name,
                             active = state.activeGroupId == group.id,
                             onClick = { viewModel.setActiveGroup(group.id) },
                             // 名字起长一点就只这一块把整行挤爆，限制一下宽度
