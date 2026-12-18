@@ -363,11 +363,13 @@ private fun honorSupportGms(profile: MarketProfile): Int =
 /** Mirrors the official client's normalization of ro.build.version.magic to three components. */
 internal fun honorSysVersion(profile: MarketProfile): String {
     val raw = profile.magicVersion.substringAfter('_', profile.magicVersion).trim()
-    if (raw.isBlank()) return ".0.0"
-    val parts = raw.split('.')
+    // 空段要丢掉：以前空前缀会返回 ".0.0"（开头一个孤零零的点），"10.0." 也会原样留下尾点。
+    // sysVersion / magicVersion 是协议里的版本号字段，必须以三段数字开头，不能带空段。
+    val parts = raw.split('.').filter { it.isNotEmpty() }
+    if (parts.isEmpty()) return "0.0.0"
     return when (parts.size) {
-        1 -> "$raw.0.0"
-        2 -> "$raw.0"
+        1 -> "${parts[0]}.0.0"
+        2 -> "${parts[0]}.${parts[1]}.0"
         else -> parts.take(3).joinToString(".")
     }
 }
