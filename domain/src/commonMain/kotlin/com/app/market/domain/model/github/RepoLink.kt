@@ -38,6 +38,24 @@ data class RepoLink(
                 if (text.startsWith(":")) text = "/" + text.substring(1)
             }
             var lower = text.lowercase()
+            // 带协议头的输入先严格校验主机名。
+            // 以前只靠 `indexOf("github.com")` + 「前一个字符是不是点」来判断：
+            //   https://mygithub.com/o/r         -> 前一个字符是 t，放行，拼出 o/r（其实根本不是 GitHub）
+            //   https://github.com.cnpmjs.org/o/r -> 命中下标 0，剩下的 ".cnpmjs.org/o/r" 被当成
+            //                                        owner=cnpmjs.org、repo=o，直接跟踪错仓库
+            // 镜像加速域名、仿冒域名都长这样，用户粘进来就会得到一个查不到的假仓库。
+            val schemeAt = text.indexOf("://")
+            if (schemeAt >= 0) {
+                val afterScheme = text.substring(schemeAt + 3)
+                val authority = afterScheme.takeWhile { it != '/' && it != '\\' && it != '?' && it != '#' }
+                // 去掉 user:pass@ 和 :port，只留主机名
+                val hostName = authority.substringAfterLast('@').substringBefore(':').trim()
+                if (!hostName.equals("github.com", true) && !hostName.equals("www.github.com", true)) {
+                    return RepoLink(RepoLinkKind.NONE)
+                }
+                text = afterScheme.substring(authority.length)
+                lower = text.lowercase()
+            }
             val host = lower.indexOf("github.com")
             if (host > 0 && lower[host - 1] == '.') {
                 // gist.github.com / raw.github.com 不是仓库页，只有裸域名和 www 值得读路径
