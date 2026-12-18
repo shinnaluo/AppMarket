@@ -132,35 +132,6 @@ class GithubForkViewModel(
 
     private var job: kotlinx.coroutines.Job? = null
 
-    init {
-        // 只铺上次的 fork 对比结果：切到这一页不自动联网对比，
-        // 要刷新由用户下拉或点右上角按钮；设置里开了「进入页面自动刷新」才自动跑。
-        // 分组在别的页面被删掉时，这里的筛选要跟着退回「全部」，不然列表会一直空
-        viewModelScope.launch {
-            updateRepo.groups.collect { list ->
-                val selected = _groupFilter.value ?: return@collect
-                if (list.none { it.id == selected }) _groupFilter.value = null
-            }
-        }
-        viewModelScope.launch {
-            val cached = runCatching { repo.cachedForks() }.getOrDefault(emptyList())
-            val checkedAt = runCatching { repo.lastCheckedAt() }.getOrDefault(0L)
-            if (_uiState.value.forks.isEmpty()) {
-                _uiState.value = _uiState.value.copy(
-                    forks = if (cached.isNotEmpty()) cached.sortedForDisplay() else _uiState.value.forks,
-                    checked = cached.isNotEmpty(),
-                    lastCheckedAt = checkedAt,
-                )
-                // 上次点过打包、App 却被关掉的：只续查这一条自己派发的运行，不碰别的仓库
-                cached.filter {
-                    it.packRequestedAt > 0L &&
-                        (it.packRunId > 0L || it.packWorkflow.isNotBlank()) &&
-                        (it.packStatus == PackStatus.QUEUED || it.packStatus == PackStatus.RUNNING)
-                }.forEach { fork -> launch { pollPackage(fork, quiet = true) } }
-            }
-        }
-    }
-
     /** 输入框草稿放在 ViewModel 里，避免列表重组时把没保存的内容清掉。 */
     private val _tokenDraft = MutableStateFlow("")
     val tokenDraft: StateFlow<String> = _tokenDraft.asStateFlow()
@@ -833,6 +804,43 @@ class GithubForkViewModel(
 
     fun openUrl(url: String) {
         uiPlatform.openUrl(url)
+    }
+
+    /*
+     * 初始化块必须留在所有属性声明之后。
+     *
+     * viewModelScope 跑在 Dispatchers.Main.immediate 上，launch 会就地执行到第一次挂起；
+     * 而 StateFlow.collect 是先同步吐一次当前值再挂起，于是 collect 的 lambda 会在构造函数
+     * 还没跑完时就执行。之前这块写在字段中间，lambda 里读 _groupFilter（声明在后面的字段）
+     * 拿到的是 null，直接 NPE —— 2.10.80~2.10.86 一进首页就闪退就是它。
+     */
+    init {
+        // 只铺上次的 fork 对比结果：切到这一页不自动联网对比，
+        // 要刷新由用户下拉或点右上角按钮；设置里开了「进入页面自动刷新」才自动跑。
+        // 分组在别的页面被删掉时，这里的筛选要跟着退回「全部」，不然列表会一直空
+        viewModelScope.launch {
+            updateRepo.groups.collect { list ->
+                val selected = _groupFilter.value ?: return@collect
+                if (list.none { it.id == selected }) _groupFilter.value = null
+            }
+        }
+        viewModelScope.launch {
+            val cached = runCatching { repo.cachedForks() }.getOrDefault(emptyList())
+            val checkedAt = runCatching { repo.lastCheckedAt() }.getOrDefault(0L)
+            if (_uiState.value.forks.isEmpty()) {
+                _uiState.value = _uiState.value.copy(
+                    forks = if (cached.isNotEmpty()) cached.sortedForDisplay() else _uiState.value.forks,
+                    checked = cached.isNotEmpty(),
+                    lastCheckedAt = checkedAt,
+                )
+                // 上次点过打包、App 却被关掉的：只续查这一条自己派发的运行，不碰别的仓库
+                cached.filter {
+                    it.packRequestedAt > 0L &&
+                        (it.packRunId > 0L || it.packWorkflow.isNotBlank()) &&
+                        (it.packStatus == PackStatus.QUEUED || it.packStatus == PackStatus.RUNNING)
+                }.forEach { fork -> launch { pollPackage(fork, quiet = true) } }
+            }
+        }
     }
 
     private companion object {
