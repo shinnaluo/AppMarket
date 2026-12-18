@@ -21,14 +21,14 @@ import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * 下载与安装期间唯一的前台服务：一条通知渠道、一个通知 ID、一套唤醒锁。
  *
  * 2.7.0 之前下载阶段由 data 模块的 KeepAliveService 单独占一条通知，与安装阶段的这条
- * 并存，通知栏里会同时挂着两条进度。现在两者合成一个服务，用引用计数决定起停：
- * 第一个任务把服务拉起来，最后一个任务结束才停，中间多个任务共用同一条通知。
+ * 并存，通知栏里会同时挂着两条进度。现在两者合成一个服务，按「还有没有在跑的 job」
+ * 决定起停：第一个任务把服务拉起来，最后一个任务结束才停，中间多个任务共用同一条通知，
+ * 且停只能用 stopSelfResult，免得把期间新到的任务一起停掉。
  */
 class InstallForegroundService : Service(), KoinComponent {
     private val processor: InstallTaskProcessor by inject()
@@ -36,9 +36,6 @@ class InstallForegroundService : Service(), KoinComponent {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = ConcurrentHashMap<String, Job>()
     private val jobLock = Any()
-
-    // 同时在跑的任务数：归零才允许停服务，避免一个任务结束就把别人的下载掐掉
-    private val activeCount = AtomicInteger(0)
 
     // 下载/安装期间持有唤醒锁与 WLAN 锁：否则息屏或切后台后 CPU 进入休眠、
     // WLAN 进入省电模式，TCP 连接会静默停摆，看起来就像"被冻结"。
@@ -70,18 +67,21 @@ class InstallForegroundService : Service(), KoinComponent {
                     runCatching { processor.onUnhandledFailure(taskId, error) }
                 }
             } finally {
-                synchronized(jobLock) { jobs.remove(taskId, runningJob) }
-                // 最后一个任务收尾时才撤通知、停自己；还有别的任务在跑就继续挂着
-                if (activeCount.decrementAndGet() <= 0) {
-                    activeCount.set(0)
-                    stopForegroundAndNotify()
-                    stopSelf()
+                // 先摘掉自己再看还有没有别的任务：两个条件缺一不可。
+                // 只按任务数会漏掉「上一个刚收尾、新一条 startService 刚到」的空档；
+                // 只按 startId 又会停掉「自己是最新那条、但更早的任务还在跑」的情况。
+                val idle = synchronized(jobLock) {
+                    jobs.remove(taskId, runningJob)
+                    jobs.isEmpty()
                 }
+                // stopSelfResult 在期间有更新 startId 时返回 false：保持前台，留给那条自己收尾。
+                // 原来无条件 stopSelf() 会把刚接手的新任务一起停掉，onDestroy 的 scope.cancel()
+                // 再让它的记录停在 QUEUED / DOWNLOADING，表现为「刚点下载就变成已暂停」。
+                if (idle && stopSelfResult(startId)) stopForegroundAndNotify()
             }
         }
         val shouldStart = synchronized(jobLock) {
             if (jobs.putIfAbsent(taskId, candidate) == null) {
-                activeCount.incrementAndGet()
                 true
             } else {
                 false

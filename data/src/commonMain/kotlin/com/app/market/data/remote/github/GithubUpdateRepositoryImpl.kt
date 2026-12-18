@@ -82,6 +82,9 @@ private const val MAX_STAR_PAGES = 10
 /** 并发翻页时同时在飞的页数。串行翻 3 页在国内网络下约 5 秒，并发后约等于一趟往返。 */
 private const val STAR_FETCH_CONCURRENCY = 3
 
+/** 「这个仓库发不发 apk」的进程内缓存上限，攒满整轮清掉。 */
+private const val APK_CACHE_LIMIT = 500
+
 @OptIn(ExperimentalTime::class)
 internal class GithubUpdateRepositoryImpl(
     private val client: HttpClient,
@@ -447,19 +450,38 @@ internal class GithubUpdateRepositoryImpl(
     }
 
     override suspend fun hasApkRelease(owner: String, repo: String): Result<Boolean> = runCatching {
-        val json = requestGet("https://api.github.com/repos/$owner/$repo/releases?per_page=1")
-        val latest = json.jsonArray.firstOrNull() as? JsonObject ?: return@runCatching false
-        val result = (latest["assets"] as? JsonArray)
-            ?.mapNotNull { it as? JsonObject }
-            ?.any { it.optString("name").endsWith(".apk", ignoreCase = true) }
-            ?: false
+        // 只看最新一条会误判：带 token 时草稿也在列表里，最新那条可能只是草稿、
+        // 或者只挂了源码包；往前多看几条，任一条带 .apk 就算这个仓库确实发 APK。
+        val json = requestGet("https://api.github.com/repos/$owner/$repo/releases?per_page=5")
+        val result = json.jsonArray
+            .mapNotNull { it as? JsonObject }
+            .filterNot { it.optBoolean("draft") }
+            .any { release ->
+                (release["assets"] as? JsonArray)
+                    ?.mapNotNull { it as? JsonObject }
+                    ?.any { it.optString("name").endsWith(".apk", ignoreCase = true) } == true
+            }
         // 查过就记住，下次搜索直接用，不再为同一个仓库重复花额度
-        apkCache["$owner/$repo"] = result
+        rememberApk(owner, repo, result)
         result
     }
 
     /** 已知「有没有 apk」的仓库（本次进程内查过的）。 */
     private val apkCache = mutableMapOf<String, Boolean>()
+
+    /**
+     * 缓存键统一小写：GitHub 的 owner/repo 大小写不敏感，而这里的来源有两拨——
+     * 发现页拿搜索接口的规范大小写，星标/跟踪拿用户输入或 HTML 里的写法。
+     * 不归一就会出现同一仓库两种键互相打不中，缓存形同虚设，白烧 60 次/小时的额度。
+     */
+    private fun rememberApk(owner: String, repo: String, hasApk: Boolean) {
+        // 进程内小缓存，攒满就整轮清掉，避免长期运行后无限膨胀
+        if (apkCache.size >= APK_CACHE_LIMIT) apkCache.clear()
+        apkCache["$owner/$repo".lowercase()] = hasApk
+    }
+
+    private fun cachedApk(owner: String, repo: String): Boolean? =
+        apkCache["$owner/$repo".lowercase()]
 
     override val wifiOnly: StateFlow<Boolean> = preferences
         .observe(GithubPreferenceKeys.WifiOnly)
@@ -613,7 +635,7 @@ internal class GithubUpdateRepositoryImpl(
                         description = "",
                         language = "",
                         updatedAt = "",
-                        hasApk = apkCache["$o/$r"] ?: false,
+                        hasApk = cachedApk(o, r) ?: false,
                     )
                 }
             }
@@ -809,7 +831,7 @@ internal class GithubUpdateRepositoryImpl(
         val updatedAt = obj.optString("updated_at").take(10)
         val archived = obj.optString("archived").toBooleanStrictOrNull() ?: false
         val stars = obj.optString("stargazers_count").toIntOrNull() ?: 0
-        val hasApk = apkCache["$owner/$name"] ?: false
+        val hasApk = cachedApk(owner, name) ?: false
         val updatedRecent = isUpdatedRecent(updatedAt)
         val topics = (obj["topics"] as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.content?.trim()?.takeIf { t -> t.isNotEmpty() } }
