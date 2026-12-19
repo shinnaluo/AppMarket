@@ -781,20 +781,20 @@ private fun GithubSearchResults(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = if (repo.fullName in state.tracked) {
+                        text = if (state.isTracked(repo)) {
                             stringResource(Res.string.tracked)
                         } else {
                             stringResource(Res.string.add_tracking)
                         },
                         style = MiuixTheme.textStyles.footnote1,
                         fontWeight = FontWeight.Bold,
-                        color = if (repo.fullName in state.tracked) {
+                        color = if (state.isTracked(repo)) {
                             MiuixTheme.colorScheme.onSurfaceVariantSummary
                         } else {
                             MiuixTheme.colorScheme.primary
                         },
                         modifier = Modifier
-                            .clickable(enabled = repo.fullName !in state.tracked) { onTrack(repo) }
+                            .clickable(enabled = !state.isTracked(repo)) { onTrack(repo) }
                             .padding(top = 4.dp),
                     )
                     // 只留 UiState.hasApk 一份判定，别在 UI 里再写一遍同样的兜底

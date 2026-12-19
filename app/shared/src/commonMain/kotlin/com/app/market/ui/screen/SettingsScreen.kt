@@ -559,7 +559,7 @@ private fun AppSelfUpdatePreference(viewModel: com.app.market.viewmodel.GithubUp
             // tag 是非空 String，以前写成 `item.tag != null` 恒真，
             // 结果「还没有正式版」那条文案永远走不到，空仓库会被显示成「已是最新 」
             val text = when {
-                item.error != null -> stringResource(Res.string.check_failed, item.error.orEmpty())
+                item.error != null -> stringResource(Res.string.check_failed, checkFailureText(item.error.orEmpty()))
                 item.tag.isBlank() -> stringResource(Res.string.no_release_ever)
                 item.hasUpdate -> stringResource(Res.string.new_version_found, item.tag)
                 else -> stringResource(Res.string.already_latest, item.tag)

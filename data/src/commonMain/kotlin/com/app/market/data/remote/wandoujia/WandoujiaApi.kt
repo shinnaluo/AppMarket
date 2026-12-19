@@ -138,11 +138,11 @@ internal class WandoujiaApi(
         }
         val root = postM90("/api/resource.app.checkUpdateV1", envelope)
         requireSuccess(root, "更新检查")
-        val installedByPackage = installed.associateBy(InstalledPackage::packageName)
+        val installedByPackage = installed.associateBy { it.packageName.lowercase() }
         val updates = root.wdjObject("data").wdjArray("content")
         return (0 until (updates?.size ?: 0)).mapNotNull { index ->
             val json = updates.wdjObjectAt(index) ?: return@mapNotNull null
-            val local = installedByPackage[json.wdjString("packageName")] ?: return@mapNotNull null
+            val local = installedByPackage[json.wdjString("packageName").lowercase()] ?: return@mapNotNull null
             val remote = parseWandoujiaApp(json, detailSizeInKib = true) ?: return@mapNotNull null
             if (remote.versionCode <= local.versionCode) return@mapNotNull null
             remote.copy(
@@ -152,7 +152,7 @@ internal class WandoujiaApi(
                 installedSplits = local.splits,
                 isSystemApp = local.isSystemApp,
             )
-        }
+        }.distinctBy { it.packageName.lowercase() }
     }
 
     suspend fun historicalVersions(
@@ -326,7 +326,7 @@ internal fun parseWandoujiaSearch(root: JsonObject, page: Int): SearchPage {
     val content = service.wdjObject("data").wdjArray("content")
     val items = (0 until (content?.size ?: 0)).mapNotNull { index ->
         content.wdjObjectAt(index)?.let { parseWandoujiaApp(it, detailSizeInKib = false) }
-    }
+    }.distinctBy { it.packageName.lowercase() }
     // 协议没有可靠的末页标记；空页停止，允许最后一页后多探测一次。
     return SearchPage(items = items, hasMore = content?.isNotEmpty() == true && page < 99)
 }
