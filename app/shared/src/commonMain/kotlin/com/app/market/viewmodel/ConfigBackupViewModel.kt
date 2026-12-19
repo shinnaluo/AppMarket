@@ -86,6 +86,9 @@ class ConfigBackupViewModel(
 
     /** 用户在系统文件选择器里挑了一份文件。 */
     fun importText(name: String, text: String?) {
+        // 与 export / importLatest 同一把互斥闸：导入期间再选一份文件会和上一轮交错写偏好
+        // （tracked 整批替换、settings 逐项写），仓库层导入没有锁，两轮并发结果会混合。
+        if (_uiState.value.busy) return
         if (text == null) {
             viewModelScope.launch {
                 _uiState.value = ConfigBackupUiState(message = getString(Res.string.backup_read_failed))

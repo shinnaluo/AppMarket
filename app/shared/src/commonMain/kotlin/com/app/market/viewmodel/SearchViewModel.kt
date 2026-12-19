@@ -154,6 +154,7 @@ class SearchViewModel(
         if (value.isBlank()) {
             searchJob?.cancel()
             searchJob = null
+            probeJob?.cancel()
             _uiState.update {
                 it.copy(
                     keyword = value,
@@ -176,6 +177,7 @@ class SearchViewModel(
         // repopulates the just-cancelled search.
         searchJob?.cancel()
         searchJob = null
+        probeJob?.cancel()
         _uiState.update {
             it.copy(
                 keyword = "",
@@ -211,6 +213,7 @@ class SearchViewModel(
 
     private fun executeSearch(keyword: String, recordHistory: Boolean, keepResults: Boolean) {
         searchJob?.cancel()
+        probeJob?.cancel()
         _uiState.update {
             it.copy(
                 loading = true,
@@ -286,7 +289,12 @@ class SearchViewModel(
                     }
                 }.awaitAll()
             }
-            if (_uiState.value.keyword.trim() != keyword) return@launch
+            val current = _uiState.value
+            // 关键词或来源在探测途中变了：这轮结果属于上一次搜索，不能回写到新页面
+            if (current.keyword.trim() != keyword || current.source != exclude) {
+                _uiState.update { it.copy(probingOtherSources = false) }
+                return@launch
+            }
             _uiState.update {
                 it.copy(
                     probingOtherSources = false,
