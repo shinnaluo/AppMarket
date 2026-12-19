@@ -52,3 +52,30 @@ full-package fallback and patch metadata. `data/androidMain` downloads and verif
 temporary workspace, synthesizes and verifies the complete APK, then streams that APK through the
 same installer/Download outputs used by full-package requests. Split APK updates always use their
 full artifacts.
+
+## Downloads and Saved Packages
+
+Downloads sit behind `domain.repository.DownloadRepository`. Android streams into the install
+pipeline staging directory, Desktop writes into its own `.staging` root with resumable `Range`
+requests, and both expose the same task-keyed state so the UI can pause, resume, retry, or clear a
+task without knowing the platform. Staging cleanup is scoped to task-owned files only; published
+installers, external launchers, and user-visible packages are never removed by housekeeping.
+
+`SavedPackageRepository` indexes the packages that were kept after a download, so the app can
+reinstall or delete them by package id rather than guessing file names. Index and storage are
+reconciled on read: entries whose URI is gone are dropped, and a missing index is rebuilt from the
+stored artifacts.
+
+GitHub release assets additionally go through `DownloadRoutePlanner` and
+`DownloadMirrorRepository`: candidate mirrors are probed with a short timeout, the winning route is
+cached for a bounded TTL, and repeatedly failing routes are penalised so the next request starts
+from a route that actually works.
+
+## Configuration Backup
+
+`ConfigBackupRepository` serialises the user-visible preferences (source order, filters, language,
+theme, ignores, search/update history, tracked repositories) into a single versioned document.
+Fields are matched by key presence rather than by position, so an older backup never blanks a newer
+setting, and secrets are only written when explicitly requested. Every import path - file picker,
+latest-file import, and pasted text - funnels through one busy gate, so two imports can never race
+on the same settings.
