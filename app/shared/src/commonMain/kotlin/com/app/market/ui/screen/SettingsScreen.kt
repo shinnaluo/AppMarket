@@ -111,6 +111,7 @@ import com.app.market.resources.remove_search_ads_summary
 import com.app.market.resources.saved_packages
 import com.app.market.resources.saved_packages_summary
 import com.app.market.resources.search_source_order
+import com.app.market.resources.search_source_order_entry_summary
 import com.app.market.resources.show_app_comments
 import com.app.market.resources.show_app_comments_summary
 import com.app.market.resources.show_promotions
