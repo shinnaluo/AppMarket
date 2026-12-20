@@ -71,6 +71,34 @@ GitHub release assets additionally go through `DownloadRoutePlanner` and
 cached for a bounded TTL, and repeatedly failing routes are penalised so the next request starts
 from a route that actually works.
 
+## Package Identity Normalisation
+
+Every third-party source correlates a server-provided package name with the real installed set, so
+that step is normalised instead of compared raw. Huawei, Honor, Samsung, TapTap, OPPO, vivo and
+Wandoujia all build their lookup maps with `trim().lowercase()` and look up with the same
+normalised key; single-item filters use `equals(..., ignoreCase = true)` where a map is not
+involved. Update results are then de-duplicated by lowercase package name, so a server that returns
+`com.example.app` and `COM.EXAMPLE.APP` as two rows cannot produce two update entries or hide the
+higher `versionCode` in a second group.
+
+Search streams follow the same rule at the protocol layer, before results reach the ViewModel:
+deduplication is by lowercase package name (Samsung dedups by `guid`/`productId` instead, and the
+official Xiaomi source keeps its historical raw-value `distinctBy` because it matches on its own
+namespace). `SearchViewModel.mergeApps` still merges across pages by raw key; the protocol layer is
+what keeps one page from showing the same app twice.
+
+The Mi source is deliberately excluded from this normalisation: its package names come from the same
+namespace as the installed set, so raw comparison is the intended behaviour there.
+
+## Error Reporting
+
+Checks and downloads report failures as a machine-readable `code|detail` string
+(`net_dns|host`, `timeout`, `rate_limit|403`, `auth|401`, `not_found|404`, `unknown|detail`). That
+string never reaches the UI verbatim: `checkFailureText` splits the code from the detail, maps the
+code onto a localised sentence, and only falls back to keyword matching for the legacy plain-text
+form. Every surface that renders a check result - settings self-check card, GitHub list rows, fork
+pane, update detail - goes through that helper, so no screen can leak a raw code.
+
 ## Configuration Backup
 
 `ConfigBackupRepository` serialises the user-visible preferences (source order, filters, language,

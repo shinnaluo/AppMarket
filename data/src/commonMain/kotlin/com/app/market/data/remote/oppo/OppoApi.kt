@@ -177,7 +177,7 @@ internal class OppoApi(
         // same upgrade response. This is a metadata lookup, not a retry loop.
         val resource = if (installed.versionCode > 0L) {
             requestUpdates(listOf(installed), profile, region)
-                .filter { it.packageName == app.packageName && it.versionCode == app.versionCode }
+                .filter { it.packageName.equals(app.packageName, ignoreCase = true) && it.versionCode == app.versionCode }
                 .maxByOrNull(OppoResource::versionCode)
         } else {
             null
@@ -197,9 +197,10 @@ internal class OppoApi(
     ): List<MarketAppInfo> {
         if (installed.isEmpty()) return emptyList()
         val region = profileStore.currentOppoStoreRegion()
-        val byPackage = requestUpdates(installed, profile, region).groupBy { it.packageName }
+        val byPackage = requestUpdates(installed, profile, region)
+            .groupBy { it.packageName.trim().lowercase() }
         return installed.mapNotNull { local ->
-            byPackage[local.packageName]
+            byPackage[local.packageName.trim().lowercase()]
                 .orEmpty()
                 .filter { it.versionCode > local.versionCode }
                 .maxByOrNull { it.versionCode }
@@ -221,7 +222,7 @@ internal class OppoApi(
             installedBy = request.installedBy,
         )
         val candidates = requestUpdates(listOf(installed), profile, region)
-            .filter { it.packageName == request.packageName }
+            .filter { it.packageName.equals(request.packageName, ignoreCase = true) }
         val latest = candidates.maxByOrNull { it.versionCode }
         if (latest != null && latest.versionCode > request.versionCode) {
             return com.app.market.domain.model.update.ManualUpdateResult(

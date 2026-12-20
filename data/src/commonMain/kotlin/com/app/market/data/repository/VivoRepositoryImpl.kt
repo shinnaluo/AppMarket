@@ -172,7 +172,7 @@ internal class VivoRepositoryImpl(
         if (app.isVivoSelfUpdate()) return@withContext selfDownloadMeta(app)
         val local = resolveInstalled(app)
         val entry = updateApi.checkManualUpdate(local)
-            .filter { it.packageName == app.packageName && it.versionCode >= app.versionCode }
+            .filter { it.packageName.equals(app.packageName, ignoreCase = true) && it.versionCode >= app.versionCode }
             .maxByOrNull(VivoUpdateEntry::versionCode)
             ?: VivoUpdateEntry(
                 appId = app.appId,
@@ -207,17 +207,20 @@ internal class VivoRepositoryImpl(
             val selfCandidates = eligible
             val selfDeferred = async { updateApi.checkSelfUpdates(selfCandidates) }
             val regularEntries = regularDeferred.await()
-                .groupBy(VivoUpdateEntry::packageName)
+                .groupBy { it.packageName.lowercase() }
                 .mapValues { (_, values) -> values.maxByOrNull(VivoUpdateEntry::versionCode) }
             val discoveredSelfEntries = selfDeferred.await()
                 .filter { entry ->
-                    val local = selfCandidates.firstOrNull { it.packageName == entry.packageName }
+                    val local = selfCandidates.firstOrNull {
+                        it.packageName.equals(entry.packageName, ignoreCase = true)
+                    }
                     local != null && entry.versionCode > local.versionCode
                 }
             val slots = Semaphore(MAX_CONCURRENT_SELF_PATCH_QUERIES)
             val selfEntries = discoveredSelfEntries.mapNotNull { discovered ->
-                val local = selfCandidates.firstOrNull { it.packageName == discovered.packageName }
-                    ?: return@mapNotNull null
+                val local = selfCandidates.firstOrNull {
+                    it.packageName.equals(discovered.packageName, ignoreCase = true)
+                } ?: return@mapNotNull null
                 async {
                     slots.withPermit {
                         val prepared = prepareHash(local)
@@ -228,7 +231,8 @@ internal class VivoRepositoryImpl(
                             runCatching {
                                 updateApi.checkSelfUpdate(prepared, manual = false, appSha256 = sha256)
                             }.getOrNull()?.takeIf {
-                                it.packageName == discovered.packageName && it.versionCode >= discovered.versionCode
+                                it.packageName.equals(discovered.packageName, ignoreCase = true) &&
+                                        it.versionCode >= discovered.versionCode
                             }
                         }
                         (enriched ?: discovered) to prepared
@@ -240,16 +244,16 @@ internal class VivoRepositoryImpl(
             } else {
                 runCatching {
                     val packages = selfEntries.map { (_, local) -> local }
-                    updateApi.catalog(packages).associateBy(VivoUpdateEntry::packageName)
+                    updateApi.catalog(packages).associateBy { it.packageName.lowercase() }
                 }.getOrDefault(emptyMap())
             }
             val regularApps = eligible.mapNotNull { local ->
-                val entry = regularEntries[local.packageName] ?: return@mapNotNull null
+                val entry = regularEntries[local.packageName.lowercase()] ?: return@mapNotNull null
                 if (entry.versionCode <= local.versionCode) return@mapNotNull null
                 entry.toApp(local)
             }
             val selfApps = selfEntries.map { (entry, local) ->
-                entry.toApp(local, catalog[entry.packageName]?.toApp(local))
+                entry.toApp(local, catalog[entry.packageName.lowercase()]?.toApp(local))
             }
             mergeVivoUpdates(regularApps, selfApps)
         }
@@ -275,7 +279,7 @@ internal class VivoRepositoryImpl(
             if (selfUpdate != null && selfUpdate.versionCode > request.versionCode) {
                 val catalog = runCatching { updateApi.catalog(listOf(installed)) }
                     .getOrDefault(emptyList())
-                    .firstOrNull { it.packageName == request.packageName }
+                    .firstOrNull { it.packageName.equals(request.packageName, ignoreCase = true) }
                     ?.toApp(installed)
                 return@withContext ManualUpdateResult(
                     status = ManualUpdateStatus.UPDATE_AVAILABLE,
@@ -283,9 +287,10 @@ internal class VivoRepositoryImpl(
                 )
             }
             val candidates = updateApi.checkManualUpdate(installed)
-                .filter { it.packageName == request.packageName }
+                .filter { it.packageName.equals(request.packageName, ignoreCase = true) }
             val catalog = if (candidates.isEmpty()) {
-                updateApi.catalog(listOf(installed)).filter { it.packageName == request.packageName }
+                updateApi.catalog(listOf(installed))
+                    .filter { it.packageName.equals(request.packageName, ignoreCase = true) }
             } else {
                 emptyList()
             }
@@ -299,7 +304,7 @@ internal class VivoRepositoryImpl(
                 val recognizedBySummary = if (latest == null) {
                     runCatching { updateApi.summary(listOf(request.packageName)) }
                         .getOrDefault(emptyList())
-                        .any { it.packageName == request.packageName }
+                        .any { it.packageName.equals(request.packageName, ignoreCase = true) }
                 } else {
                     false
                 }
@@ -350,7 +355,10 @@ internal class VivoRepositoryImpl(
         val prepared = prepareHash(local)
         val sha256 = selfPatchSha256(prepared)
         val entry = updateApi.checkSelfUpdate(prepared, manual = true, appSha256 = sha256)
-            ?.takeIf { it.packageName == app.packageName && it.versionCode >= app.versionCode }
+            ?.takeIf {
+                it.packageName.equals(app.packageName, ignoreCase = true) &&
+                        it.versionCode >= app.versionCode
+            }
             ?: throw IllegalStateException("vivo 未返回 ${app.displayName} 的系统更新下载信息")
         val hash = entry.sha256.ifBlank { entry.md5 }
         val patchCandidate = vivoSelfPatch(entry, prepared)
@@ -565,8 +573,9 @@ internal fun mergeVivoUpdates(
 ): List<MarketAppInfo> {
     val merged = LinkedHashMap<String, MarketAppInfo>(regular.size + selfUpdates.size)
     (regular + selfUpdates).forEach { app ->
-        val current = merged[app.packageName]
-        if (current == null || app.versionCode > current.versionCode) merged[app.packageName] = app
+        val key = app.packageName.lowercase()
+        val current = merged[key]
+        if (current == null || app.versionCode > current.versionCode) merged[key] = app
     }
     return merged.values.toList()
 }

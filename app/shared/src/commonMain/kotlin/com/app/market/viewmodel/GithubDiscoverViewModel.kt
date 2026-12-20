@@ -33,6 +33,7 @@ data class GithubDiscoverUiState(
     val query: String = "",
     val items: List<GithubRepoSummary> = emptyList(),
     val message: String? = null,
+    /** 已跟踪的仓库：元素为 `owner/repo` 小写全名，与分组 keys 口径一致。 */
     val tracked: Set<String> = emptySet(),
     val username: String = "",
     val page: Int = 1,
@@ -47,6 +48,10 @@ data class GithubDiscoverUiState(
     val apkState: Map<String, Boolean?> = emptyMap(),
 ) {
     fun hasApk(repo: GithubRepoSummary): Boolean = apkState[repo.fullName] ?: repo.hasApk
+
+    /** 判「同一个仓库」忽略大小写：GitHub 命名空间本来就不区分大小写。 */
+    fun isTracked(repo: GithubRepoSummary): Boolean =
+        "${repo.owner.trim().lowercase()}/${repo.name.trim().lowercase()}" in tracked
 
     /** 结果里出现过的语言，按名称排序，供语言 chip 轮换。 */
     val languages: List<String>
@@ -76,6 +81,14 @@ class GithubDiscoverViewModel(
 
     init {
         viewModelScope.launch { _history.value = historyStore.load() }
+        // 回填已跟踪仓库：冷启动/重进搜索页时，早已跟踪的仓库要回显「已跟踪」，
+        // 不能只靠本次会话内刚加的那几条；键统一小写 owner/repo，判同仓库忽略大小写。
+        viewModelScope.launch {
+            repo.tracked.collect { list ->
+                val keys = list.map { "${it.owner.trim().lowercase()}/${it.repo.trim().lowercase()}" }.toSet()
+                _uiState.update { it.copy(tracked = keys) }
+            }
+        }
     }
 
     fun removeHistory(keyword: String) {
@@ -260,19 +273,26 @@ class GithubDiscoverViewModel(
     fun track(item: GithubRepoSummary) {
         viewModelScope.launch {
             _uiState.update { it.copy(message = null) }
+            // 早已在跟踪列表里：add 会因 sameTarget 命中返回 false，这是幂等成功，
+            // 不能再报「加入跟踪失败」，回显已跟踪即可。
+            if (_uiState.value.isTracked(item)) {
+                _uiState.update { it.copy(message = getString(Res.string.github_tracked_ok, item.fullName)) }
+                return@launch
+            }
             val pkg = probe.probe(item.owner, item.name).getOrDefault("")
             if (pkg.isBlank()) {
                 _uiState.update { it.copy(message = getString(Res.string.github_pkg_unreadable)) }
                 return@launch
             }
             val ok = repo.add(item.owner, item.name, pkg, item.name)
+            val already = _uiState.value.isTracked(item)
+            val key = "${item.owner.trim().lowercase()}/${item.name.trim().lowercase()}"
             _uiState.update {
                 it.copy(
-                    tracked = if (ok) it.tracked + item.fullName else it.tracked,
-                    message = if (ok) {
-                        getString(Res.string.github_tracked_ok, item.fullName)
-                    } else {
-                        getString(Res.string.github_track_failed)
+                    tracked = if (ok || already) it.tracked + key else it.tracked,
+                    message = when {
+                        ok || already -> getString(Res.string.github_tracked_ok, item.fullName)
+                        else -> getString(Res.string.github_track_failed)
                     },
                 )
             }
