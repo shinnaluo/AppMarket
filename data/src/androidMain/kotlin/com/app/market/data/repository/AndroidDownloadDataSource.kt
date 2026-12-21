@@ -182,14 +182,15 @@ internal class AndroidDownloadDataSource(
                 .onFailure { error ->
                     val message = error.message ?: "Saved package is unavailable"
                     publishFailureAction(InstallFailureCode.STORAGE, message)
-                    mutableStates.update { states ->
-                        states + (packageName to current.copy(
-                            phase = DownloadPhase.FAILED,
-                            savedPackageId = null,
-                            errorMessage = message,
-                            failureCode = InstallFailureCode.STORAGE,
-                        ))
-                    }
+                    // 失败态必须经统一漏斗同时下发 states 与 taskStates，
+                    // 只写 states 会让按 taskKey 订阅的历史版本列表保留旧的已下载/已保存状态。
+                    val failedState = current.copy(
+                        phase = DownloadPhase.FAILED,
+                        savedPackageId = null,
+                        errorMessage = message,
+                        failureCode = InstallFailureCode.STORAGE,
+                    )
+                    publishTransientState(failedState)
                     runCatching {
                         tasks.all()
                             .filter { it.request.packageName == packageName }

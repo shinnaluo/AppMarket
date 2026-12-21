@@ -174,26 +174,43 @@ class InstallerSettingsViewModel(
         if (persistedPackage.isNotBlank() && selectedPackage.isBlank()) {
             controller.setThirdPartyInstallerPackage("")
         }
-        _uiState.value = InstallerSettingsUiState(
-            mode = mode,
-            saveToDownloads = controller.saveToDownloads(),
-            downloadTarget = controller.downloadTarget(),
-            userActionNotRequiredConfigurable = controller.userActionNotRequiredConfigurable(),
-            userActionNotRequiredEnabled = controller.userActionNotRequiredEnabled(),
-            deltaUpdateSupported = controller.deltaUpdateSupported(),
-            deltaUpdateEnabled = controller.deltaUpdateEnabled(),
-            deltaFallbackNoticeEnabled = controller.deltaFallbackNoticeEnabled(),
-            focusNotificationSupported = controller.focusNotificationSupported(),
-            xiaomiIslandSupported = controller.xiaomiIslandSupported(),
-            xiaomiIslandOptimizationEnabled = controller.xiaomiIslandOptimizationEnabled(),
-            installationSupported = installationSupported,
-            backgroundProtectionSupported = platform.backgroundDownloadProtectionSupported,
-            backgroundProtected = platform.isBackgroundDownloadProtected(),
-            fullScreenIntentConfigurable = platform.fullScreenIntentConfigurable,
-            fullScreenIntentAllowed = platform.isFullScreenIntentAllowed(),
-            installerCandidates = candidates,
-            thirdPartyInstallerPackage = selectedPackage,
-        )
+        // 读取链路上的值先提局部变量；末尾用 update copy 合并，
+        // 不能整体重建 _uiState：另一路 reloadMirrors() 可能已写入线路列表与自动选择，
+        // 整体赋值会把它们重置成缺省。
+        val saveToDownloads = controller.saveToDownloads()
+        val downloadTarget = controller.downloadTarget()
+        val uanrConfigurable = controller.userActionNotRequiredConfigurable()
+        val uanrEnabled = controller.userActionNotRequiredEnabled()
+        val deltaSupported = controller.deltaUpdateSupported()
+        val deltaEnabled = controller.deltaUpdateEnabled()
+        val deltaFallback = controller.deltaFallbackNoticeEnabled()
+        val focusSupported = controller.focusNotificationSupported()
+        val islandSupported = controller.xiaomiIslandSupported()
+        val islandEnabled = controller.xiaomiIslandOptimizationEnabled()
+        val backgroundProtected = platform.isBackgroundDownloadProtected()
+        val fullScreenIntentAllowed = platform.isFullScreenIntentAllowed()
+        _uiState.update { current ->
+            current.copy(
+                mode = mode,
+                saveToDownloads = saveToDownloads,
+                downloadTarget = downloadTarget,
+                userActionNotRequiredConfigurable = uanrConfigurable,
+                userActionNotRequiredEnabled = uanrEnabled,
+                deltaUpdateSupported = deltaSupported,
+                deltaUpdateEnabled = deltaEnabled,
+                deltaFallbackNoticeEnabled = deltaFallback,
+                focusNotificationSupported = focusSupported,
+                xiaomiIslandSupported = islandSupported,
+                xiaomiIslandOptimizationEnabled = islandEnabled,
+                installationSupported = installationSupported,
+                backgroundProtectionSupported = platform.backgroundDownloadProtectionSupported,
+                backgroundProtected = backgroundProtected,
+                fullScreenIntentConfigurable = platform.fullScreenIntentConfigurable,
+                fullScreenIntentAllowed = fullScreenIntentAllowed,
+                installerCandidates = candidates,
+                thirdPartyInstallerPackage = selectedPackage,
+            )
+        }
     }
 
     // 从系统设置返回后状态会变，页面回到前台时重新读一次

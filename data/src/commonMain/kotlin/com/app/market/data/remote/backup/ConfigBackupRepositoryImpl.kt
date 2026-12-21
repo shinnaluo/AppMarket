@@ -1,10 +1,20 @@
 package com.app.market.data.remote.backup
 
+import com.app.market.data.install.network.MirrorPreferenceKeys
+import com.app.market.data.local.PreferencesDataSource
 import com.app.market.domain.model.github.GithubGroup
 import com.app.market.domain.model.github.GithubTrackedApp
+import com.app.market.domain.model.installer.DownloadTarget
 import com.app.market.domain.model.installer.InstallerMode
 import com.app.market.domain.model.market.AppSource
 import com.app.market.domain.model.preference.HomePage
+import com.app.market.domain.model.profile.MarketProfile
+import com.app.market.domain.model.profile.MarketProfileFields
+import com.app.market.domain.model.profile.OppoRequestContext
+import com.app.market.domain.model.profile.OppoStoreRegion
+import com.app.market.domain.model.profile.ProfileSource
+import com.app.market.domain.model.profile.SamsungRequestContext
+import com.app.market.domain.model.profile.SamsungStoreRegion
 import com.app.market.domain.model.update.IgnoredUpdate
 import com.app.market.domain.model.update.UpdateHistoryEntry
 import com.app.market.domain.repository.BackupImportResult
@@ -12,6 +22,7 @@ import com.app.market.domain.repository.ConfigBackupRepository
 import com.app.market.domain.repository.GithubForkRepository
 import com.app.market.domain.repository.GithubUpdateRepository
 import com.app.market.domain.repository.InstallerPreferencesRepository
+import com.app.market.domain.repository.ProfileRepository
 import com.app.market.domain.repository.SearchHistoryRepository
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.domain.repository.UpdateHistoryRepository
@@ -36,6 +47,11 @@ import kotlinx.serialization.json.put
  * 这样两边文件互导都能用。
  *
  * AppMarket 只支持 github_repository 一种来源，其它来源（gitlab / 直链 / f-droid）导入时跳过并计数。
+ *
+ * 除 G-Update 那套字段外，这里还多带三块只属于本应用的配置：
+ * `forkIgnored`（Fork 跟进页的忽略清单）、`mirror`（下载线路：自动择优 / 启用项 / 自建线路）、
+ * `deviceProfile`（各应用源的字段覆盖、当前模板、OPPO 与三星店面区域及请求上下文）。
+ * 老版本导入时看不到这三块就跳过，向前兼容。
  */
 @OptIn(ExperimentalTime::class)
 internal class ConfigBackupRepositoryImpl(
@@ -47,6 +63,8 @@ internal class ConfigBackupRepositoryImpl(
     private val searchHistory: SearchHistoryRepository,
     private val updateHistory: UpdateHistoryRepository,
     private val installer: InstallerPreferencesRepository,
+    private val profile: ProfileRepository,
+    private val preferences: PreferencesDataSource,
 ) : ConfigBackupRepository {
 
     override suspend fun export(includeToken: Boolean): String {
@@ -87,6 +105,12 @@ internal class ConfigBackupRepositoryImpl(
                 "updateHistory",
                 buildJsonArray { updateHistory.entries.value.forEach { add(historyJson(it)) } },
             )
+            put(
+                "forkIgnored",
+                buildJsonArray { fork.ignoredForks.value.sorted().forEach { add(JsonPrimitive(it)) } },
+            )
+            put("mirror", mirrorJson())
+            put("deviceProfile", deviceProfileJson())
             if (includeToken) {
                 val token = fork.token.value
                 if (token.isNotBlank()) put("token", token)
@@ -153,6 +177,9 @@ internal class ConfigBackupRepositoryImpl(
 
         val appliedSettings = importSettings(root["settings"] as? JsonObject)
         val appliedExtra = importLists(holder, root)
+        val appliedProfile = importDeviceProfile(
+            (holder["deviceProfile"] as? JsonObject) ?: (root["deviceProfile"] as? JsonObject)
+        )
 
         var tokenApplied = false
         val token = root.str("token")
@@ -163,7 +190,7 @@ internal class ConfigBackupRepositoryImpl(
         return BackupImportResult(
             tracked = imported,
             skipped = skipped,
-            settings = appliedSettings + appliedExtra,
+            settings = appliedSettings + appliedExtra + appliedProfile,
             token = tokenApplied,
         )
     }
@@ -330,6 +357,34 @@ internal class ConfigBackupRepositoryImpl(
                 applied += groups.size
             }
         }
+        // Fork 跟进页的忽略清单：同 starIgnored 的口径，逐条补，不清空本机已有
+        val forkArray = (holder["forkIgnored"] as? JsonArray) ?: (root["forkIgnored"] as? JsonArray)
+        if (forkArray != null) {
+            val existingForks = fork.ignoredForks.value.map { it.lowercase() }.toSet()
+            forkArray.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf { v -> v.isNotBlank() } }
+                .forEach { full ->
+                    if (full.lowercase() !in existingForks) {
+                        fork.ignoreFork(full)
+                        applied++
+                    }
+                }
+        }
+        // 下载线路：自动择优 / 启用清单 / 自建线路原样回写，编码由 DownloadMirrorRepository 负责
+        val mirror = (holder["mirror"] as? JsonObject) ?: (root["mirror"] as? JsonObject)
+        if (mirror != null) {
+            mirror.bool("autoSelect")?.let {
+                preferences.put(MirrorPreferenceKeys.AutoSelect, it)
+                applied++
+            }
+            mirror.str("enabled").takeIf { it.isNotBlank() }?.let {
+                preferences.put(MirrorPreferenceKeys.Enabled, it)
+                applied++
+            }
+            mirror.str("custom").takeIf { it.isNotBlank() }?.let {
+                preferences.put(MirrorPreferenceKeys.Custom, it)
+                applied++
+            }
+        }
         return applied
     }
 
@@ -387,6 +442,7 @@ internal class ConfigBackupRepositoryImpl(
                 put("mode", installer.mode().key)
                 put("thirdPartyPackage", installer.thirdPartyInstallerPackage())
                 put("saveToDownloads", installer.saveToDownloads())
+                put("downloadTarget", installer.downloadTarget().key)
                 if (installer.userActionNotRequiredConfigurable()) {
                     put("userActionNotRequired", installer.userActionNotRequiredEnabled())
                 }
@@ -511,6 +567,195 @@ internal class ConfigBackupRepositoryImpl(
                     applied++
                 }
             }
+            // 下载位置（内置下载器 / 系统下载器 / 浏览器）：安装器设置页里能看到，以前没带
+            if (block.containsKey("downloadTarget")) {
+                block.str("downloadTarget").takeIf { it.isNotBlank() }?.let {
+                    installer.setDownloadTarget(DownloadTarget.fromKey(it))
+                    applied++
+                }
+            }
+        }
+        return applied
+    }
+
+    /** 下载线路：只存用户改过的三样，编码仍归 DownloadMirrorRepository 管。 */
+    private suspend fun mirrorJson(): JsonObject = buildJsonObject {
+        put("autoSelect", preferences.read(MirrorPreferenceKeys.AutoSelect))
+        put("enabled", preferences.read(MirrorPreferenceKeys.Enabled).orEmpty())
+        put("custom", preferences.read(MirrorPreferenceKeys.Custom).orEmpty())
+    }
+
+    /**
+     * 设备档案：模板、各应用源的字段覆盖与来源模式、OPPO/三星店面区域与请求上下文。
+     * 只导出被用户覆盖过的字段——未覆盖的本来就从预设或本机取值，换机重算即可。
+     */
+    private suspend fun deviceProfileJson(): JsonObject = buildJsonObject {
+        put(
+            "templates",
+            buildJsonArray {
+                profile.templates().forEach { template ->
+                    add(
+                        buildJsonObject {
+                            put("name", template.name)
+                            put("fields", profileFieldsJson(template.profile))
+                        },
+                    )
+                }
+            },
+        )
+        put(
+            "sources",
+            buildJsonObject {
+                AppSource.entries.forEach { source ->
+                    val current = profile.load(source)
+                    val overridden = MarketProfileFields.ALL.filter { profile.isOverridden(it, source) }
+                    put(
+                        source.name,
+                        buildJsonObject {
+                            put("source", profile.currentSource(source).name)
+                            put("currentTemplate", profile.currentTemplateName(source).orEmpty())
+                            put(
+                                "overridden",
+                                buildJsonArray { overridden.forEach { add(JsonPrimitive(it)) } },
+                            )
+                            put(
+                                "fields",
+                                buildJsonObject {
+                                    overridden.forEach { put(it, MarketProfileFields.valueOf(current, it)) }
+                                },
+                            )
+                        },
+                    )
+                }
+            },
+        )
+        put("oppoRegion", profile.currentOppoStoreRegion().name)
+        put("samsungRegion", profile.currentSamsungStoreRegion().name)
+        put(
+            "oppoContexts",
+            buildJsonObject {
+                OppoStoreRegion.entries.forEach { put(it.name, oppoContextJson(profile.oppoRequestContext(it))) }
+            },
+        )
+        put(
+            "samsungContexts",
+            buildJsonObject {
+                SamsungStoreRegion.entries.forEach { put(it.name, samsungContextJson(profile.samsungRequestContext(it))) }
+            },
+        )
+    }
+
+    private fun profileFieldsJson(item: MarketProfile): JsonObject =
+        buildJsonObject {
+            MarketProfileFields.ALL.forEach { put(it, MarketProfileFields.valueOf(item, it)) }
+        }
+
+    private fun oppoContextJson(item: OppoRequestContext): JsonObject = buildJsonObject {
+        put("userRegion", item.userRegion)
+        put("systemLocale", item.systemLocale)
+        put("supportedLocales", item.supportedLocales)
+        put("locale", item.locale)
+    }
+
+    private fun samsungContextJson(item: SamsungRequestContext): JsonObject = buildJsonObject {
+        put("countryCode", item.countryCode)
+        put("language", item.language)
+        put("mcc", item.mcc)
+        put("mnc", item.mnc)
+        put("csc", item.csc)
+    }
+
+    /** 设备档案导入。老备份没有 deviceProfile 段时直接返回 0，不动本机档案。 */
+    private suspend fun importDeviceProfile(block: JsonObject?): Int {
+        if (block == null) return 0
+        var applied = 0
+        // 先落模板：saveTemplate 会把模板应用到小米源（整份写 overrides），
+        // 下面再按各源的备份值重写，副作用就被盖掉了。
+        (block["templates"] as? JsonArray)?.forEach { element ->
+            val obj = element as? JsonObject ?: return@forEach
+            val name = obj.str("name").trim()
+            val fields = obj["fields"] as? JsonObject ?: return@forEach
+            if (name.isBlank()) return@forEach
+            var built = profile.load(AppSource.XIAOMI)
+            MarketProfileFields.ALL.forEach { field ->
+                if (fields.containsKey(field)) built = MarketProfileFields.set(built, field, fields.str(field))
+            }
+            profile.saveTemplate(name, built, AppSource.XIAOMI)
+            applied++
+        }
+        (block["sources"] as? JsonObject)?.forEach { (rawSource, rawValue) ->
+            val source = AppSource.entries.firstOrNull { it.name.equals(rawSource, ignoreCase = true) }
+                ?: return@forEach
+            val obj = rawValue as? JsonObject ?: return@forEach
+            // 顺序不能换：setSource 会清空该源的字段覆盖并把当前模板名置空
+            obj.str("source").takeIf { it.isNotBlank() }?.let { raw ->
+                ProfileSource.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }?.let {
+                    profile.setSource(it, source)
+                    applied++
+                }
+            }
+            val fields = obj["fields"] as? JsonObject
+            val overridden = (obj["overridden"] as? JsonArray)
+                ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                ?.filter { it in MarketProfileFields.ALL }
+                ?.toSet()
+                .orEmpty()
+            if (fields != null && overridden.isNotEmpty()) {
+                val values = fields
+                var built = profile.load(source)
+                MarketProfileFields.ALL.forEach { field ->
+                    if (values.containsKey(field)) built = MarketProfileFields.set(built, field, values.str(field))
+                }
+                profile.save(built, overridden, source)
+                applied++
+            }
+            if (obj.containsKey("currentTemplate")) {
+                profile.setCurrentTemplateName(obj.str("currentTemplate").ifBlank { null }, source)
+                applied++
+            }
+        }
+        block.str("oppoRegion").takeIf { it.isNotBlank() }?.let { raw ->
+            OppoStoreRegion.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }?.let {
+                profile.setOppoStoreRegion(it)
+                applied++
+            }
+        }
+        block.str("samsungRegion").takeIf { it.isNotBlank() }?.let { raw ->
+            SamsungStoreRegion.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }?.let {
+                profile.setSamsungStoreRegion(it)
+                applied++
+            }
+        }
+        (block["oppoContexts"] as? JsonObject)?.forEach { (rawRegion, value) ->
+            val region = OppoStoreRegion.entries.firstOrNull { it.name.equals(rawRegion, ignoreCase = true) }
+                ?: return@forEach
+            val obj = value as? JsonObject ?: return@forEach
+            profile.saveOppoRequestContext(
+                region,
+                OppoRequestContext(
+                    userRegion = obj.str("userRegion"),
+                    systemLocale = obj.str("systemLocale"),
+                    supportedLocales = obj.str("supportedLocales"),
+                    locale = obj.str("locale"),
+                ),
+            )
+            applied++
+        }
+        (block["samsungContexts"] as? JsonObject)?.forEach { (rawRegion, value) ->
+            val region = SamsungStoreRegion.entries.firstOrNull { it.name.equals(rawRegion, ignoreCase = true) }
+                ?: return@forEach
+            val obj = value as? JsonObject ?: return@forEach
+            profile.saveSamsungRequestContext(
+                region,
+                SamsungRequestContext(
+                    countryCode = obj.str("countryCode"),
+                    language = obj.str("language"),
+                    mcc = obj.str("mcc"),
+                    mnc = obj.str("mnc"),
+                    csc = obj.str("csc"),
+                ),
+            )
+            applied++
         }
         return applied
     }
