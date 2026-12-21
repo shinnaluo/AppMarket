@@ -198,6 +198,14 @@ internal class ProfileRepositoryImpl(
         refreshCachedProfileLocked(appSource)
     }
 
+    // 备份恢复：实例 ID 是自动生成的 UUID，写回时不进覆盖清单，免得设备档案页多出手改标记
+    override suspend fun restoreInstanceId(instanceId: String, appSource: AppSource) = mutex.withLock {
+        val value = instanceId.trim()
+        if (value.length != 36 || value.count { ch -> ch == '-' } != 4) return@withLock
+        preferences.put(ProfilePreferenceKeys.field(appSource, "instanceId"), value)
+        refreshCachedProfileLocked(appSource)
+    }
+
     override suspend fun syncFromServerIfDue() = withContext(Dispatchers.Default) {
         val profile = mutex.withLock {
             val now = epochMillis()

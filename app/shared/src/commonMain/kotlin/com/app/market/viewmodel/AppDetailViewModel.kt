@@ -228,7 +228,8 @@ class AppDetailViewModel(
             packages.openApp(app.packageName) || packages.openLink(app.openLink)
         }
         if (!opened) {
-            uiPlatform.showToast(app.packageName)
+            // 与搜索列表 onAction 同口径：打不开时提示应用名，不把技术包名抛给用户
+            uiPlatform.showToast(app.displayName)
         }
     }
 

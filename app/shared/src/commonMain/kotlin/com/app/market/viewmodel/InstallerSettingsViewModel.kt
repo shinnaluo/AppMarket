@@ -15,6 +15,8 @@ import com.app.market.domain.repository.InstallerPreferencesRepository
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
 import com.app.market.resources.installer_candidates_failed
+import com.app.market.resources.mirror_add_empty
+import com.app.market.resources.mirror_add_result
 import com.app.market.resources.mirror_probe_done
 import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +50,8 @@ data class InstallerSettingsUiState(
     val mirrors: List<MirrorRow> = emptyList(),
     val mirrorBusy: Boolean = false,
     val mirrorMessage: String? = null,
+    /** 自建线路粘贴框的原文，每行一条。 */
+    val mirrorDraft: String = "",
 )
 
 /** 设置页一行线路：配置 + 上一次体检结论。 */
@@ -144,6 +148,77 @@ class InstallerSettingsViewModel(
 
     fun clearMirrorMessage() {
         _uiState.update { it.copy(mirrorMessage = null) }
+    }
+
+    fun setMirrorDraft(text: String) {
+        _uiState.update { it.copy(mirrorDraft = text) }
+    }
+
+    /**
+     * 批量导入自建线路。
+     *
+     * 仓储层一直有 addCustom(prefix)，但设置页既没有输入框也没有删除入口：内置那几条
+     * 一旦全被墙，用户没有任何补线路的手段，只能等发版。这里把「每行一条地址」的纯文本
+     * 清单一次贴进来，逐条交给 addCustom（去重、协议校验仍归它管），只负责切分与汇总。
+     *
+     * 切分同时认换行、逗号、分号、制表符与空格，并去掉行首的项目符号与 `#` 之后的行内注释，
+     * 这样别处抄来的清单（带 `- ` 前缀或尾注）也能直接用。
+     */
+    fun addMirrorDraft() {
+        val raw = _uiState.value.mirrorDraft
+        if (raw.isBlank()) {
+            viewModelScope.launch {
+                _uiState.update { it.copy(mirrorMessage = getString(Res.string.mirror_add_empty)) }
+            }
+            return
+        }
+        viewModelScope.launch {
+            // 先按行剥掉整行注释，再在行内按逗号/分号/制表符/空白切开：
+            // 反过来先切再剥，`# 说明文字` 会被切成 `#` 与 `说明文字` 两个 token，
+            // 说明文字就会当成一条线路地址送去 addCustom。
+            val tokens = mutableListOf<String>()
+            raw.split('\n', '\r').forEach { line ->
+                line.substringBefore('#').split(',', '，', ';', '；', '\t', ' ').forEach { piece ->
+                    val candidate = piece.trim().trimStart('-', '*', '·').trim()
+                    if (candidate.isNotEmpty() && candidate !in tokens) tokens += candidate
+                }
+            }
+            if (tokens.isEmpty()) {
+                _uiState.update { it.copy(mirrorMessage = getString(Res.string.mirror_add_empty)) }
+                return@launch
+            }
+            var added = 0
+            for (token in tokens) {
+                if (mirrors.addCustom(token) != null) added++
+            }
+            if (added == 0) {
+                _uiState.update {
+                    it.copy(
+                        mirrorMessage = getString(
+                            Res.string.mirror_add_result,
+                            "0",
+                            tokens.size.toString(),
+                        )
+                    )
+                }
+                return@launch
+            }
+            reloadMirrors()
+            val message = getString(
+                Res.string.mirror_add_result,
+                added.toString(),
+                (tokens.size - added).toString(),
+            )
+            _uiState.update { current -> current.copy(mirrorMessage = message, mirrorDraft = "") }
+        }
+    }
+
+    /** 删除一条自建线路；内置线路不在 UI 上给删除入口。 */
+    fun removeMirror(id: String) {
+        viewModelScope.launch {
+            mirrors.removeCustom(id)
+            reloadMirrors()
+        }
     }
 
     private suspend fun loadInitialState() {

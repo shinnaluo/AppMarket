@@ -175,14 +175,19 @@ internal class ConfigBackupRepositoryImpl(
             if (ignored.isNotBlank()) github.ignoreTag(key, ignored)
         }
 
-        val appliedSettings = importSettings(root["settings"] as? JsonObject)
+        // settings 与 token 必须和下面七块同一口径：holder 优先、root 兜底。
+        // 只读 root 的话，包裹式备份（G-Update 外壳 / 旧版多包一层 payload）导入后
+        // 跟踪清单、忽略清单、历史、分组、线路、设备档案都能回来，设置项和令牌却静默丢失。
+        val appliedSettings = importSettings(
+            (holder["settings"] as? JsonObject) ?: (root["settings"] as? JsonObject)
+        )
         val appliedExtra = importLists(holder, root)
         val appliedProfile = importDeviceProfile(
             (holder["deviceProfile"] as? JsonObject) ?: (root["deviceProfile"] as? JsonObject)
         )
 
         var tokenApplied = false
-        val token = root.str("token")
+        val token = holder.str("token").ifBlank { root.str("token") }
         if (token.isNotBlank()) {
             fork.setToken(token)
             tokenApplied = true
@@ -643,6 +648,16 @@ internal class ConfigBackupRepositoryImpl(
                 SamsungStoreRegion.entries.forEach { put(it.name, samsungContextJson(profile.samsungRequestContext(it))) }
             },
         )
+        // 实例 ID：不管有没有被用户手改过都带上，换机后商店侧的设备身份才和备份时一致
+        put(
+            "identities",
+            buildJsonObject {
+                AppSource.entries.forEach { source ->
+                    val id = profile.load(source).instanceId.trim()
+                    if (id.length == 36 && id.count { ch -> ch == '-' } == 4) put(source.name, id)
+                }
+            },
+        )
     }
 
     private fun profileFieldsJson(item: MarketProfile): JsonObject =
@@ -756,6 +771,16 @@ internal class ConfigBackupRepositoryImpl(
                 ),
             )
             applied++
+        }
+        // 实例 ID 最后落：前面 save()/saveTemplate 会整份写一遍档案，先把身份写回去会被盖掉
+        (block["identities"] as? JsonObject)?.forEach { (rawSource, value) ->
+            val source = AppSource.entries.firstOrNull { it.name.equals(rawSource, ignoreCase = true) }
+                ?: return@forEach
+            val id = (value as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+            if (id.length == 36 && id.count { ch -> ch == '-' } == 4) {
+                profile.restoreInstanceId(id, source)
+                applied++
+            }
         }
         return applied
     }

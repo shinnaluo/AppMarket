@@ -34,5 +34,14 @@ interface ProfileRepository {
     suspend fun resetField(name: String, appSource: AppSource = AppSource.XIAOMI)
     suspend fun resetAll(appSource: AppSource = AppSource.XIAOMI)
     suspend fun isOverridden(name: String, appSource: AppSource = AppSource.XIAOMI): Boolean
+
+    /**
+     * 备份恢复用：把某个应用源的实例 ID 按原值写回。
+     *
+     * 与 [save] 的区别是不动覆盖清单——实例 ID 通常是自动生成的 UUID，
+     * 写回时若顺手标成「用户覆盖」，设备档案页会多出一堆本来没有的手改标记。
+     * 只接受 36 位标准 UUID，其它值直接忽略。
+     */
+    suspend fun restoreInstanceId(instanceId: String, appSource: AppSource = AppSource.XIAOMI)
     suspend fun syncFromServerIfDue()
 }

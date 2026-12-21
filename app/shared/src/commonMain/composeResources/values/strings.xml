@@ -421,9 +421,9 @@
     <!-- i18n batch 2.9.7 -->
     <string name="settings_section_general">General</string>
     <string name="config_backup">Config backup</string>
-    <string name="config_backup_summary">Exports tracked repos and settings to Downloads/AppMarket; the format is compatible with G-Update backups.</string>
-    <string name="export_config">Export config</string>
-    <string name="export_with_token">Export (with token)</string>
+    <string name="config_backup_summary">Exports every setting, list and device profile (including each store's instance ID) to Downloads/AppMarket; the format stays compatible with G-Update backups.</string>
+    <string name="export_config">Export config (no token)</string>
+    <string name="export_with_token">Full export (with token)</string>
     <string name="import_pick_file">Import (pick file)</string>
     <string name="import_latest">Import latest backup</string>
     <string name="import_latest_hint">Import latest takes the newest appmarket-backup-*.json from Downloads/AppMarket.</string>
@@ -636,6 +636,11 @@
     <string name="mirror_probing">Testing…</string>
     <string name="mirror_probe_done">%1$d of %2$d available</string>
     <string name="mirror_hint">Routes apply to GitHub file downloads only; API calls still go direct.</string>
+    <string name="mirror_add_hint">Paste route addresses, one per line</string>
+    <string name="mirror_add_action">Add</string>
+    <string name="mirror_add_result">Added %1$s routes, skipped %2$s duplicates or invalid</string>
+    <string name="mirror_add_empty">Paste at least one route address first</string>
+    <string name="mirror_remove_action">Remove</string>
     <string name="fork_filter_ignored">Ignored</string>
     <string name="fork_ignored_state">Ignored: excluded from checks</string>
     <string name="fork_ignore_action">Ignore</string>
