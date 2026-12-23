@@ -4,8 +4,6 @@ import com.app.market.resources.actions_off
 import com.app.market.resources.actions_on
 import com.app.market.resources.add_repo
 import com.app.market.resources.changelog
-import com.app.market.resources.check_cancel
-import com.app.market.resources.check_updates
 import com.app.market.resources.clear
 import com.app.market.resources.collapse_add
 import com.app.market.resources.empty_filtered
@@ -115,6 +113,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.More
@@ -132,6 +131,7 @@ import com.app.market.ui.component.AppShapes
 import com.app.market.resources.Res
 import com.app.market.resources.update_all
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.painterResource
 import com.app.market.ui.navigation.SoftwareTabRequest
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.app.market.resources.github_token_clear_confirm
@@ -179,39 +179,21 @@ fun SoftwareTab(
     MainTabScaffold(
         title = stringResource(Res.string.nav_software),
         actions = {
-            // 三个子页共用一个文字动作，样式和位置完全一致，不再文字/文字/图标三种写法
-            val busy = when (tab) {
-                0 -> updatesState.loading
-                1 -> githubState.loading
-                else -> forkState.loading
+            // 右上角统一为灰色刷新图标；点一次同时触发三路检测：应用更新 / GitHub 更新 / Fork 跟进。
+            // 三路 ViewModel 均为重入安全：runCheck 先取消再重启，check/refresh 在加载中直接返回，
+            // 同时发起不会重复并发。
+            IconButton(onClick = {
+                updatesViewModel.runCheck()
+                githubViewModel.check()
+                forkViewModel.refresh()
+            }) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_refresh),
+                    contentDescription = stringResource(Res.string.refresh),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.size(20.dp),
+                )
             }
-            // 三个子页都能中途取消：以前只有「应用更新」能停，GitHub / Fork 跑起来只能干等
-            val label = when {
-                busy -> stringResource(Res.string.check_cancel)
-                tab == 2 -> stringResource(Res.string.refresh)
-                else -> stringResource(Res.string.check_updates)
-            }
-            Text(
-                text = label,
-                fontWeight = FontWeight.Bold,
-                color = MiuixTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clickable(interactionSource = null, indication = null) {
-                        when {
-                            busy -> when (tab) {
-                                0 -> updatesViewModel.cancelCheck()
-                                1 -> githubViewModel.cancelCheck()
-                                else -> forkViewModel.cancelCheck()
-                            }
-                            // 一次操作只触发一路检测：以前点「检查更新」会同时打 GitHub 更新 + Fork 两批请求，
-                            // 既是功能重复，也是两个前台服务会话互相踩的源头
-                            tab == 0 -> updatesViewModel.runCheck()
-                            tab == 1 -> githubViewModel.check()
-                            else -> forkViewModel.refresh()
-                        }
-                    }
-                    .padding(horizontal = 12.dp),
-            )
         },
     ) { topPadding, backdropModifier, scrollBehavior ->
         Column(Modifier.fillMaxSize().then(backdropModifier)) {
