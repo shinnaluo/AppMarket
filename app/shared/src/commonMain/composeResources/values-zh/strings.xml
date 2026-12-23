@@ -93,6 +93,7 @@
     <string name="search_source_order">搜索来源排序</string>
     <string name="search_source_order_summary">长按拖动排序；默认按第 1 位搜索，顺序与搜索框右侧的来源选择器同步</string>
     <string name="search_source_active">当前</string>
+    <string name="search_source_order_entry_summary">默认 %1$s，点进去调整顺序</string>
     <string name="update_source">更新来源</string>
     <string name="update_source_summary">用于检查应用更新</string>
     <string name="source_xiaomi">Xiaomi</string>
@@ -420,9 +421,9 @@
     <!-- i18n batch 2.9.7 -->
     <string name="settings_section_general">通用</string>
     <string name="config_backup">配置备份</string>
-    <string name="config_backup_summary">导出跟踪清单和设置到「下载/AppMarket」，格式与 G-Update 备份互通。</string>
-    <string name="export_config">导出配置</string>
-    <string name="export_with_token">导出（含令牌）</string>
+    <string name="config_backup_summary">导出全部设置、清单与设备档案（含各商店实例 ID）到「下载/AppMarket」，格式与 G-Update 备份互通。</string>
+    <string name="export_config">导出配置（不含令牌）</string>
+    <string name="export_with_token">全量导出（含令牌）</string>
     <string name="import_pick_file">导入（选文件）</string>
     <string name="import_latest">导入最近备份</string>
     <string name="import_latest_hint">导入最近备份会取「下载/AppMarket」里最新的一份 appmarket-backup-*.json。</string>
@@ -635,6 +636,11 @@
     <string name="mirror_probing">正在检测…</string>
     <string name="mirror_probe_done">%2$d 条中 %1$d 条可用</string>
     <string name="mirror_hint">线路只用于下载 GitHub 文件，接口请求仍直连。</string>
+    <string name="mirror_add_hint">粘贴线路地址，每行一条</string>
+    <string name="mirror_add_action">添加</string>
+    <string name="mirror_add_result">新增 %1$s 条线路，%2$s 条重复或地址不合法已跳过</string>
+    <string name="mirror_add_empty">请先粘贴至少一条线路地址</string>
+    <string name="mirror_remove_action">删除</string>
     <string name="fork_filter_ignored">已忽略</string>
     <string name="fork_ignored_state">已忽略跟进，不参与对比</string>
     <string name="fork_ignore_action">忽略跟进</string>

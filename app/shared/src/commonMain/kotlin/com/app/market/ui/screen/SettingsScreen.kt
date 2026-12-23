@@ -56,12 +56,10 @@ import com.app.market.resources.nav_today
 import com.app.market.resources.tab_app_updates
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -70,18 +68,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import kotlin.math.roundToInt
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -119,9 +110,8 @@ import com.app.market.resources.remove_search_ads
 import com.app.market.resources.remove_search_ads_summary
 import com.app.market.resources.saved_packages
 import com.app.market.resources.saved_packages_summary
-import com.app.market.resources.search_source_active
 import com.app.market.resources.search_source_order
-import com.app.market.resources.search_source_order_summary
+import com.app.market.resources.search_source_order_entry_summary
 import com.app.market.resources.show_app_comments
 import com.app.market.resources.show_app_comments_summary
 import com.app.market.resources.show_promotions
@@ -142,7 +132,6 @@ import com.app.market.resources.xiaomi_island_optimization
 import com.app.market.resources.xiaomi_island_optimization_summary
 import com.app.market.ui.component.AppCompactButton
 import com.app.market.ui.component.AppQuietButton
-import com.app.market.ui.component.DragHandle
 import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
@@ -185,13 +174,14 @@ fun SettingsTab(
     onNavigateDownloadingApps: () -> Unit,
     onNavigateAbout: () -> Unit,
     onNavigateTheme: () -> Unit,
+    onNavigateSearchSource: () -> Unit,
 ) {
     val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
     val installerState by installerSettingsViewModel.uiState.collectAsStateWithLifecycle()
     val homePage by updatesViewModel.homePage.collectAsStateWithLifecycle()
     val appLanguage by updatesViewModel.appLanguage.collectAsStateWithLifecycle()
     val searchSource by updatesViewModel.searchSource.collectAsStateWithLifecycle()
-    val searchSourceOrder by updatesViewModel.searchSourceOrder.collectAsStateWithLifecycle()
+    // 排序列表在独立页（SearchSourceScreen），设置页不再订阅 searchSourceOrder
     val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
     val pickBackup = rememberBackupFilePicker { picked ->
         if (picked != null) backupViewModel.importText(picked.first, picked.second)
@@ -228,11 +218,14 @@ fun SettingsTab(
                             onSelectedIndexChange = { updatesViewModel.setUpdateSource(updateSourceOptions[it]) },
                         )
                     }
-                    SearchSourceOrderPreference(
-                        order = searchSourceOrder,
-                        active = selectedSource,
-                        onSelect = updatesViewModel::setSearchSource,
-                        onMove = { from, to -> updatesViewModel.moveSearchSource(from, to) },
+                    // 排序列表整段搬到独立页：设置页只留一行入口，来源多的卡片不再把搜索开关挤到屏幕外
+                    ArrowPreference(
+                        title = stringResource(Res.string.search_source_order),
+                        summary = stringResource(
+                            Res.string.search_source_order_entry_summary,
+                            appSourceLabel(selectedSource),
+                        ),
+                        onClick = onNavigateSearchSource,
                     )
                     if (searchCapabilities.supportsSearchAdsFilter) {
                         SwitchPreference(
@@ -443,86 +436,6 @@ private val HomePage.labelRes
         HomePage.SEARCH -> Res.string.nav_search
         HomePage.SETTINGS -> Res.string.settings
     }
-
-/** 搜索来源排序：长按任意行上下拖动，顺序同步到搜索框右侧的来源选择器。 */
-@Composable
-private fun SearchSourceOrderPreference(
-    order: List<AppSource>,
-    active: AppSource,
-    onSelect: (AppSource) -> Unit,
-    onMove: (Int, Int) -> Unit,
-) {
-    val rowHeight = 44.dp
-    val rowHeightPx = with(LocalDensity.current) { rowHeight.toPx() }
-    var draggingIndex by remember { mutableStateOf<Int?>(null) }
-    var dragOffset by remember { mutableFloatStateOf(0f) }
-
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(
-            text = stringResource(Res.string.search_source_order),
-            style = MiuixTheme.textStyles.body1,
-        )
-        Text(
-            text = stringResource(Res.string.search_source_order_summary),
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
-        )
-        order.forEachIndexed { index, source ->
-            val isDragging = draggingIndex == index
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(rowHeight)
-                    .zIndex(if (isDragging) 1f else 0f)
-                    .graphicsLayer { translationY = if (isDragging) dragOffset else 0f }
-                    .pointerInput(order) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = {
-                                draggingIndex = index
-                                dragOffset = 0f
-                            },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                dragOffset += amount.y
-                            },
-                            onDragEnd = {
-                                val shift = (dragOffset / rowHeightPx).roundToInt()
-                                draggingIndex = null
-                                dragOffset = 0f
-                                if (shift != 0) onMove(index, (index + shift).coerceIn(0, order.lastIndex))
-                            },
-                            onDragCancel = {
-                                draggingIndex = null
-                                dragOffset = 0f
-                            },
-                        )
-                    }
-                    .clickable { onSelect(source) },
-            ) {
-                Text(
-                    text = appSourceLabel(source),
-                    style = MiuixTheme.textStyles.body1,
-                    modifier = Modifier.weight(1f),
-                )
-                if (source == active) {
-                    Text(
-                        text = stringResource(Res.string.search_source_active),
-                        style = MiuixTheme.textStyles.footnote1,
-                        fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.primary,
-                    )
-                }
-                DragHandle(
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(start = 4.dp),
-                )
-            }
-        }
-    }
-}
 
 /** 设置 · 通用段：应用自更新（查本仓库 Release 和已装版本比较）。 */
 @Composable

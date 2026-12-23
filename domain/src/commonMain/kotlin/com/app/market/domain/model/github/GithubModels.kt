@@ -256,7 +256,14 @@ fun compareVersion(left: String, right: String): Int {
         }
         val nx = x.toLongOrNull()
         val ny = y.toLongOrNull()
-        val cmp = if (nx != null && ny != null) nx.compareTo(ny) else x.compareTo(y, ignoreCase = true)
+        val cmp = when {
+            nx != null && ny != null -> nx.compareTo(ny)
+            // 预发布段与补零数字段同位对齐（如 2.0-rc1 vs 2.0.0）：预发布仍是同号正式版之前的版本，
+            // 数字段一侧更高；走字典序会让 "rc1" 凭 'r' > '0' 反超正式版。未知非数字段仍按字典序。
+            nx != null && isPrereleaseSegment(y) -> 1
+            ny != null && isPrereleaseSegment(x) -> -1
+            else -> x.compareTo(y, ignoreCase = true)
+        }
         if (cmp != 0) return cmp
     }
     return 0
@@ -332,6 +339,13 @@ private val labelPrefix = Regex("^([A-Za-z]+)[-_][vV]?(?=\\d)")
 private val prereleaseMarkers = setOf(
     "rc", "alpha", "beta", "pre", "preview", "snapshot", "dev", "nightly", "canary", "ea",
 )
+
+/** 版本段本身就是预发布标记（可带尾随数字，如 rc1 / beta2）。 */
+private val prereleaseSegmentRegex =
+    Regex("^(rc|alpha|beta|pre|preview|snapshot|dev|nightly|canary|ea)\\d*$")
+
+private fun isPrereleaseSegment(segment: String): Boolean =
+    prereleaseSegmentRegex.matches(segment.lowercase())
 
 /**
  * Actions 运行上传的一个产物。

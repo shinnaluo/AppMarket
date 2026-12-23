@@ -99,6 +99,16 @@ code onto a localised sentence, and only falls back to keyword matching for the 
 form. Every surface that renders a check result - settings self-check card, GitHub list rows, fork
 pane, update detail - goes through that helper, so no screen can leak a raw code.
 
+## Top-Level Refresh
+
+The software page's top-right refresh action fans out to three independent checks:
+`UpdatesViewModel.runCheck()` (installed-app updates), `GithubUpdatesViewModel.check()` (tracked
+GitHub releases), and `GithubForkViewModel.refresh()` (fork ahead/behind). Each ViewModel guards
+re-entry: the updates check cancels its previous job before restarting, while the GitHub and fork
+checks return early while a check is in flight. The action has no mid-flight cancel entry; per-screen
+pull-to-refresh and list-item check entries remain unchanged. The refresh icon is the built-in
+miuix `MiuixIcons.Refresh` vector, tinted with the summary surface colour.
+
 ## Configuration Backup
 
 `ConfigBackupRepository` serialises the user-visible preferences (source order, filters, language,

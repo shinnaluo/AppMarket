@@ -56,7 +56,9 @@ internal class TapTapRepositoryImpl(
     override suspend fun appDetail(appId: Long, packageName: String): AppDetail = withContext(Dispatchers.Default) {
         val resolvedId = appId.takeIf { it > 0L }
             ?: recordsByPackage[packageName.lowercase()]?.appId
-            ?: api.apps(listOf(packageName)).firstOrNull()?.also(::remember)?.appId
+            ?: api.apps(listOf(packageName)).firstOrNull {
+                it.packageName.equals(packageName, ignoreCase = true)
+            }?.also(::remember)?.appId
             ?: throw MarketException("TapTap 未收录该应用")
         val detail = api.detail(resolvedId)
         val delivery = api.apps(listOf(detail.app.packageName)).firstOrNull()
@@ -167,8 +169,9 @@ internal class TapTapRepositoryImpl(
 
     override suspend fun checkManualUpdate(request: ManualUpdateRequest): ManualUpdateResult =
         withContext(Dispatchers.Default) {
-            val record = api.apps(listOf(request.packageName)).firstOrNull()
-                ?: return@withContext ManualUpdateResult(ManualUpdateStatus.NOT_FOUND)
+            val record = api.apps(listOf(request.packageName)).firstOrNull {
+                it.packageName.equals(request.packageName, ignoreCase = true)
+            } ?: return@withContext ManualUpdateResult(ManualUpdateStatus.NOT_FOUND)
             remember(record)
             if (record.apkId <= 0L || record.versionCode <= request.versionCode) {
                 return@withContext ManualUpdateResult(ManualUpdateStatus.RECOGNIZED_NO_UPDATE)

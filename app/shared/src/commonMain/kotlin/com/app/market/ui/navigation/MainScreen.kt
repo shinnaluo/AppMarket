@@ -256,6 +256,7 @@ fun MainPage(
                     onNavigateDownloadingApps = { navigator.push(Route.DownloadingApps) },
                     onNavigateAbout = { navigator.push(Route.About) },
                     onNavigateTheme = { navigator.push(Route.ThemeSettings) },
+                    onNavigateSearchSource = { navigator.push(Route.SearchSource) },
                 )
             }
         }

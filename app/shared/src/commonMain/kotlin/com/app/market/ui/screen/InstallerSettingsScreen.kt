@@ -43,6 +43,8 @@ import com.app.market.resources.download_target_builtin_summary
 import com.app.market.resources.download_target_summary
 import com.app.market.resources.download_target_system
 import com.app.market.resources.download_target_system_summary
+import com.app.market.resources.mirror_add_action
+import com.app.market.resources.mirror_add_hint
 import com.app.market.resources.mirror_auto_select
 import com.app.market.resources.mirror_auto_select_summary
 import com.app.market.resources.mirror_dead
@@ -52,6 +54,7 @@ import com.app.market.resources.mirror_ok
 import com.app.market.resources.mirror_probe_all
 import com.app.market.resources.mirror_probe_done
 import com.app.market.resources.mirror_probing
+import com.app.market.resources.mirror_remove_action
 import com.app.market.resources.mirror_untested
 import com.app.market.resources.installer_background_protection
 import com.app.market.resources.installer_background_protection_hint
@@ -84,6 +87,7 @@ import com.app.market.viewmodel.InstallerSettingsViewModel
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.preference.RadioButtonLocation
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -298,6 +302,41 @@ fun InstallerSettingsScreen(
                                 summary = mirrorProbeSummary(row.probe),
                                 checked = row.enabled,
                                 onCheckedChange = { enabled -> viewModel.setMirrorEnabled(row.mirror.id, enabled) },
+                            )
+                        }
+                        // 自建线路的删除入口：内置线路只给开关，自建的还要能删掉
+                        state.mirrors.filterNot { it.mirror.builtin }.forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = row.mirror.label,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                AppTextButton(
+                                    text = stringResource(Res.string.mirror_remove_action),
+                                    onClick = { viewModel.removeMirror(row.mirror.id) },
+                                )
+                            }
+                        }
+                        // 批量导入：粘贴一份「每行一条地址」的清单即可补充线路，
+                        // 不用等内置清单随版本更新
+                        TextField(
+                            value = state.mirrorDraft,
+                            onValueChange = viewModel::setMirrorDraft,
+                            label = stringResource(Res.string.mirror_add_hint),
+                            singleLine = false,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AppTextButton(
+                                text = stringResource(Res.string.mirror_add_action),
+                                onClick = viewModel::addMirrorDraft,
                             )
                         }
                         Row(

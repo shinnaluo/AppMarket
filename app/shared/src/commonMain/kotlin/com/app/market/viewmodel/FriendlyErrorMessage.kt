@@ -1,5 +1,6 @@
 package com.app.market.viewmodel
 
+import com.app.market.domain.model.github.CheckFailure
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlinx.io.IOException
 
@@ -19,6 +20,9 @@ internal fun Throwable.friendlyErrorMessage(fallback: String): String {
         this is HttpRequestTimeoutException -> fallback
         this is IOException -> fallback
         raw == null -> fallback
+        // 仓库层给的机器可读编码（`auth|401` / `rate_limit|403` …）不是业务句子，
+        // 不能原样抛给用户；界面翻译只在 Composable 层做，这里统一收成通用兜底。
+        isCheckFailureCode(raw) -> fallback
         // 英文界面下别把数据层的中文业务句子原样抛出来：那半句中文比「出错了」更难读。
         // 但直接退成兜底又等于「什么都不告诉用户」，先按站点 + 失败类型翻成一句英文
         AppTextLocale.isEnglish && AppTextLocale.looksChinese(raw) -> marketErrorSentence(raw) ?: fallback
@@ -26,6 +30,12 @@ internal fun Throwable.friendlyErrorMessage(fallback: String): String {
         looksLikeTransportFailure(raw) -> fallback
         else -> raw
     }
+}
+
+/** 识别 `CheckFailure` 编码（`code|detail` 或纯 `code`），编码集合以 domain 枚举为准。 */
+private fun isCheckFailureCode(raw: String): Boolean {
+    val head = raw.substringBefore('|')
+    return CheckFailure.entries.any { it.code == head }
 }
 
 private val TRANSPORT_HINTS = listOf(

@@ -107,7 +107,10 @@ internal class OppoApi(
     ): OppoResource {
         val resolvedId = if (appId > 0L) appId else {
             val query = externalQuery?.substringAfter("id=", "").orEmpty().ifBlank { packageName }
-            search(query, 0).items.firstOrNull { it.packageName == packageName || query == it.packageName }?.appId ?: 0L
+            search(query, 0).items.firstOrNull {
+                it.packageName.equals(packageName, ignoreCase = true) ||
+                    it.packageName.equals(query, ignoreCase = true)
+            }?.appId ?: 0L
         }
         if (resolvedId <= 0L) throw MarketException("OPPO 未收录该应用")
         // The global catalog can return overseas-only resources whose app IDs are not accepted by
@@ -137,7 +140,7 @@ internal class OppoApi(
         )
         val resources = parseOppoResources(response)
         val resource = resources
-            .firstOrNull { it.packageName == packageName }
+            .firstOrNull { it.packageName.equals(packageName, ignoreCase = true) }
             ?: resources.firstOrNull { it.appId == resolvedId }
             ?: throw MarketException("OPPO 未返回该应用的有效信息")
         return resource

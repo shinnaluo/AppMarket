@@ -55,6 +55,10 @@ sealed interface Route : NavKey {
     @Serializable
     data object ThemeSettings : Route
 
+    /** 搜索来源排序（从设置页进入，独立整屏做长按拖动排序）。 */
+    @Serializable
+    data object SearchSource : Route
+
     /** GitHub 仓库导入（星标 / 他人星标 / 星标列表 / 搜索）。 */
     @Serializable
     data object GithubImport : Route

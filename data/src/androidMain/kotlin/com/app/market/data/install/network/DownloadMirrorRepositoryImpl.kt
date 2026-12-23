@@ -250,9 +250,4 @@ internal class DownloadMirrorRepositoryImpl(
 private val DownloadMirror.defaultEnabled: Boolean
     get() = id in setOf("gh-proxy.com", "gh.ddlc.top", "ghproxy.cxkpro.top", "gh.monlor.com")
 
-internal object MirrorPreferenceKeys {
-    private const val Namespace = "installer_prefs"
-    val Enabled = StringPreferenceKey(Namespace, "mirror_enabled")
-    val AutoSelect = BooleanPreferenceKey(Namespace, "mirror_auto_select", default = true)
-    val Custom = StringPreferenceKey(Namespace, "mirror_custom")
-}
+// MirrorPreferenceKeys 已挪到 commonMain（同包），配置备份要复用同一批键，避免两处各定义一份。

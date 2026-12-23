@@ -624,7 +624,7 @@ internal class GithubUpdateRepositoryImpl(
             } else {
                 runCatching {
                     json.parseToJsonElement(raw).jsonArray
-                        .mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { v -> v.isNotBlank() } }
+                        .mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { v -> v.isNotBlank() }?.lowercase() }
                         .toSet()
                 }.getOrDefault(emptySet())
             }
@@ -740,8 +740,9 @@ internal class GithubUpdateRepositoryImpl(
     }
 
     override suspend fun ignoreStar(fullName: String) {
-        if (fullName.isBlank()) return
-        val next = starIgnored.value + fullName
+        val key = fullName.trim().lowercase()
+        if (key.isBlank()) return
+        val next = starIgnored.value + key
         preferences.put(
             GithubPreferenceKeys.StarIgnored,
             buildJsonArray { next.forEach { add(JsonPrimitive(it)) } }.toString(),
@@ -749,8 +750,11 @@ internal class GithubUpdateRepositoryImpl(
     }
 
     override suspend fun unignoreStar(fullName: String) {
-        if (fullName.isBlank()) return
-        val next = starIgnored.value - fullName
+        val key = fullName.trim().lowercase()
+        if (key.isBlank()) return
+        // 仓库名空间不区分大小写：历史条目可能以别的大小写存着，按忽略大小写摘掉，
+        // 否则大小写不一致时摘不掉，已忽略的仓库恢复后又被打回忽略态。
+        val next = starIgnored.value.filterNot { it.equals(key, ignoreCase = true) }
         if (next.size == starIgnored.value.size) return
         preferences.put(
             GithubPreferenceKeys.StarIgnored,
