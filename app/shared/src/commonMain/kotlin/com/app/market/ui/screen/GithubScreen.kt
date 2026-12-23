@@ -118,6 +118,7 @@ import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.app.market.ui.util.relativeCheckedAt
@@ -131,7 +132,6 @@ import com.app.market.ui.component.AppShapes
 import com.app.market.resources.Res
 import com.app.market.resources.update_all
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.painterResource
 import com.app.market.ui.navigation.SoftwareTabRequest
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.app.market.resources.github_token_clear_confirm
@@ -188,7 +188,7 @@ fun SoftwareTab(
                 forkViewModel.refresh()
             }) {
                 Icon(
-                    painter = painterResource(Res.drawable.ic_refresh),
+                    imageVector = MiuixIcons.Refresh,
                     contentDescription = stringResource(Res.string.refresh),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.size(20.dp),
