@@ -109,6 +109,29 @@ checks return early while a check is in flight. The action has no mid-flight can
 pull-to-refresh and list-item check entries remain unchanged. The refresh icon is the built-in
 miuix `MiuixIcons.Refresh` vector, tinted with the summary surface colour.
 
+## Pager Gesture Gating
+
+The four home tabs live in one `HorizontalPager`. Its fling behaviour is
+`PagerSnapDistance.atMost(0)`, so a release velocity alone can never advance the page: the gesture
+has to drag past half a page for real. Without that cap a normal swipe-up inside a list - which
+always carries a small diagonal component and a matching cross-axis velocity - could snap to the
+neighbouring page (the update list handing over to the search tab). `MainPagerState.syncPage()`
+follows `settledPage`, not `currentPage`, so navigation highlight, per-tab gating and the marquee
+only react once the scroll has actually settled instead of half way through a drag.
+
+## Check Card Lifecycle
+
+One notification id carries both progress and result, so the end of a check has to be explicit:
+`showCheckResult()` first drops the card of the finished session (`CheckProgressNotifier.cancel`,
+only when no other session is running) and then posts the result card. The result card is ongoing,
+so it cannot rely on the user swiping it away - `result()` schedules the usual auto hide plus a
+fallback hide (`autoHide + 3s`) that only asks "is the card still a result card". A later progress
+post invalidates the generation-guarded auto hide but cancels the fallback as well, which is what
+keeps a finished check from leaving a permanent card behind. `CheckForegroundService` drops a
+session again when `startForegroundService` is refused, so a ghost session can no longer make
+`isRunningExcept()` true forever (that used to block both the cancel and the service stop). Fork
+fast-forward no longer re-runs a full check afterwards; `markForwarded()` is the final state.
+
 ## Configuration Backup
 
 `ConfigBackupRepository` serialises the user-visible preferences (source order, filters, language,

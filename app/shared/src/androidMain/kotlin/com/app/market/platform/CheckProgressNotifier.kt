@@ -74,6 +74,17 @@ object CheckProgressNotifier {
     /** 上一条进度通知的指纹：同一进度重复上报时直接丢掉，少一次系统重绘。 */
     private var lastProgressKey: String? = null
 
+    /**
+     * 结果卡的兜底收起任务。
+     *
+     * `result()` 自己的定时器带 generation 令牌：只要 6 秒内有新一轮进度/结果贴上来，
+     * 旧令牌作废、什么都不撤——这本来是为了「别把新一轮的通知撤掉」，可结果卡的
+     * `setOngoing(true)` 又让用户划不掉。于是「Fork 检测完成后紧跟一轮复查」这种常见
+     * 时序下，那条「检测完成」会永久挂在通知栏里（用户报的就是这个）。
+     * 这里给每一张结果卡再挂一条不认令牌、只认「当前仍是结果卡」的兜底收起。
+     */
+    private var pendingFallback: Runnable? = null
+
     /** 最近一次贴出来的是不是结果卡：前台服务被看门狗掐掉时，据此决定要不要顺手清掉通知。 */
     @Volatile
     private var resultShown = false
@@ -115,6 +126,8 @@ object CheckProgressNotifier {
         ensureChannel(context)
         generation++
         resultShown = false
+        // 新一轮检测已经把结果卡顶掉了，旧卡的兜底收起不该再动手
+        cancelFallback()
         val builder = base(context, tab)
             .setContentTitle(title)
             .setContentText(text)
@@ -179,7 +192,34 @@ object CheckProgressNotifier {
         mainHandler.postDelayed({
             if (token == generation) cancel(context)
         }, autoHideSeconds.coerceAtLeast(1) * 1000L)
+        // 上面那条定时器会被后续任何一次上报作废；兜底这条只认「当前还是结果卡」，
+        // 保证结果卡最多多留几秒，不会永久挂在通知栏
+        scheduleFallback(context, autoHideSeconds)
         return true
+    }
+
+    /**
+     * 给结果卡挂一条兜底收起：比自动收起晚几秒，期间只要贴了新的进度/结果就自行作废。
+     *
+     * 只撤「仍然是结果卡」的通知，正在跑的进度卡一律不碰。
+     */
+    fun scheduleFallback(context: Context, autoHideSeconds: Int) {
+        cancelFallback()
+        val appContext = context.applicationContext
+        val task = Runnable {
+            pendingFallback = null
+            if (resultShown) cancel(appContext)
+        }
+        pendingFallback = task
+        mainHandler.postDelayed(task, (autoHideSeconds.coerceAtLeast(1) + 3) * 1000L)
+    }
+
+    /** 撤掉待执行的兜底收起（新一轮上报/主动清进度时调用）。 */
+    fun cancelFallback() {
+        pendingFallback?.let {
+            mainHandler.removeCallbacks(it)
+            pendingFallback = null
+        }
     }
 
     /** 服务彻底退出时的兜底：卡在 25/25 的那条 ongoing 通知不该留在通知栏里。 */
@@ -189,6 +229,8 @@ object CheckProgressNotifier {
 
     fun cancel(context: Context) {
         lastProgressKey = null
+        // 通知已经撤了，兜底收起没有意义，别留一个空跑的任务
+        cancelFallback()
         runCatching { NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID) }
     }
 
