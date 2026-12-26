@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -180,7 +182,9 @@ fun MainPage(
 
     // Keep selectedPage (nav-bar highlight + per-tab gating) in sync when the user swipes the pager,
     // not just when a tab is tapped (animateToPage).
-    LaunchedEffect(mainPagerState.pagerState.currentPage) {
+    // 用 settledPage 而不是 currentPage：拖动途中过半就会改 currentPage，那会让底栏高亮、
+    // 子页门控、跑马灯在半程手势里先跳到隔壁页再跳回来。只有停稳的页才算真的切页。
+    LaunchedEffect(mainPagerState.pagerState.settledPage) {
         mainPagerState.syncPage()
     }
 
@@ -208,6 +212,13 @@ fun MainPage(
             state = mainPagerState.pagerState,
             overscrollEffect = null,
             verticalAlignment = Alignment.Top,
+            // 主页签只允许「实打实横拖过半页」才翻页，不许靠甩动的横向分量翻页。
+            // 列表里上滑本来就带一点斜向分量，默认策略（atMost(1)）会按这个横向速度直接甩到
+            // 相邻页——用户在「更新」页上滑，偶尔就落到「搜索」页，还带着键盘。
+            flingBehavior = PagerDefaults.flingBehavior(
+                state = mainPagerState.pagerState,
+                pagerSnapDistance = PagerSnapDistance.atMost(0),
+            ),
         ) { page ->
             when (tabs[page]) {
                 MainTab.Today -> TodayTab(
@@ -473,8 +484,9 @@ class MainPagerState(
 
     /** Sync [selectedPage] to the pager after a manual swipe (when not animating a tab tap). */
     fun syncPage() {
-        if (!isNavigating && selectedPage != pagerState.currentPage) selectedPage =
-            pagerState.currentPage
+        // 只认停稳的页：手势途中 currentPage 已经会变，跟着它同步等于把半程拖动当成切页
+        val settled = pagerState.settledPage
+        if (!isNavigating && selectedPage != settled) selectedPage = settled
     }
 }
 

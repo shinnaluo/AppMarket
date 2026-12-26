@@ -149,14 +149,19 @@ class AndroidUiPlatform(
     ) {
         CheckForegroundService.stop(context, session)
         val othersRunning = CheckForegroundService.isRunningExcept(session)
+        // 先把这一轮的进度卡撤掉，再把结果卡贴上去。
+        // 以前只在「结果通知没发出来」时才撤进度卡，于是结果卡其实是靠覆盖同一条 id 顶掉进度卡的；
+        // 只要这中间夹进任何一次新一轮上报，进度卡就会以 ongoing 的形态留在通知栏里划不掉。
+        if (!othersRunning) runCatching { CheckProgressNotifier.cancel(context) }
         val posted = runCatching {
             CheckProgressNotifier.result(
                 context, title, text, autoHideSeconds,
                 SoftwareTabRequest.forSession(session), criticalText,
             )
         }.getOrDefault(false)
-        // 用户关掉了「检测结果通知」时，上面这条不会再发出来，但进度那条是 ongoing、
-        // 系统不给划掉，会一直挂在通知栏里。没有别的检测在跑就顺手撤掉它。
+        // 结果卡的自动收起带 generation 令牌，后面来一次上报就作废；result() 内部已挂兜底收起，
+        // 保证「检测完成」不会永久挂着。
+        // 用户关掉了「检测结果通知」时，上面这条不会再发出来，进度那条也已撤掉，收尾干净
         if (!posted && !othersRunning) runCatching { CheckProgressNotifier.cancel(context) }
     }
 

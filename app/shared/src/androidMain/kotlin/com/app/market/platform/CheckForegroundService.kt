@@ -120,7 +120,7 @@ class CheckForegroundService : Service() {
         /** 开始/更新一轮检测：应用在前台时由用户操作触发，符合前台服务的启动限制。 */
         fun start(context: Context, session: String, title: String, text: String) {
             synchronized(sessions) { sessions += session }
-            runCatching {
+            val started = runCatching {
                 val intent = Intent(context, CheckForegroundService::class.java)
                     .putExtra(EXTRA_SESSION, session)
                     .putExtra(EXTRA_TITLE, title)
@@ -130,7 +130,10 @@ class CheckForegroundService : Service() {
                 } else {
                     context.startService(intent)
                 }
-            }
+            }.isSuccess
+            // 起不来（比如后台被系统拦住）就把这条会话摘掉：留着会成为幽灵会话，
+            // 之后别的检测结束时 isRunningExcept 永远为真，进度通知撤不掉、服务也停不了。
+            if (!started) synchronized(sessions) { sessions -= session }
         }
 
         /** 结束一个会话：还有别的检测在跑就不停服务，只是把这一路摘掉。 */

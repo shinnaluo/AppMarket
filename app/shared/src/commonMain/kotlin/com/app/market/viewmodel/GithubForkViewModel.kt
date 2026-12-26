@@ -72,6 +72,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
@@ -131,6 +132,9 @@ class GithubForkViewModel(
     val uiState: StateFlow<GithubForkUiState> = _uiState.asStateFlow()
 
     private var job: kotlinx.coroutines.Job? = null
+
+    /** 当前这一轮检测的代数：只让最后发起的那一轮改 loading 与通知。 */
+    private val checkGeneration = MutableStateFlow(0L)
 
     /** 输入框草稿放在 ViewModel 里，避免列表重组时把没保存的内容清掉。 */
     private val _tokenDraft = MutableStateFlow("")
@@ -456,8 +460,10 @@ class GithubForkViewModel(
             result.fold(
                 onSuccess = {
                     _actionMessage.value = getString(Res.string.fork_ff_done, id)
+                    // 以前这里还会延迟 8 秒再整轮 refresh 一遍。用户明确不要这个行为：
+                    // 快进完再自动跑一轮检测，等于刚结束又开一轮，通知栏还跟着再闪一次。
+                    // 结论已经由 markForwarded 按本地写回，无需再回读服务端。
                     markForwarded(fork)
-                    scheduleRecheck()
                 },
                 onFailure = { _actionMessage.value = getString(Res.string.fork_ff_failed, id, it.message.orEmpty()) },
             )
@@ -560,7 +566,8 @@ class GithubForkViewModel(
                     first.second,
                 )
             }
-            if (ok > 0) scheduleRecheck()
+            // 批量快进成功后不再自动补一轮全量检测：用户要的是「推完就停」，
+            // 结果以 markForwarded 的本地写回为准，避免刚结束又自动开一轮。
         }
     }
 
@@ -659,17 +666,6 @@ class GithubForkViewModel(
         viewModelScope.launch { runCatching { repo.saveCachedForks(_uiState.value.forks) } }
     }
 
-    /**
-     * 快进成功后延迟强制重查一遍：
-     * GitHub 的 compare 有服务端缓存，紧接着查还是旧值，等几秒再拉才会返回一致。
-     */
-    private fun scheduleRecheck() {
-        viewModelScope.launch {
-            kotlinx.coroutines.delay(8_000)
-            refresh()
-        }
-    }
-
     fun editTokenDraft(value: String) {
         _tokenDraft.value = value
         _tokenMessage.value = null
@@ -708,6 +704,9 @@ class GithubForkViewModel(
     fun refresh() {
         if (_uiState.value.loading) return
         job?.cancel()
+        // 每轮一个代数：被新一轮顶掉的旧协程收尾时不许再动 loading 与进度通知，
+        // 否则「连点刷新」时旧轮的 finally 会把新一轮刚贴出的进度通知撤掉、还会停掉前台服务。
+        val generation = checkGeneration.updateAndGet { it + 1 }
         job = viewModelScope.launch {
             _uiState.update { it.copy(loading = true, error = null) }
             val checkTitle = getString(Res.string.fork_check_title)
@@ -788,14 +787,19 @@ class GithubForkViewModel(
                         )
                     }
             } finally {
-                _uiState.update { it.copy(loading = false) }
-                if (!reported) uiPlatform.clearCheckProgress(SESSION)
+                // 已被新一轮接管时什么都别做：旧协程的 finally 会清掉新一轮的 loading 与进度通知
+                if (checkGeneration.value == generation) {
+                    _uiState.update { it.copy(loading = false) }
+                    if (!reported) uiPlatform.clearCheckProgress(SESSION)
+                }
             }
         }
     }
 
     /** 用户中途取消：停掉这一轮，进度通知立刻收掉，列表保持上一次结果。 */
     fun cancelCheck() {
+        // 先让旧协程的 finally 失效，再取消，别让它收尾时又把状态与通知改一遍
+        checkGeneration.updateAndGet { it + 1 }
         job?.cancel()
         job = null
         _uiState.update { it.copy(loading = false) }
