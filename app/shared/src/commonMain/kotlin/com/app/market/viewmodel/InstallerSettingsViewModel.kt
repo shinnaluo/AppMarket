@@ -33,7 +33,7 @@ data class InstallerSettingsUiState(
     val userActionNotRequiredConfigurable: Boolean = false,
     val userActionNotRequiredEnabled: Boolean = false,
     val deltaUpdateSupported: Boolean = false,
-    val deltaUpdateEnabled: Boolean = false,
+    val deltaUpdateEnabled: Boolean = true,
     val deltaFallbackNoticeEnabled: Boolean = true,
     val focusNotificationSupported: Boolean = false,
     val xiaomiIslandSupported: Boolean = false,

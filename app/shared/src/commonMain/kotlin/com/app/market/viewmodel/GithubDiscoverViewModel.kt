@@ -18,6 +18,7 @@ import com.app.market.domain.repository.SearchHistoryRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -78,6 +79,18 @@ class GithubDiscoverViewModel(
     /** 最近搜过的仓库关键词，和商店搜索共用同一份历史。 */
     private val _history = MutableStateFlow<List<String>>(emptyList())
     val history: StateFlow<List<String>> = _history.asStateFlow()
+
+    /** 最近一次拉取（星标/搜索）的协程；新一轮发起前取消旧的，避免晚到的旧结果覆盖新列表。 */
+    private var fetchJob: Job? = null
+
+    /** 拉取代数：只让最后一次发起的那轮把结果写回界面，与商店侧搜索的 searchEpoch 同口径。 */
+    private var fetchEpoch = 0
+
+    /** 取消上一轮拉取并取下一轮代数；翻页不取消，沿用当前代数。 */
+    private fun nextFetchEpoch(): Int {
+        fetchJob?.cancel()
+        return ++fetchEpoch
+    }
 
     init {
         viewModelScope.launch { _history.value = historyStore.load() }
@@ -191,9 +204,11 @@ class GithubDiscoverViewModel(
 
     fun loadStarred() {
         if (_uiState.value.loading) return
-        viewModelScope.launch {
+        val epoch = nextFetchEpoch()
+        fetchJob = viewModelScope.launch {
             _uiState.update { it.copy(loading = true, message = null, mode = 0) }
             val result = repo.starredRepos()
+            if (epoch != fetchEpoch) return@launch
             _uiState.update {
                 it.copy(
                     loading = false,
@@ -216,10 +231,12 @@ class GithubDiscoverViewModel(
     fun loadMore() {
         val state = _uiState.value
         if (state.loading || !state.hasMore) return
+        val epoch = fetchEpoch
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true) }
             val next = state.page + 1
             val result = repo.searchRepos(state.query.trim(), next)
+            if (epoch != fetchEpoch) return@launch
             _uiState.update {
                 val more = result.getOrNull()
                 it.copy(
@@ -238,17 +255,22 @@ class GithubDiscoverViewModel(
     fun search() {
         val q = _uiState.value.query.trim()
         if (q.isBlank()) {
+            // 关键词清空：上一轮在途搜索也作废，避免它回来把引导态覆盖掉
+            fetchJob?.cancel()
+            fetchEpoch++
             viewModelScope.launch {
                 val msg = getString(Res.string.github_need_keyword)
                 _uiState.update { it.copy(mode = 1, message = msg) }
             }
             return
         }
-        viewModelScope.launch {
+        val epoch = nextFetchEpoch()
+        fetchJob = viewModelScope.launch {
             _uiState.update { it.copy(loading = true, message = null, mode = 1, page = 1, hasMore = false) }
             historyStore.add(q)
             _history.value = historyStore.load()
             val result = repo.searchRepos(q)
+            if (epoch != fetchEpoch) return@launch
             _uiState.update {
                 val fresh = result.getOrNull()
                 val items = fresh ?: it.items

@@ -132,6 +132,18 @@ session again when `startForegroundService` is refused, so a ghost session can n
 `isRunningExcept()` true forever (that used to block both the cancel and the service stop). Fork
 fast-forward no longer re-runs a full check afterwards; `markForwarded()` is the final state.
 
+## Install Task Identity Gates
+
+The in-flight job map `activeJobs` owns task identity. `updateRecordIfActive(taskId, job)`
+persists a record only when the caller's job is still the in-flight one; a stale
+cancellation backdrop from a replaced or finished coroutine cannot overwrite a
+replacement task or a closed record. Install receipts (`onResult`,
+`onPendingUserAction`) compare `sessionId` as well, so an old session arriving
+after retry / takeover cannot flip the new record into `AWAITING_USER_ACTION`.
+`pauseTask` removes the in-flight job from the map before cancelling it, which
+keeps a late old-coroutine backdrop from overwriting the DOWNLOADED saved-package
+state back to PAUSED.
+
 ## Configuration Backup
 
 `ConfigBackupRepository` serialises the user-visible preferences (source order, filters, language,

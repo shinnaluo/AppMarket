@@ -33,10 +33,10 @@ class CheckForegroundService : Service() {
         // 一次检测 = 一个会话。多个检测可能同时在跑（比如「应用更新」与「Fork 跟进」），
         // 只有全部会话都结束，服务才真正退出；否则先结束的那个会把还在跑的另一个一起停掉，
         // 进程瞬间退回 cached，DNS 又开始解析失败——正是「切后台就红一片」的复现路径。
+        // 会话登记只在 companion 的 start()/stop() 里维护，这里不再重复加：startForegroundService
+        // 到本回调投递之间存在竞态，若 stop() 已先把会话摘掉，这里再补加一次会留下无人再撤的
+        // 幽灵会话，服务只能等 8 分钟看门狗才能退。
         val session = intent?.getStringExtra(EXTRA_SESSION)?.takeIf { it.isNotBlank() }
-        session?.let {
-            synchronized(sessions) { sessions += it }
-        }
         // 前台服务这条是「合规产物」，别再显示一次进度数字：
         // 它只在启动时写一次文案，之后不跟随进度，通知栏就会挂着一条永远停在 0/25 的
         // 「Fork 检测中」，跟真正在走的那条并排，看着像两轮检测卡在一起。

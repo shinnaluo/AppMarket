@@ -51,6 +51,7 @@ import com.app.market.resources.token_cleared
 import com.app.market.resources.token_empty
 import com.app.market.resources.token_save_failed
 import com.app.market.resources.token_saved_verifying
+import com.app.market.resources.unknown_error
 
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
@@ -239,7 +240,7 @@ class GithubForkViewModel(
                     _actionMessage.value = getString(
                         Res.string.fork_pack_trigger_failed,
                         id,
-                        packFailureReason(it.message.orEmpty()),
+                        packFailureReason(it.friendlyErrorMessage(getString(Res.string.unknown_error))),
                     )
                 },
             )
@@ -465,7 +466,7 @@ class GithubForkViewModel(
                     // 结论已经由 markForwarded 按本地写回，无需再回读服务端。
                     markForwarded(fork)
                 },
-                onFailure = { _actionMessage.value = getString(Res.string.fork_ff_failed, id, it.message.orEmpty()) },
+                onFailure = { _actionMessage.value = getString(Res.string.fork_ff_failed, id, it.friendlyErrorMessage(getString(Res.string.unknown_error))) },
             )
         }
     }
@@ -535,7 +536,7 @@ class GithubForkViewModel(
                         } finally {
                             _forwarding.update { it - id }
                         }
-                        Triple(fork, outcome.isSuccess, outcome.exceptionOrNull()?.message.orEmpty())
+                        Triple(fork, outcome.isSuccess, outcome.exceptionOrNull()?.friendlyErrorMessage(getString(Res.string.unknown_error)).orEmpty())
                     }
                 }.awaitAll()
                 outcomes.forEach { (fork, success, message) ->
@@ -603,7 +604,7 @@ class GithubForkViewModel(
                 } else {
                     getString(Res.string.fork_retry_still_failed, refreshed.error.orEmpty())
                 }
-            }.onFailure { _actionMessage.value = getString(Res.string.fork_retry_failed, id, it.message.orEmpty()) }
+            }.onFailure { _actionMessage.value = getString(Res.string.fork_retry_failed, id, it.friendlyErrorMessage(getString(Res.string.unknown_error))) }
         }
     }
 
@@ -689,7 +690,7 @@ class GithubForkViewModel(
                     _tokenMessage.value = savedMsg
                     refresh()
                 }
-                .onFailure { _tokenMessage.value = getString(Res.string.token_save_failed, it.message.orEmpty()) }
+                .onFailure { _tokenMessage.value = getString(Res.string.token_save_failed, it.friendlyErrorMessage(getString(Res.string.unknown_error))) }
         }
     }
 

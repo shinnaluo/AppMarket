@@ -141,7 +141,8 @@ internal class AndroidDownloadDataSource(
                     runCatching { preferences.saveToDownloads() }.getOrDefault(false)
             val deltaUpdateEnabled = runCatching {
                 preferences.deltaUpdateEnabled()
-            }.getOrDefault(false)
+                // 兜底对齐持久化键默认值（DeltaUpdate default=true）；canUseDelta 仍要求可读基线包与补丁片段，兜底为 true 不会强制不安全补丁。
+            }.getOrDefault(true)
             val record = lifecycleMutex.withLock {
                 val taskKey = meta.taskKey
                 val existing = tasks.all().filter { it.taskKey == taskKey }
@@ -319,7 +320,7 @@ internal class AndroidDownloadDataSource(
             confirmInstall(taskId)
         } catch (error: CancellationException) {
             withContext(NonCancellable) {
-                updateRecord(taskId) { it.copy(phase = DownloadPhase.PAUSED) }
+                updateRecordIfActive(taskId, job) { it.copy(phase = DownloadPhase.PAUSED, errorMessage = "") }
             }
             throw error
         } catch (error: Throwable) {
@@ -353,8 +354,17 @@ internal class AndroidDownloadDataSource(
         }
     }
 
-    override suspend fun onPendingUserAction(taskId: String) {
+    override suspend fun onPendingUserAction(taskId: String, sessionId: Int?) {
         restored.await()
+        val record = tasks.get(taskId) ?: return
+        // 与 onResult 同一道会话甄别：重试复用 taskId 时，旧会话的迟到待确认回执不能打到新任务上
+        if (sessionId != null && record.sessionId != null && record.sessionId != sessionId) {
+            debugLog("InstallTask") {
+                "Ignore pending-user-action of ${record.request.packageName} from stale session $sessionId " +
+                        "(current ${record.sessionId})"
+            }
+            return
+        }
         updateRecord(taskId) { it.copy(phase = DownloadPhase.AWAITING_USER_ACTION) }
         // 用户在系统弹窗里点了安装之后，PACKAGE_ADDED 广播和小米系 ROM 的回执都可能被压制，
         // 不盯着就会永远停在「等待安装完成」。这里只轮询本机已装版本，命中即收尾。
@@ -585,6 +595,19 @@ internal class AndroidDownloadDataSource(
         return updated
     }
 
+    /**
+     * 与 Desktop 侧 `updateIfActive` 同一道闸：已被接管/取代的旧协程落盘前，先确认自己仍是
+     * 该任务的在途 job，避免迟到的取消回执把新任务的状态覆盖回暂停。
+     */
+    private suspend fun updateRecordIfActive(
+        taskId: String,
+        job: Job,
+        transform: (InstallTaskRecord) -> InstallTaskRecord,
+    ): InstallTaskRecord? {
+        if (activeJobs[taskId] !== job) return null
+        return updateRecord(taskId, transform)
+    }
+
     private fun publishState(record: InstallTaskRecord) {
         publishTransientState(record.toDownloadState())
     }
@@ -686,7 +709,10 @@ internal class AndroidDownloadDataSource(
     }
 
     private suspend fun pauseTask(taskId: String) {
-        activeJobs[taskId]?.cancel()
+        // 先把在途 job 从闸口表摘除再取消：旧协程的取消兜底仍按「自己仍是在途 job」判闸，
+        // 若不摘除，它在本函数落盘之后迟到醒来，会把「已下载」相位覆盖回暂停（AWAITING+已存副本）。
+        val previous = activeJobs.remove(taskId)
+        previous?.cancel()
         installer.cancel(taskId)
         updateRecord(taskId) { record ->
             // 这里是用户主动暂停/取消（下载列表、通知栏「暂停」按钮、取消全部）的唯一落点，
