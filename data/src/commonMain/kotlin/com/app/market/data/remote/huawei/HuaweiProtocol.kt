@@ -375,7 +375,8 @@ private fun JsonObject.huaweiCommentStats(): String {
 internal fun parseHuaweiTabs(root: JsonObject): List<HuaweiTab> =
     root.arr("tabInfo").toHuaweiTabs()
 
-private fun JsonArray?.toHuaweiTabs(): List<HuaweiTab> = this
+private fun JsonArray?.toHuaweiTabs(depth: Int = 0): List<HuaweiTab> = this
+    ?.takeIf { depth < MAX_TAB_DEPTH }
     ?.mapNotNull { value ->
         val item = value as? JsonObject ?: return@mapNotNull null
         val id = item.str("tabId").ifBlank { item.str("realTabId") }
@@ -384,7 +385,7 @@ private fun JsonArray?.toHuaweiTabs(): List<HuaweiTab> = this
             id = id,
             name = item.str("tabName"),
             englishName = item.str("tabEnName"),
-            children = item.arr("tabInfo").toHuaweiTabs(),
+            children = item.arr("tabInfo").toHuaweiTabs(depth + 1),
         )
     }
     .orEmpty()
@@ -411,6 +412,7 @@ private const val HUAWEI_ID_ALPHABET = "0123456789abcdef"
 private const val HUAWEI_GZIP_CONTENT_TYPE = "application/x-gzip"
 private const val HUAWEI_USER_AGENT = "Android/1.0"
 private const val HUAWEI_TRAFFIC_RETRY_HEADER = "X-Traffic-Retry"
+private const val MAX_TAB_DEPTH = 12
 
 private val HUAWEI_EUROPE_AMERICA_COUNTRIES = setOf(
     "AL", "AD", "AT", "BE", "BA", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR",

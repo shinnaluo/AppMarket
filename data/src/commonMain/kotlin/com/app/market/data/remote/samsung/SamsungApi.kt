@@ -488,7 +488,14 @@ internal class SamsungApi(
         return this
     }
 
-    private fun String.secureOdcUrl(): String = trim().replaceFirst("http://", "https://")
+    private fun String.secureOdcUrl(): String {
+        val trimmed = trim()
+        return when {
+            trimmed.startsWith("https://", ignoreCase = true) -> trimmed
+            trimmed.startsWith("http://", ignoreCase = true) -> "https://" + trimmed.substring(7)
+            else -> trimmed
+        }
+    }
 
     private fun Map<String, String>.value(vararg keys: String): String {
         keys.forEach { key -> entries.firstOrNull { it.key.equals(key, true) }?.value?.let { return it } }

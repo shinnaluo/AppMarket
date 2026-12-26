@@ -62,14 +62,16 @@ internal class AndroidInstallRepositoryImpl(
             var mode = preferences.mode()
             if (mode == InstallerMode.THIRD_PARTY) {
                 val packageName = preferences.thirdPartyInstallerPackage()
-                val isAvailable = packageName.isNotBlank() && runCatching {
-                    discovery.listCandidates().any { it.packageName == packageName }
-                }.getOrDefault(false)
+                val candidatesResult = runCatching { discovery.listCandidates() }
+                val isAvailable = packageName.isNotBlank() &&
+                    candidatesResult.getOrNull()?.any { it.packageName == packageName } == true
                 if (isAvailable) {
                     thirdPartyInstaller.install(request, packageName).collect { send(it) }
                     return@channelFlow
                 }
-                preferences.setMode(InstallerMode.STANDARD)
+                // 枚举候选失败（系统偶发报错）不等于第三方安装器真的消失：本次先走标准，
+                // 但不持久化降级、保留用户选择；只有枚举成功而候选缺失时才回写标准模式。
+                if (candidatesResult.isSuccess) preferences.setMode(InstallerMode.STANDARD)
                 mode = InstallerMode.STANDARD
             }
             send(InstallEvent.Preparing)

@@ -377,8 +377,8 @@
     <string name="fork_retry_all_done">Retry done: %1$s recovered, %2$s still failing</string>
     <string name="fork_pack_none">No APK repo to pack</string>
     <string name="fork_artifacts">Artifacts</string>
-    <string name="fork_artifacts_empty">This run has no downloadable artifact</string>
-    <string name="fork_artifacts_failed">Failed to read artifacts, try again later</string>
+    <string name="fork_artifacts_empty">No downloadable artifact for %1$s</string>
+    <string name="fork_artifacts_failed">Failed to read artifacts for %1$s, try again later</string>
     <string name="fork_artifact_install_hint">APK can be installed; unzip archives yourself</string>
     <string name="fork_download_queued">Queued: %1$s</string>
     <string name="fork_download_queued_zip">Queued: %1$s (Actions artifacts are archives; unzip after downloading)</string>

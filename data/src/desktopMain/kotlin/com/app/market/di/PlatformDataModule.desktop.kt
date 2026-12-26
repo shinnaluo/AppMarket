@@ -11,6 +11,7 @@ import com.app.market.data.remote.xiaomi.platform.DesktopXiaomiDeviceIdentityDat
 import com.app.market.data.remote.xiaomi.platform.DeviceDefaultsDataSource
 import com.app.market.data.remote.xiaomi.platform.XiaomiDeviceIdentityDataSource
 import com.app.market.data.repository.DesktopDownloadDataSource
+import com.app.market.data.repository.DesktopDownloadMirrorRepositoryImpl
 import com.app.market.data.repository.DesktopInstalledApkHashRepositoryImpl
 import com.app.market.data.repository.DesktopInstalledPackagesRepositoryImpl
 import com.app.market.data.repository.DesktopInstallerDiscoveryRepositoryImpl
@@ -18,6 +19,7 @@ import com.app.market.data.repository.DesktopInstallerPreferencesRepositoryImpl
 import com.app.market.data.repository.DesktopPackageDownloader
 import com.app.market.data.repository.DesktopPackageRepositoryImpl
 import com.app.market.data.repository.DesktopSavedPackageRepositoryImpl
+import com.app.market.domain.repository.DownloadMirrorRepository
 import com.app.market.domain.repository.InstalledApkHashRepository
 import com.app.market.domain.repository.InstalledPackagesRepository
 import com.app.market.domain.repository.InstallerDiscoveryRepository
@@ -43,4 +45,5 @@ internal actual val platformDataModule: Module = module {
     singleOf(::DesktopInstallerDiscoveryRepositoryImpl) { bind<InstallerDiscoveryRepository>() }
     single { DesktopPackageDownloader(get()) }
     singleOf(::DesktopDownloadDataSource) { bind<PlatformDownloadDataSource>() }
+    singleOf(::DesktopDownloadMirrorRepositoryImpl) { bind<DownloadMirrorRepository>() }
 }

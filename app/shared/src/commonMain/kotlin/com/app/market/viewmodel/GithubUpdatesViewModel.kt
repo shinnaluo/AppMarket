@@ -177,7 +177,7 @@ class GithubUpdatesViewModel(
                     installed.installed().firstOrNull { it.packageName == packageName }?.versionName
                 }.getOrNull().orEmpty()
                 _selfError.value = null
-                runCatching { repo.checkOne(app) }
+                runCatchingCancellable { repo.checkOne(app) }
                     .onSuccess { item ->
                         _selfUpdate.value = item.copy(installedVersion = installedVersion)
                     }
@@ -338,7 +338,7 @@ class GithubUpdatesViewModel(
                 val locals = runCatching {
                     installed.installed().associateBy { it.packageName }
                 }.getOrDefault(emptyMap())
-                val attempt = runCatching {
+                val attempt = runCatchingCancellable {
                     repo.checkAll { done, total ->
                         _uiState.update { it.copy(progressDone = done, progressTotal = total) }
                         uiPlatform.showCheckProgress(

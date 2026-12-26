@@ -360,6 +360,7 @@ private class ZstdFrameDecoder(private val src: Buf, private val out: BufSink) {
         val fhd = u8(src, i)
         i++
         if ((fhd ushr 3) and 1 != 0) zfail("reserved frame header bit")
+        if ((fhd and 3) != 0) zfail("dictionary id not supported")
         val singleSegment = (fhd ushr 5) and 1
         if (singleSegment == 0) i++
         i += intArrayOf(0, 1, 2, 4)[fhd and 3]
