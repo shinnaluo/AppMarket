@@ -242,9 +242,10 @@ internal class HuaweiApi(
     private companion object {
         const val SEARCH_PAGE_SIZE = 20
         const val BATCH_DETAIL_SIZE = 50
-        const val MAX_LAYOUT_DEPTH = 12
     }
 }
+
+private const val MAX_LAYOUT_DEPTH = 12
 
 internal fun parseHuaweiSearchRecords(root: JsonObject): List<HuaweiAppRecord> = buildList {
     root.arr("layoutData")?.forEach { value -> value.collectHuaweiAppRecords(this) }
