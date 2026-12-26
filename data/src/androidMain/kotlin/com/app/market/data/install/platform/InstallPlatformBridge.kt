@@ -25,7 +25,11 @@ interface InstallTaskProcessor {
 }
 
 interface InstallResultHandler {
-    suspend fun onPendingUserAction(taskId: String)
+    /**
+     * 会话需要用户确认。[sessionId] 与 [onResult] 同源：任务重试复用 taskId，
+     * 旧会话的迟到「待确认」回执同样要靠它甄别，缺省为 null 时按老行为处理。
+     */
+    suspend fun onPendingUserAction(taskId: String, sessionId: Int?)
 
     /**
      * 安装会话的回执。

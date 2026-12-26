@@ -43,7 +43,9 @@ class AndroidUiPlatform(
      */
     override suspend fun inspectApk(url: String, headers: Map<String, String>): ApkManifestInfo? =
         withContext(Dispatchers.IO) {
-            // 先走 Range：只取 zip 目录 + AndroidManifest.xml，几十 KB 就能拿到包名/版本号。
+            // 清理上一轮异常退出/老版本留在这个目录里的整包：Range 主路径与整包兜底都要走到，
+            // 否则只在兜底分支里 prune 时，主路径长期成功的设备上残留 APK 会一直留过 TTL。
+            runCatching { pruneInspectCache(inspectCacheDir()) }
             ApkRemoteManifest.read(url, headers)?.takeIf { it.packageName.isNotEmpty() }
                 ?: inspectApkByDownload(url, headers)
         }
@@ -52,7 +54,7 @@ class AndroidUiPlatform(
     private suspend fun inspectApkByDownload(url: String, headers: Map<String, String>): ApkManifestInfo? =
         withContext(Dispatchers.IO) {
             runCatching {
-                val dir = File(context.cacheDir, "gh-apk-inspect").apply { mkdirs() }
+                val dir = inspectCacheDir()
                 // 以前这里按 URL 缓存整包且从不删，两个后果：
                 // 1. 每检查一次就在 cache 里留一个完整 APK，只能等系统清缓存；
                 // 2. `releases/latest/download/xxx.apk` 这类地址跨版本不变，第二次直接读旧包，
@@ -123,6 +125,9 @@ class AndroidUiPlatform(
         }
         return false
     }
+
+    private fun inspectCacheDir(): File =
+        File(context.cacheDir, "gh-apk-inspect").apply { mkdirs() }
 
     /** 老版本按 URL 留在这个目录里的整包，升级后清一遍；顺带清掉超过一小时的残留。 */
     private fun pruneInspectCache(dir: File) {

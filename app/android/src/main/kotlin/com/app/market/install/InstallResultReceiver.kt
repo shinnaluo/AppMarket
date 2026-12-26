@@ -35,7 +35,7 @@ class InstallResultReceiver : BroadcastReceiver(), KoinComponent {
             try {
                 withTimeoutOrNull(BROADCAST_TIMEOUT_MS.milliseconds) {
                     if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                        runCatching { handler.onPendingUserAction(taskId) }
+                        runCatching { handler.onPendingUserAction(taskId, sessionId) }
                         val confirmIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
                         } else {

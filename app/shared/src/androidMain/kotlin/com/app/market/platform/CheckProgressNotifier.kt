@@ -10,6 +10,7 @@ import android.os.Looper
 import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * GitHub 检测时的进度通知，样式对齐 G-Update：
@@ -63,13 +64,12 @@ object CheckProgressNotifier {
     /**
      * 每开始/结束一轮就 +1：延迟收起时只撤自己那一轮，别把新一轮检测的通知撤掉。
      *
-     * [@Volatile] 不是装饰：`progress()` / `result()` 由检测协程（多路并发跑在 IO 线程）调用，
-     * 而比对它的 lambda 在主线程 `mainHandler` 里跑。普通 Int 没有 happens-before，
-     * 主线程可能读到上一轮的值 —— 一轮刚结束、下一轮进度已贴出时，上一轮的定时器
-     * 会把这个新通知撤掉，用户那边表现为「进度条闪一下就没了」。
+     * 必须是原子计数器，光挂 @Volatile 不够：`progress()` / `result()` 由 12 路并发检测协程
+     * 在 IO 线程上同时调用，而 `int++` 是「读-改-写」，两路同时进来会算出同一个值，
+     * 于是两条通知共用一个令牌 —— 前一轮的定时器会把后一轮刚贴出来的通知撤掉，
+     * 用户那边同样表现为「进度条闪一下就没了」。原子自增保证令牌严格递增、不会撞号。
      */
-    @Volatile
-    private var generation = 0
+    private val generation = AtomicInteger(0)
 
     /** 上一条进度通知的指纹：同一进度重复上报时直接丢掉，少一次系统重绘。 */
     private var lastProgressKey: String? = null
@@ -118,13 +118,18 @@ object CheckProgressNotifier {
     fun progress(context: Context, title: String, text: String, done: Int, total: Int, tab: Int? = null) {
         if (!toggle(context, KEY_NOTIFY_PROGRESS)) return
         val key = "$title|$text|$done|$total"
-        if (key == lastProgressKey) return
         val now = android.os.SystemClock.elapsedRealtime()
-        if (done < total && now - lastProgressAt < PROGRESS_MIN_INTERVAL_MS) return
-        lastProgressKey = key
-        lastProgressAt = now
+        // 去重指纹和节流时间戳同样是多线程共用的：不加锁时两路并发会同时通过检查各贴一条，
+        // 或者把 lastProgressAt 改成对方更早的读数让节流失效。这一小段放在锁里，
+        // 顺带让「贴进度」与「贴结果」的令牌自增严格串行。
+        synchronized(this) {
+            if (key == lastProgressKey) return
+            if (done < total && now - lastProgressAt < PROGRESS_MIN_INTERVAL_MS) return
+            lastProgressKey = key
+            lastProgressAt = now
+            generation.incrementAndGet()
+        }
         ensureChannel(context)
-        generation++
         resultShown = false
         // 新一轮检测已经把结果卡顶掉了，旧卡的兜底收起不该再动手
         cancelFallback()
@@ -166,10 +171,12 @@ object CheckProgressNotifier {
         // 之前把结果绑在进度开关上，用户单开结果、关掉进度就什么也收不到。
         // 返回 false 让调用方知道没发出去，好把 ongoing 的进度条撤掉。
         if (!toggle(context, KEY_NOTIFY_RESULT)) return false
-        lastProgressKey = null
         // 结果卡也占一个 generation：两轮检测前后脚结束时，前一条的自动收起定时器
         // 不该把后一条刚贴出来的结果卡提前撤掉（以前两条共用一个 token 就会这样）
-        generation++
+        val token = synchronized(this) {
+            lastProgressKey = null
+            generation.incrementAndGet()
+        }
         resultShown = true
         ensureChannel(context)
         val builder = base(context, tab)
@@ -188,9 +195,8 @@ object CheckProgressNotifier {
                 .setRequestPromotedOngoing(true)
         }
         post(context, builder.build())
-        val token = generation
         mainHandler.postDelayed({
-            if (token == generation) cancel(context)
+            if (token == generation.get()) cancel(context)
         }, autoHideSeconds.coerceAtLeast(1) * 1000L)
         // 上面那条定时器会被后续任何一次上报作废；兜底这条只认「当前还是结果卡」，
         // 保证结果卡最多多留几秒，不会永久挂在通知栏

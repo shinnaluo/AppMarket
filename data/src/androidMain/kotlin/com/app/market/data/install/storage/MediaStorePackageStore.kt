@@ -133,13 +133,15 @@ internal class MediaStorePackageStore(
     private fun displayFileName(request: InstallRequest, index: Int, sessionName: String): String {
         if (request.artifacts.size > 1) return sanitizeFileName(sessionName).ensureApkSuffix()
         val base = sanitizeFileName(request.displayName)
-        val version = request.versionName.trim()
+        // 版本名同样来自各商店/Release 文案，可能带空格、括号或斜杠；必须连同主名一起过一遍清洗，
+        // 否则非法字符会落进公共下载目录的文件名（多 artifact 分支走的是同一条清洗）。
+        val version = sanitizeFileName(request.versionName.trim())
         val named = when {
             base.hasKnownArchiveSuffix() -> base
             version.isNotEmpty() && !base.contains(version, ignoreCase = true) -> "$base-$version"
             else -> base
         }
-        return named.ensureApkSuffix()
+        return sanitizeFileName(named).ensureApkSuffix()
     }
 
     private fun String.hasKnownArchiveSuffix(): Boolean =

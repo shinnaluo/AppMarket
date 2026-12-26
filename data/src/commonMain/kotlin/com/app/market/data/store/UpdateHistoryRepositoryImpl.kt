@@ -86,7 +86,15 @@ internal class UpdateHistoryRepositoryImpl(
         serialized { read(HistoryPreferenceKeys.PendingUpdates) }
 
     override suspend fun clear() = serialized {
-        preferences.remove(HistoryPreferenceKeys.Updates)
+        preferences.update(
+            HistoryPreferenceKeys.Updates.namespace,
+            PreferenceChanges(
+                strings = mapOf(
+                    HistoryPreferenceKeys.Updates to null,
+                    HistoryPreferenceKeys.PendingUpdates to null,
+                ),
+            ),
+        )
         loaded = true
         _entries.value = emptyList()
     }
