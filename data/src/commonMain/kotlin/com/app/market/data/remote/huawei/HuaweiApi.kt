@@ -245,18 +245,24 @@ internal class HuaweiApi(
     }
 }
 
+private const val MAX_LAYOUT_DEPTH = 12
+
 internal fun parseHuaweiSearchRecords(root: JsonObject): List<HuaweiAppRecord> = buildList {
     root.arr("layoutData")?.forEach { value -> value.collectHuaweiAppRecords(this) }
 }
 
-private fun JsonElement.collectHuaweiAppRecords(destination: MutableList<HuaweiAppRecord>) {
+private fun JsonElement.collectHuaweiAppRecords(
+    destination: MutableList<HuaweiAppRecord>,
+    depth: Int = 0,
+) {
+    if (depth >= MAX_LAYOUT_DEPTH) return
     when (this) {
         is JsonObject -> {
             parseHuaweiLayoutRecord(this)?.let(destination::add)
-            values.forEach { it.collectHuaweiAppRecords(destination) }
+            values.forEach { it.collectHuaweiAppRecords(destination, depth + 1) }
         }
 
-        is JsonArray -> forEach { it.collectHuaweiAppRecords(destination) }
+        is JsonArray -> forEach { it.collectHuaweiAppRecords(destination, depth + 1) }
         else -> Unit
     }
 }

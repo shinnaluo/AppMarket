@@ -16,6 +16,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -114,6 +116,7 @@ internal class TapTapApi(
 ) {
     private val uid = randomUuid()
     private val launchSessionId = randomUuid()
+    private val sessionMutex = Mutex()
     private val searchSessions = mutableMapOf<String, String>()
     private var recommendationSessionId = ""
     private val xUa = buildString {
@@ -126,7 +129,9 @@ internal class TapTapApi(
 
     suspend fun search(keyword: String, page: Int): Pair<List<TapTapSearchHit>, Boolean> {
         val normalizedPage = page.coerceAtLeast(0)
-        val sessionId = if (normalizedPage == 0) "" else searchSessions[keyword].orEmpty()
+        val sessionId = sessionMutex.withLock {
+            if (normalizedPage == 0) "" else searchSessions[keyword].orEmpty()
+        }
         val body = encodeTapTapSearchRequest(
             keyword = keyword,
             offset = normalizedPage * SearchPageSize,
@@ -148,7 +153,9 @@ internal class TapTapApi(
         }
         requireSuccess(response, "搜索")
         val parsed = parseTapTapSearchResponse(response.body<ByteArray>())
-        if (parsed.sessionId.isNotBlank()) searchSessions[keyword] = parsed.sessionId
+        sessionMutex.withLock {
+            if (parsed.sessionId.isNotBlank()) searchSessions[keyword] = parsed.sessionId
+        }
         return parsed.hits to parsed.hasMore
     }
 
@@ -171,7 +178,12 @@ internal class TapTapApi(
     suspend fun recommendations(page: Int, pageSize: Int): Pair<List<TapTapRecommendationRecord>, Boolean> {
         val normalizedPage = page.coerceAtLeast(0)
         val normalizedPageSize = pageSize.coerceAtLeast(1)
-        if (normalizedPage == 0) recommendationSessionId = ""
+        val storedSessionId = sessionMutex.withLock {
+            if (normalizedPage == 0) {
+                recommendationSessionId = ""
+                ""
+            } else recommendationSessionId
+        }
         val values = linkedMapOf(
             "X-UA" to xUa,
             "remain_ram" to "4294967296",
@@ -181,15 +193,17 @@ internal class TapTapApi(
             "from" to (normalizedPage * normalizedPageSize).toString(),
             "limit" to normalizedPageSize.toString(),
         )
-        recommendationSessionId.takeIf(String::isNotBlank)?.let { values["session_id"] = it }
+        storedSessionId.takeIf(String::isNotBlank)?.let { values["session_id"] = it }
         val query = urlEncodeParameters(values)
         val response = client.get("${config.baseUrl}/landing/v9/timeline?$query") {
             header(HttpHeaders.UserAgent, TapTapUserAgent)
         }
         val parsed = parseTapTapRecommendations(response.jsonObject("找游戏推荐"))
-        nextPageParameter(parsed.nextPage, "session_id")
-            .takeIf(String::isNotBlank)
-            ?.let { recommendationSessionId = it }
+        sessionMutex.withLock {
+            nextPageParameter(parsed.nextPage, "session_id")
+                .takeIf(String::isNotBlank)
+                ?.let { recommendationSessionId = it }
+        }
         return parsed.items to parsed.nextPage.isNotBlank()
     }
 

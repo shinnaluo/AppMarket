@@ -174,7 +174,8 @@ internal fun parseOppoResources(bytes: ByteArray): List<OppoResource> {
     val result = ArrayList<OppoResource>()
     val seen = HashSet<String>()
 
-    fun visit(message: OppoProtoMessage, promotedContext: Boolean = false) {
+    fun visit(message: OppoProtoMessage, promotedContext: Boolean = false, depth: Int = 0) {
+        if (depth >= MAX_RESOURCE_DEPTH) return
         val classNames = message.all(127).mapNotNull { it.raw?.decodeToString() }
         val promoted = promotedContext || classNames.any(::isOppoPromotionContainer)
         val packageName = message.string(7)
@@ -241,7 +242,7 @@ internal fun parseOppoResources(bytes: ByteArray): List<OppoResource> {
                 // with at least one legal field is still traversed; malformed bytes yield an empty node.
                 child.takeIf { it.fields.isNotEmpty() }
             }
-            .forEach { visit(it, promoted) }
+            .forEach { visit(it, promoted, depth + 1) }
     }
 
     visit(parseOppoProto(bytes))
@@ -504,6 +505,7 @@ private const val BEAUTY_DETAIL_CLASS = "com.heytap.cdo.card.domain.dto.beautyap
 private const val UNRELATED_SEARCH_RESULT = 4
 private const val MAX_METADATA_DEPTH = 8
 private const val MAX_SCREENSHOT_DEPTH = 5
+private const val MAX_RESOURCE_DEPTH = 12
 
 internal fun encodeOppoVarint(value: Long): ByteArray {
     var current = value

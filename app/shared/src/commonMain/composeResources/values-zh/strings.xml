@@ -377,8 +377,8 @@
     <string name="fork_retry_all_done">重试完成：成功 %1$s 个，仍失败 %2$s 个</string>
     <string name="fork_pack_none">没有需要打包的 APK 仓库</string>
     <string name="fork_artifacts">产物</string>
-    <string name="fork_artifacts_empty">这次运行没有可下载的产物</string>
-    <string name="fork_artifacts_failed">读取产物失败，稍后再试</string>
+    <string name="fork_artifacts_empty">%1$s 本次运行没有可下载的产物</string>
+    <string name="fork_artifacts_failed">%1$s 读取产物失败，稍后再试</string>
     <string name="fork_artifact_install_hint">APK 可安装，压缩包请自行解压</string>
     <string name="fork_download_queued">已加入下载队列：%1$s</string>
     <string name="fork_download_queued_zip">已加入下载队列：%1$s（Actions 产物是压缩包，下载后需自行解压）</string>

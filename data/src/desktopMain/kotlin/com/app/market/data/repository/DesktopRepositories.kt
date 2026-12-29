@@ -4,6 +4,9 @@ import com.app.market.domain.model.installed.PackageChange
 import com.app.market.domain.model.installer.InstallerCandidate
 import com.app.market.domain.model.installer.InstallerMode
 import com.app.market.domain.model.installer.SavedPackage
+import com.app.market.domain.model.installer.DownloadMirror
+import com.app.market.domain.model.installer.MirrorProbe
+import com.app.market.domain.repository.DownloadMirrorRepository
 import com.app.market.domain.repository.InstalledApkHashRepository
 import com.app.market.domain.repository.InstalledPackagesRepository
 import com.app.market.domain.repository.InstallerDiscoveryRepository
@@ -67,6 +70,24 @@ class DesktopInstalledApkHashRepositoryImpl : InstalledApkHashRepository {
     override suspend fun tapTap(path: String): String = com.app.market.data.platform.tapTapApkHash(path)
 
     override suspend fun md5(path: String): String = "0"
+}
+
+class DesktopDownloadMirrorRepositoryImpl : DownloadMirrorRepository {
+    override suspend fun mirrors(): List<DownloadMirror> = emptyList()
+
+    override suspend fun enabledIds(): Set<String> = emptySet()
+
+    override suspend fun setEnabled(id: String, enabled: Boolean) {}
+
+    override suspend fun autoSelectEnabled(): Boolean = true
+
+    override suspend fun setAutoSelectEnabled(enabled: Boolean) {}
+
+    override suspend fun addCustom(prefix: String): DownloadMirror? = null
+
+    override suspend fun removeCustom(id: String) {}
+
+    override suspend fun probe(ids: Collection<String>, targetUrl: String?): Map<String, MirrorProbe> = emptyMap()
 }
 
 private fun openInBrowser(url: String) {

@@ -114,7 +114,9 @@ internal object SamsungXml {
                     val rawName = body.substring(0, nameEnd)
                     val node = MutableNode(rawName.substringAfter(':'), parseAttributes(body.substring(nameEnd)))
                     stack.last().children += node
-                    if (!selfClosing) stack += node
+                    // 病态深度嵌套的回包会在 freeze()/namedValues() 递归遍历上栈溢出，
+                    // 超过上限后该节点按自闭合处理，不再向下压栈（对齐 Huawei/OPPO 同类封顶）。
+                    if (!selfClosing && stack.size <= MAX_XML_DEPTH) stack += node
                     index = end + 1
                 }
             }
@@ -137,6 +139,8 @@ internal object SamsungXml {
             )
         }
     }
+
+    private const val MAX_XML_DEPTH = 12
 
     private fun tagEnd(raw: String, start: Int): Int {
         var quote: Char? = null

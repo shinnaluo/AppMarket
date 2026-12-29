@@ -50,6 +50,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.ui.component.MarkdownText
 import com.app.market.domain.model.github.GithubUpdate
@@ -81,6 +84,15 @@ internal fun GithubUpdateDetail(
 ) {
     // 移除跟踪会连这个仓库的忽略标记、预发布/Actions 偏好一起删掉，属于不可撤销，先确认
     var confirmingRemove by remember { mutableStateOf(false) }
+    // 本页是软件页内的全屏内联详情，没有压入导航栈；返回手势必须先由本页消费，
+    // 否则会落到主页签的“返回首页签”处理器，被切到商店（今日）页，回不到 GitHub 软件更新列表。
+    // 移除确认弹窗打开时，返回先关弹窗，不直接退出详情。
+    val backState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = backState,
+        isBackEnabled = !confirmingRemove,
+        onBackCompleted = onBack,
+    )
     Column(
         modifier = Modifier
             .fillMaxSize()

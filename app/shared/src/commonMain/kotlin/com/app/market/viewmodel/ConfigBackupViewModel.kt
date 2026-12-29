@@ -45,7 +45,7 @@ class ConfigBackupViewModel(
         if (_uiState.value.busy) return
         viewModelScope.launch {
             _uiState.value = ConfigBackupUiState(busy = true, supported = platform.backupFileSupported)
-            val text = runCatching { repo.export(includeToken) }.getOrElse {
+            val text = runCatchingCancellable { repo.export(includeToken) }.getOrElse {
                 _uiState.value = ConfigBackupUiState(message = getString(Res.string.backup_export_failed, it.message.orEmpty()))
                 return@launch
             }
@@ -69,7 +69,7 @@ class ConfigBackupViewModel(
                 return@launch
             }
             val (name, text) = file
-            val result = runCatching { repo.import(text) }.getOrElse {
+            val result = runCatchingCancellable { repo.import(text) }.getOrElse {
                 _uiState.value = ConfigBackupUiState(message = getString(Res.string.backup_import_failed, it.message.orEmpty()))
                 return@launch
             }
@@ -97,7 +97,7 @@ class ConfigBackupViewModel(
         }
         viewModelScope.launch {
             _uiState.value = ConfigBackupUiState(busy = true, supported = platform.backupFileSupported)
-            val result = runCatching { repo.import(text) }.getOrElse {
+            val result = runCatchingCancellable { repo.import(text) }.getOrElse {
                 _uiState.value = ConfigBackupUiState(message = getString(Res.string.backup_import_failed, it.message.orEmpty()))
                 return@launch
             }
